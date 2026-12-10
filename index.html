@@ -1,166 +1,566 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>두 글자 자모 꼬들</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>꼬들 (KKODLE) - 2글자 한국어 자모 워들</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #121213; --surface: #1e1e20; --border: #3a3a3c;
-      --text: #ffffff; --muted: #818384;
-      --correct: #538d4e; --present: #b59f3b; --absent: #3a3a3c;
-      --kakao: #fee500; --kakao-text: #191919;
+      --bg-main: #121213;
+      --bg-surface: #1e1e20;
+      --bg-tile-empty: #121213;
+      --border-empty: #3a3a3c;
+      --border-active: #6e6e73;
+      --color-correct: #538d4e;
+      --color-present: #b59f3b;
+      --color-absent: #3a3a3c;
+      --key-bg: #818384;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
     body {
-      background: var(--bg); color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
-      display: flex; flex-direction: column; align-items: center;
-      min-height: 100vh; padding: 16px;
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-main);
+      color: #ffffff;
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
     }
-    header {
-      width: 100%; max-width: 520px; display: flex; justify-content: space-between;
-      align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--border);
-      margin-bottom: 14px; gap: 8px; flex-wrap: wrap;
+
+    @keyframes pop {
+      0% { transform: scale(0.88); }
+      50% { transform: scale(1.08); }
+      100% { transform: scale(1); }
     }
-    h1 { font-size: 1.25rem; font-weight: 800; }
-    .auth-box { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
-    .btn-kakao {
-      background: var(--kakao); color: var(--kakao-text); border: none;
-      border-radius: 6px; padding: 8px 12px; font-weight: 700; cursor: pointer;
-      display: flex; align-items: center; gap: 6px; font-size: 0.85rem;
+
+    @keyframes flipIn {
+      0% { transform: rotateX(0deg); }
+      50% { transform: rotateX(-90deg); }
+      100% { transform: rotateX(0deg); }
     }
-    .btn-sub {
-      background: var(--surface); color: var(--text); border: 1px solid var(--border);
-      border-radius: 6px; padding: 6px 10px; cursor: pointer; font-size: 0.8rem;
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
     }
-    .stats-bar {
-      width: 100%; max-width: 520px; background: var(--surface);
-      border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px;
-      margin-bottom: 14px; display: flex; justify-content: space-around; text-align: center;
+
+    @keyframes bounceTile {
+      0%, 100% { transform: translateY(0); }
+      40% { transform: translateY(-14px); }
+      70% { transform: translateY(-6px); }
     }
-    .stat-val { font-size: 1.2rem; font-weight: 800; }
-    .stat-lbl { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
-    .modes { display: flex; gap: 6px; margin-bottom: 14px; }
-    .mode-btn {
-      background: var(--surface); color: var(--text); border: 1px solid var(--border);
-      padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600;
+
+    .tile-pop {
+      animation: pop 0.16s ease-out forwards;
     }
-    .mode-btn.active { background: var(--correct); border-color: var(--correct); }
-    .msg { min-height: 24px; color: #f5c542; font-size: 0.9rem; margin-bottom: 10px; font-weight: 600; }
-    .board { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
-    .row { display: flex; gap: 6px; }
+
+    .tile-flip {
+      animation: flipIn 0.55s ease forwards;
+    }
+
+    .row-shake {
+      animation: shake 0.38s ease-in-out;
+    }
+
+    .tile-bounce {
+      animation: bounceTile 0.6s ease forwards;
+    }
+
     .tile {
-      width: 44px; height: 44px; border: 2px solid var(--border);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 1.2rem; font-weight: 800; border-radius: 4px;
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      border-radius: 10px;
+      border: 2px solid var(--border-empty);
+      background-color: var(--bg-tile-empty);
+      user-select: none;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
     }
-    .tile.correct { background: var(--correct); border-color: var(--correct); }
-    .tile.present { background: var(--present); border-color: var(--present); }
-    .tile.absent { background: var(--absent); border-color: var(--absent); }
-    .input-area { display: flex; gap: 8px; width: 100%; max-width: 360px; margin-bottom: 10px; }
-    input[type="text"] {
-      flex: 1; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border);
-      background: var(--surface); color: var(--text); font-size: 1rem; text-align: center;
+
+    .tile.filled {
+      border-color: var(--border-active);
     }
-    .submit-btn {
-      padding: 10px 16px; border-radius: 6px; border: none;
-      background: var(--correct); color: white; font-weight: 700; cursor: pointer;
+
+    .tile.correct {
+      background-color: var(--color-correct);
+      border-color: var(--color-correct);
+      color: #ffffff;
     }
-    .preview { font-size: 0.85rem; color: var(--muted); margin-bottom: 16px; }
-    .history {
-      width: 100%; max-width: 520px; background: var(--surface);
-      border: 1px solid var(--border); border-radius: 8px; padding: 12px;
-      font-size: 0.82rem;
+
+    .tile.present {
+      background-color: var(--color-present);
+      border-color: var(--color-present);
+      color: #ffffff;
     }
-    .history h3 { margin-bottom: 8px; font-size: 0.9rem; }
-    .history-list { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; }
-    .history-item { display: flex; justify-content: space-between; color: #d7dadc; border-bottom: 1px solid #2c2c2e; padding: 4px 0; }
+
+    .tile.absent {
+      background-color: var(--color-absent);
+      border-color: var(--color-absent);
+      color: #d4d4d8;
+    }
+
+    .jamo-key {
+      background-color: var(--key-bg);
+      color: #ffffff;
+      font-weight: 700;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.08s ease, background-color 0.25s ease, opacity 0.2s ease;
+    }
+
+    .jamo-key:active {
+      transform: scale(0.93);
+    }
+
+    .jamo-key.correct {
+      background-color: var(--color-correct);
+    }
+
+    .jamo-key.present {
+      background-color: var(--color-present);
+    }
+
+    .jamo-key.absent {
+      background-color: #27272a;
+      color: #71717a;
+    }
   </style>
 </head>
 <body>
-  <header>
-    <h1>두 글자 자모 꼬들</h1>
-    <div class="auth-box" id="authBox">
-      <button class="btn-kakao" onclick="loginWithKakao()">카카오로 계속하기</button>
+  <!-- 상단 헤더 -->
+  <header class="w-full border-b border-zinc-800 bg-[#121213]/95 sticky top-0 z-30">
+    <div class="max-w-xl mx-auto px-3 py-2.5 flex items-center justify-between gap-2">
+      <!-- 왼쪽: 도움말 & 전적 버튼 -->
+      <div class="flex items-center gap-1.5">
+        <button id="btn-help" type="button" title="게임 방법" class="p-2 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 transition flex items-center gap-1 text-xs font-semibold">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="hidden sm:inline">규칙</span>
+        </button>
+        <button id="btn-stats" type="button" title="통계 보기" class="p-2 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 transition flex items-center gap-1 text-xs font-semibold">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+          </svg>
+          <span class="hidden sm:inline">전적</span>
+        </button>
+      </div>
+
+      <!-- 중앙: 타이틀 -->
+      <div class="text-center">
+        <h1 class="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center justify-center gap-1.5">
+          <span>꼬들</span>
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">2글자</span>
+          <span id="badge-length" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-600/25 text-emerald-400 border border-emerald-500/40">6칸</span>
+        </h1>
+      </div>
+
+      <!-- 오른쪽: 카카오 로그인 & 새 게임 버튼 -->
+      <div class="flex items-center gap-1.5">
+        <button id="btn-kakao-login" type="button" class="px-2.5 py-2 rounded-xl bg-[#FEE500] hover:bg-[#f5dc00] active:scale-95 text-[#191919] text-xs font-extrabold transition flex items-center gap-1">
+          <span id="auth-label">카카오 로그인</span>
+        </button>
+        <button id="btn-kakao-logout" type="button" class="hidden px-2.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold transition">
+          로그아웃
+        </button>
+        <button id="btn-new-game" type="button" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+          새 게임
+        </button>
+      </div>
+    </div>
+
+    <!-- 모드 & 상태 바 -->
+    <div class="max-w-xl mx-auto px-3 pb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="inline-flex rounded-xl bg-zinc-900 p-1 border border-zinc-800" role="group">
+        <button type="button" data-mode="5" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white">5칸</button>
+        <button type="button" data-mode="6" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition bg-zinc-700 text-white">6칸</button>
+        <button type="button" data-mode="7" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white">7칸</button>
+        <button type="button" data-mode="random" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white">랜덤</button>
+      </div>
+
+      <span id="sync-status-badge" class="text-[11px] text-zinc-400 bg-zinc-900 px-2.5 py-1.5 rounded-xl border border-zinc-800">
+        로컬 저장 모드
+      </span>
     </div>
   </header>
 
-  <div class="stats-bar">
-    <div><div class="stat-val" id="statTotal">0</div><div class="stat-lbl">총 플레이</div></div>
-    <div><div class="stat-val" id="statWin">0</div><div class="stat-lbl">성공</div></div>
-    <div><div class="stat-val" id="statRate">0%</div><div class="stat-lbl">승률</div></div>
-    <div><div class="stat-val" id="statAvg">-</div><div class="stat-lbl">평균 시도</div></div>
+  <!-- 토스트 메시지 영역 -->
+  <div id="toast-container" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-xs px-4"></div>
+
+  <!-- 메인 게임 영역 -->
+  <main class="flex-1 w-full max-w-xl mx-auto px-3 py-3 flex flex-col justify-between gap-3">
+    <!-- 1. 게임 보드 (6행 x N열) -->
+    <section class="flex-1 flex flex-col items-center justify-center my-auto">
+      <div id="board" class="grid gap-1.5 sm:gap-2 w-full max-w-[360px] sm:max-w-[400px]"></div>
+    </section>
+
+    <!-- 2. 한글 단어 입력창 & 실시간 자모 분해 미리보기 -->
+    <section class="w-full max-w-md mx-auto bg-zinc-900/90 border border-zinc-800 rounded-2xl p-2.5 sm:p-3 shadow-lg">
+      <form id="guess-form" class="flex items-center gap-2" autocomplete="off">
+        <div class="relative flex-1">
+          <input
+            type="text"
+            id="word-input"
+            placeholder="두 글자 한글 입력 (예: 한글)"
+            maxlength="4"
+            class="w-full bg-zinc-950 border border-zinc-700 focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2.5 text-base sm:text-lg font-bold text-white placeholder-zinc-500 transition"
+          />
+          <button
+            type="button"
+            id="btn-clear-input"
+            title="지우기"
+            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-1"
+          >
+            ✕
+          </button>
+        </div>
+        <button
+          type="submit"
+          id="btn-submit"
+          class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold text-sm sm:text-base transition shrink-0"
+        >
+          입력
+        </button>
+      </form>
+
+      <!-- 실시간 자모 분해 미리보기 바 -->
+      <div class="mt-2 flex items-center justify-between gap-2 min-h-[34px] px-1">
+        <div id="jamo-preview-tokens" class="flex items-center gap-1 flex-wrap">
+          <span class="text-xs text-zinc-500">두 글자 단어를 입력하면 자모로 자동 분해됩니다</span>
+        </div>
+        <div id="jamo-count-badge" class="text-xs font-extrabold px-2 py-0.5 rounded-lg bg-zinc-800 text-zinc-400 shrink-0">
+          0 / 6
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 자모 상태 표시판 & 보조 입력 키패드 -->
+    <section class="w-full max-w-lg mx-auto pb-1 select-none">
+      <div id="kb-consonants" class="grid grid-cols-7 gap-1 sm:gap-1.5 mb-1.5"></div>
+      <div id="kb-vowels" class="grid grid-cols-10 gap-1 sm:gap-1.5"></div>
+      <div class="mt-1.5 flex items-center justify-between px-1">
+        <span class="text-[11px] text-zinc-500">키패드 자모를 눌러 조합하거나 키보드로 직접 입력하세요</span>
+        <button type="button" id="btn-backspace" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition">
+          ⌫ 지우기
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- 게임 종료 결과 모달 -->
+  <div id="modal-result" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl">
+      <div id="result-emoji" class="text-4xl mb-2">🎉</div>
+      <h2 id="result-title" class="text-xl font-black text-white mb-1">정답입니다!</h2>
+      <p id="result-subtitle" class="text-sm text-zinc-400 mb-4">3번째 시도 만에 맞췄습니다.</p>
+
+      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3.5 mb-4">
+        <div class="text-xs text-zinc-400 mb-1">정답 단어</div>
+        <div id="result-word" class="text-2xl font-black text-emerald-400 tracking-wide mb-2">한글</div>
+        <div id="result-jamos" class="flex items-center justify-center gap-1 flex-wrap"></div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 mb-4 text-center">
+        <div class="bg-zinc-800/70 rounded-xl p-2">
+          <div id="stat-mini-played" class="text-lg font-black text-white">0</div>
+          <div class="text-[11px] text-zinc-400">플레이</div>
+        </div>
+        <div class="bg-zinc-800/70 rounded-xl p-2">
+          <div id="stat-mini-winrate" class="text-lg font-black text-emerald-400">0%</div>
+          <div class="text-[11px] text-zinc-400">승률</div>
+        </div>
+        <div class="bg-zinc-800/70 rounded-xl p-2">
+          <div id="stat-mini-streak" class="text-lg font-black text-amber-400">0</div>
+          <div class="text-[11px] text-zinc-400">연승</div>
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <button type="button" id="btn-share-result" class="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-sm transition">
+          결과 복사
+        </button>
+        <button type="button" id="btn-modal-new-game" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm transition">
+          다음 문제
+        </button>
+      </div>
+    </div>
   </div>
 
-  <div class="modes">
-    <button class="mode-btn active" onclick="setMode(5, this)">5칸</button>
-    <button class="mode-btn" onclick="setMode(6, this)">6칸</button>
-    <button class="mode-btn" onclick="setMode(7, this)">7칸</button>
-    <button class="btn-sub" onclick="startNewGame()">새 게임</button>
+  <!-- 게임 방법 모달 -->
+  <div id="modal-help" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[88dvh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-lg font-black text-white">꼬들 (2글자 자모 워들) 규칙</h2>
+        <button type="button" id="btn-close-help" class="text-zinc-400 hover:text-white p-1 text-lg font-bold">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs sm:text-sm text-zinc-300 leading-relaxed">
+        <p><strong>6번의 기회</strong> 안에 숨겨진 <strong>두 글자 한국어 표준 명사</strong>의 <strong>자음과 모음 배열</strong>을 맞추는 게임입니다.</p>
+
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-1.5">
+          <div class="font-bold text-white">자모 풀어쓰기 규칙</div>
+          <ul class="list-disc list-inside text-zinc-400 space-y-1 text-xs">
+            <li><strong>두 글자 전용:</strong> 모든 정답과 입력은 완성된 한글 2글자 단어입니다.</li>
+            <li><strong>복합모음 분리:</strong> ㅐ→ㅏㅣ, ㅒ→ㅑㅣ, ㅔ→ㅓㅣ, ㅖ→ㅕㅣ, ㅘ→ㅗㅏ, ㅙ→ㅗㅏㅣ, ㅚ→ㅗㅣ, ㅝ→ㅜㅓ, ㅞ→ㅜㅓㅣ, ㅟ→ㅜㅣ, ㅢ→ㅡㅣ</li>
+            <li><strong>쌍자음 분리:</strong> ㄲ→ㄱㄱ, ㄸ→ㄷㄷ, ㅃ→ㅂㅂ, ㅆ→ㅅㅅ, ㅉ→ㅈㅈ</li>
+            <li><strong>겹받침 분리:</strong> ㄳ→ㄱㅅ, ㄵ→ㄴㅈ, ㄶ→ㄴㅎ, ㄺ→ㄹㄱ, ㄻ→ㄹㅁ, ㄼ→ㄹㅂ, ㄽ→ㄹㅅ, ㄾ→ㄹㅌ, ㄿ→ㄹㅍ, ㅀ→ㄹㅎ, ㅄ→ㅂㅅ</li>
+            <li>예시: <strong>갈비</strong> (5칸: ㄱ ㅏ ㄹ ㅂ ㅣ) / <strong>한글</strong> (6칸: ㅎ ㅏ ㄴ ㄱ ㅡ ㄹ) / <strong>관심</strong> (7칸: ㄱ ㅗ ㅏ ㄴ ㅅ ㅣ ㅁ)</li>
+          </ul>
+        </div>
+
+        <div class="space-y-2">
+          <div class="font-bold text-white">타일 색상 안내</div>
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-[#538d4e] flex items-center justify-center font-black text-white shrink-0">ㅎ</span>
+            <span><strong>초록색:</strong> 자모와 위치가 모두 정확히 일치합니다.</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-[#b59f3b] flex items-center justify-center font-black text-white shrink-0">ㅏ</span>
+            <span><strong>노란색:</strong> 정답 단어에 포함되지만 다른 위치에 있습니다.</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-[#3a3a3c] flex items-center justify-center font-black text-zinc-300 shrink-0">ㅁ</span>
+            <span><strong>회색:</strong> 정답 단어에 포함되지 않은 자모입니다.</span>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="btn-confirm-help" class="mt-4 w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">
+        게임 시작하기
+      </button>
+    </div>
   </div>
 
-  <div class="msg" id="msg"></div>
-  <div class="board" id="board"></div>
+  <!-- 통계 모달 -->
+  <div id="modal-stats" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-black text-white">플레이 통계</h2>
+        <button type="button" id="btn-close-stats" class="text-zinc-400 hover:text-white p-1 text-lg font-bold">✕</button>
+      </div>
 
-  <div class="input-area">
-    <input type="text" id="wordInput" maxlength="2" placeholder="두 글자 한글 입력" oninput="updatePreview()" onkeydown="if(event.key==='Enter') submitGuess()" />
-    <button class="submit-btn" onclick="submitGuess()">입력</button>
-  </div>
-  <div class="preview" id="preview">자모 미리보기: -</div>
+      <div class="grid grid-cols-4 gap-2 text-center mb-4">
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2.5">
+          <div id="st-played" class="text-xl font-black text-white">0</div>
+          <div class="text-[11px] text-zinc-400">총 게임</div>
+        </div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2.5">
+          <div id="st-winrate" class="text-xl font-black text-emerald-400">0%</div>
+          <div class="text-[11px] text-zinc-400">승률</div>
+        </div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2.5">
+          <div id="st-streak" class="text-xl font-black text-amber-400">0</div>
+          <div class="text-[11px] text-zinc-400">현재 연승</div>
+        </div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2.5">
+          <div id="st-max-streak" class="text-xl font-black text-sky-400">0</div>
+          <div class="text-[11px] text-zinc-400">최대 연승</div>
+        </div>
+      </div>
 
-  <div class="history">
-    <h3>내 누적 플레이 기록 (<span id="syncStatus">비로그인 로컬 저장 중</span>)</h3>
-    <div class="history-list" id="historyList"></div>
+      <div class="text-xs font-bold text-zinc-400 mb-2">시도 횟수별 분포</div>
+      <div id="guess-distribution" class="space-y-1.5 text-xs"></div>
+    </div>
   </div>
 
   <script>
-    // 1. 본인의 Supabase 프로젝트 값 입력
+    /*************************************************************************
+     * 0. Supabase 클라이언트 초기화 (본인 값으로 교체)
+     *************************************************************************/
     const SUPABASE_URL = "https://eshajwvszczcttumhpil.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_8n5oTL7o-yxmtOP8CRbgrw_UzuLPNvO";
-    const sb = (SUPABASE_URL.startsWith("http")) ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
-    // 2. 한글 자모 풀어쓰기 엔진
-    const CHO = ["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
-    const JUNG = ["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅘ","ㅙ","ㅚ","ㅛ","ㅜ","ㅝ","ㅞ","ㅟ","ㅠ","ㅡ","ㅢ","ㅣ"];
-    const JONG = ["","ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
-    const SPLIT_MAP = {
-      "ㄲ":["ㄱ","ㄱ"], "ㄸ":["ㄷ","ㄷ"], "ㅃ":["ㅂ","ㅂ"], "ㅆ":["ㅅ","ㅅ"], "ㅉ":["ㅈ","ㅈ"],
-      "ㅐ":["ㅏ","ㅣ"], "ㅒ":["ㅑ","ㅣ"], "ㅔ":["ㅓ","ㅣ"], "ㅖ":["ㅕ","ㅣ"],
-      "ㅘ":["ㅗ","ㅏ"], "ㅙ":["ㅗ","ㅏ","ㅣ"], "ㅚ":["ㅗ","ㅣ"],
-      "ㅝ":["ㅜ","ㅓ"], "ㅞ":["ㅜ","ㅓ","ㅣ"], "ㅟ":["ㅜ","ㅣ"], "ㅢ":["ㅡ","ㅣ"],
-      "ㄳ":["ㄱ","ㅅ"], "ㄵ":["ㄴ","ㅈ"], "ㄶ":["ㄴ","ㅎ"],
-      "ㄺ":["ㄹ","ㄱ"], "ㄻ":["ㄹ","ㅁ"], "ㄼ":["ㄹ","ㅂ"], "ㄽ":["ㄹ","ㅅ"],
-      "ㄾ":["ㄹ","ㅌ"], "ㄿ":["ㄹ","ㅍ"], "ㅀ":["ㄹ","ㅎ"], "ㅄ":["ㅂ","ㅅ"]
-    };
+    const sb = (window.supabase && SUPABASE_URL.startsWith("http") && !SUPABASE_ANON_KEY.includes("여기에_"))
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
 
-    function decomposeWord(word) {
+    let currentUser = null;
+
+    /*************************************************************************
+     * 1. 한글 자모 풀어쓰기(분해) 및 재조합 엔진
+     *************************************************************************/
+    const CHOSEONG_TABLE = [
+      ['ㄱ'], ['ㄱ', 'ㄱ'], ['ㄴ'], ['ㄷ'], ['ㄷ', 'ㄷ'],
+      ['ㄹ'], ['ㅁ'], ['ㅂ'], ['ㅂ', 'ㅂ'], ['ㅅ'],
+      ['ㅅ', 'ㅅ'], ['ㅇ'], ['ㅈ'], ['ㅈ', 'ㅈ'], ['ㅊ'],
+      ['ㅋ'], ['ㅌ'], ['ㅍ'], ['ㅎ']
+    ];
+
+    const JUNGSEONG_TABLE = [
+      ['ㅏ'], ['ㅏ', 'ㅣ'], ['ㅑ'], ['ㅑ', 'ㅣ'], ['ㅓ'],
+      ['ㅓ', 'ㅣ'], ['ㅕ'], ['ㅕ', 'ㅣ'], ['ㅗ'], ['ㅗ', 'ㅏ'],
+      ['ㅗ', 'ㅏ', 'ㅣ'], ['ㅗ', 'ㅣ'], ['ㅛ'], ['ㅜ'], ['ㅜ', 'ㅓ'],
+      ['ㅜ', 'ㅓ', 'ㅣ'], ['ㅜ', 'ㅣ'], ['ㅠ'], ['ㅡ'], ['ㅡ', 'ㅣ'],
+      ['ㅣ']
+    ];
+
+    const JONGSEONG_TABLE = [
+      [],
+      ['ㄱ'], ['ㄱ', 'ㄱ'], ['ㄱ', 'ㅅ'], ['ㄴ'], ['ㄴ', 'ㅈ'],
+      ['ㄴ', 'ㅎ'], ['ㄷ'], ['ㄹ'], ['ㄹ', 'ㄱ'], ['ㄹ', 'ㅁ'],
+      ['ㄹ', 'ㅂ'], ['ㄹ', 'ㅅ'], ['ㄹ', 'ㅌ'], ['ㄹ', 'ㅍ'], ['ㄹ', 'ㅎ'],
+      ['ㅁ'], ['ㅂ'], ['ㅂ', 'ㅅ'], ['ㅅ'], ['ㅅ', 'ㅅ'],
+      ['ㅇ'], ['ㅈ'], ['ㅊ'], ['ㅋ'], ['ㅌ'],
+      ['ㅍ'], ['ㅎ']
+    ];
+
+    const BASIC_CONSONANTS = ['ㄱ', 'ㄴ', 'ㄷ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+    const BASIC_VOWELS = ['ㅏ', 'ㅑ', 'ㅓ', 'ㅕ', 'ㅗ', 'ㅛ', 'ㅜ', 'ㅠ', 'ㅡ', 'ㅣ'];
+    const ALL_BASIC_JAMOS = new Set([...BASIC_CONSONANTS, ...BASIC_VOWELS]);
+
+    function decomposeHangulWord(str, strictSyllableOnly = true) {
+      if (!str || typeof str !== 'string') return null;
       const result = [];
-      for (const ch of word) {
-        const code = ch.charCodeAt(0) - 0xAC00;
-        if (code < 0 || code > 11171) continue;
-        const c = CHO[Math.floor(code / 588)];
-        const m = JUNG[Math.floor((code % 588) / 28)];
-        const f = JONG[code % 28];
-        [c, m, f].filter(Boolean).forEach(j => {
-          if (SPLIT_MAP[j]) result.push(...SPLIT_MAP[j]);
-          else result.push(j);
-        });
+
+      for (let i = 0; i < str.length; i++) {
+        const code = str.charCodeAt(i);
+        if (code >= 0xAC00 && code <= 0xD7A3) {
+          const offset = code - 0xAC00;
+          const choIdx = Math.floor(offset / (21 * 28));
+          const jungIdx = Math.floor((offset % (21 * 28)) / 28);
+          const jongIdx = offset % 28;
+
+          result.push(...CHOSEONG_TABLE[choIdx]);
+          result.push(...JUNGSEONG_TABLE[jungIdx]);
+          if (jongIdx > 0) {
+            result.push(...JONGSEONG_TABLE[jongIdx]);
+          }
+        } else if (!strictSyllableOnly && ALL_BASIC_JAMOS.has(str[i])) {
+          result.push(str[i]);
+        } else {
+          return null;
+        }
       }
+
       return result;
     }
 
-    // 3. 두 글자 정답 사전
-    const RAW_WORDS = [
-      "갈비","모래","고래","바다","나무","가방","사과","우유","포도","하늘","구름","별빛","바람","파도","가을","겨울",
-      "한글","신발","달빛","날개","안경","연필","공책","가위","거울","시계","책상","의자","창문","지갑","열쇠","우산",
-      "관심","산맥","불꽃","닭발","발끝","혈관","활극","수박","딸기","참외","복숭","감자","고구","양파","마늘","배추",
-      "호랑","사자","토끼","거북","펭귄","돌고","기린","코끼","원숭","다람","강아","고양","병아","송아","망아","참새",
-      "비행","기차","버스","택시","자전","오토","선박","지하","공항","역전","항구","도로","신호","횡단","육교","터널",
-      "학교","교실","운동","도서","과학","수학","음악","미술","체육","국어","영어","역사","사회","자연","지구","우주",
-      
-      // 5자모 두 글자 표준 명사
+    const CHO_COMPOSE_MAP = {
+      'ㄱ': 0, 'ㄱㄱ': 1, 'ㄴ': 2, 'ㄷ': 3, 'ㄷㄷ': 4,
+      'ㄹ': 5, 'ㅁ': 6, 'ㅂ': 7, 'ㅂㅂ': 8, 'ㅅ': 9,
+      'ㅅㅅ': 10, 'ㅇ': 11, 'ㅈ': 12, 'ㅈㅈ': 13, 'ㅊ': 14,
+      'ㅋ': 15, 'ㅌ': 16, 'ㅍ': 17, 'ㅎ': 18
+    };
+
+    const JUNG_COMPOSE_MAP = {
+      'ㅏ': 0, 'ㅏㅣ': 1, 'ㅑ': 2, 'ㅑㅣ': 3, 'ㅓ': 4,
+      'ㅓㅣ': 5, 'ㅕ': 6, 'ㅕㅣ': 7, 'ㅗ': 8, 'ㅗㅏ': 9,
+      'ㅗㅏㅣ': 10, 'ㅗㅣ': 11, 'ㅛ': 12, 'ㅜ': 13, 'ㅜㅓ': 14,
+      'ㅜㅓㅣ': 15, 'ㅜㅣ': 16, 'ㅠ': 17, 'ㅡ': 18, 'ㅡㅣ': 19,
+      'ㅣ': 20
+    };
+
+    const JONG_COMPOSE_MAP = {
+      'ㄱ': 1, 'ㄱㄱ': 2, 'ㄱㅅ': 3, 'ㄴ': 4, 'ㄴㅈ': 5,
+      'ㄴㅎ': 6, 'ㄷ': 7, 'ㄹ': 8, 'ㄹㄱ': 9, 'ㄹㅁ': 10,
+      'ㄹㅂ': 11, 'ㄹㅅ': 12, 'ㄹㅌ': 13, 'ㄹㅍ': 14, 'ㄹㅎ': 15,
+      'ㅁ': 16, 'ㅂ': 17, 'ㅂㅅ': 18, 'ㅅ': 19, 'ㅅㅅ': 20,
+      'ㅇ': 21, 'ㅈ': 22, 'ㅊ': 23, 'ㅋ': 24, 'ㅌ': 25,
+      'ㅍ': 26, 'ㅎ': 27
+    };
+
+    const CONSONANT_SET = new Set(BASIC_CONSONANTS);
+    const VOWEL_SET = new Set(BASIC_VOWELS);
+
+    function composeHangulFromJamos(jamos) {
+      let out = '';
+      let i = 0;
+      const n = jamos.length;
+
+      while (i < n) {
+        if (!CONSONANT_SET.has(jamos[i])) {
+          out += jamos[i];
+          i += 1;
+          continue;
+        }
+
+        let choStr = jamos[i];
+        let choIdx = CHO_COMPOSE_MAP[choStr];
+        let step = 1;
+
+        if (i + 1 < n && CONSONANT_SET.has(jamos[i + 1]) && (i + 2 < n && VOWEL_SET.has(jamos[i + 2]))) {
+          const doubleCho = jamos[i] + jamos[i + 1];
+          if (CHO_COMPOSE_MAP[doubleCho] !== undefined) {
+            choStr = doubleCho;
+            choIdx = CHO_COMPOSE_MAP[doubleCho];
+            step = 2;
+          }
+        }
+
+        if (i + step >= n || !VOWEL_SET.has(jamos[i + step])) {
+          out += choStr;
+          i += step;
+          continue;
+        }
+
+        i += step;
+
+        let jungIdx = JUNG_COMPOSE_MAP[jamos[i]];
+        let vStep = 1;
+        if (i + 2 < n && VOWEL_SET.has(jamos[i + 1]) && VOWEL_SET.has(jamos[i + 2])) {
+          const triV = jamos[i] + jamos[i + 1] + jamos[i + 2];
+          if (JUNG_COMPOSE_MAP[triV] !== undefined) {
+            jungIdx = JUNG_COMPOSE_MAP[triV];
+            vStep = 3;
+          }
+        }
+        if (vStep === 1 && i + 1 < n && VOWEL_SET.has(jamos[i + 1])) {
+          const diV = jamos[i] + jamos[i + 1];
+          if (JUNG_COMPOSE_MAP[diV] !== undefined) {
+            jungIdx = JUNG_COMPOSE_MAP[diV];
+            vStep = 2;
+          }
+        }
+        i += vStep;
+
+        let jongIdx = 0;
+        if (i < n && CONSONANT_SET.has(jamos[i])) {
+          if (i + 1 < n && CONSONANT_SET.has(jamos[i + 1]) && (i + 2 >= n || !VOWEL_SET.has(jamos[i + 2]))) {
+            const doubleJong = jamos[i] + jamos[i + 1];
+            if (JONG_COMPOSE_MAP[doubleJong] !== undefined) {
+              jongIdx = JONG_COMPOSE_MAP[doubleJong];
+              i += 2;
+            }
+          }
+          if (jongIdx === 0 && (i + 1 >= n || !VOWEL_SET.has(jamos[i + 1]))) {
+            const singleJong = jamos[i];
+            if (JONG_COMPOSE_MAP[singleJong] !== undefined) {
+              jongIdx = JONG_COMPOSE_MAP[singleJong];
+              i += 1;
+            }
+          }
+        }
+
+        const syllableCode = 0xAC00 + (choIdx * 21 + jungIdx) * 28 + jongIdx;
+        out += String.fromCharCode(syllableCode);
+      }
+
+      return out;
+    }
+
+    /*************************************************************************
+     * 2. 일상 한국어 두 글자(2음절) 표준 명사 정답 풀 (5칸 / 6칸 / 7칸)
+     *************************************************************************/
+    const RAW_TWO_CHAR_NOUNS = [
       '갈비', '모래', '고래', '다래', '노래', '미래', '모자', '사자', '바위', '가위',
       '더위', '추위', '기차', '마차', '치마', '피자', '라면', '우산', '구름', '바람',
       '사람', '사랑', '자랑', '가방', '지붕', '단추', '만두', '호두', '자두', '포도',
@@ -187,8 +587,6 @@
       '미소', '웃음', '눈물', '한숨', '목숨', '생명', '건강', '음식', '반찬', '국물',
       '찌개', '구이', '볶음', '조림', '무침', '나물', '김밥', '떡국', '송편', '식혜',
       '녹차', '홍차', '우유', '주스', '커피',
-
-      // 6자모 두 글자 표준 명사
       '한글', '신발', '달빛', '날개', '안개', '번개', '천둥', '계곡', '정상', '평야',
       '초원', '밀림', '정글', '가로', '세로', '높이', '깊이', '넓이', '무게', '부피',
       '온도', '습도', '속도', '각도', '거리', '방향', '위치', '장소', '공간', '시간',
@@ -219,8 +617,6 @@
       '위험', '사고', '재난', '화재', '홍수', '가뭄', '태풍', '지진', '해일', '폭설',
       '한파', '폭염', '황사', '오염', '환경', '자연', '생태', '보호', '보존', '절약',
       '재활', '자원', '발전', '풍력', '수력',
-
-      // 7자모 두 글자 표준 명사
       '관심', '산맥', '불꽃', '닭발', '발끝', '혈관', '활극', '관광', '왕관', '활짝',
       '꽃밭', '풀밭', '논밭', '광산', '탄광', '금광', '동광', '철광', '염전', '목장',
       '농장', '화원', '온실', '비닐', '퇴비', '비료', '농약', '씨앗', '새싹', '줄기',
@@ -228,16 +624,16 @@
       '펭귄', '물개', '낙지', '성게', '전복', '홍합', '꼬막', '꽃게', '대게', '꽁치',
       '삼치', '복어', '광어', '우럭', '도미', '농어', '민어', '명태', '동태', '황태',
       '북어', '쥐포', '다시', '파래', '순대', '어묵', '튀김', '냉면', '쫄면', '비빔',
-      '덮밥', '국밥', '갈비', '부대', '비지', '냉이', '달래', '쑥갓', '미나', '깻잎',
+      '덮밥', '국밥', '부대', '비지', '냉이', '달래', '쑥갓', '미나', '깻잎',
       '열무', '총각', '대파', '쪽파', '표고', '송이', '팽이', '목이', '멜론', '감귤',
       '자몽', '레몬', '라임', '유자', '모과', '대추', '곶감', '단감', '홍시', '연시',
       '망고', '키위', '오디', '흑미', '귀리', '율무', '메밀', '검정', '백태', '청태',
       '연두', '유부', '콩국', '두유', '치즈', '버터', '빙수', '과일', '머핀', '파이',
       '쿠키', '박하', '푸딩', '양갱', '약과', '한과', '유과', '강정', '다식', '정과',
-      '조청', '꿀물', '수정', '매실', '인삼', '홍삼', '우롱', '모카', '탄산', '콜라',
+      '조청', '꿀물', '매실', '인삼', '홍삼', '우롱', '모카', '탄산', '콜라',
       '생수', '약수', '빗물', '하늘', '햇살', '그늘', '노을', '한낮', '꽃샘', '장마',
-      '폭우', '호우', '함박', '우박', '빙판', '눈꽃', '꽃눈', '갈대', '억새', '잔디',
-      '이끼', '덩굴', '가시', '가지', '장작', '숯불', '불씨', '연기', '화산', '용암',
+      '폭우', '호우', '함박', '우박', '빙판', '꽃눈', '갈대', '억새', '잔디',
+      '이끼', '덩굴', '가시', '장작', '숯불', '불씨', '연기', '화산', '용암',
       '단층', '습곡', '화석', '광물', '암석', '현무', '석회', '사암', '이암', '점토',
       '자갈', '진흙', '황토', '백토', '토양', '대지', '육지', '해양', '해변', '갯벌',
       '암초', '산호', '해구', '해령', '대륙', '반도', '군도', '열도', '해협', '절벽',
@@ -250,14 +646,14 @@
       '지방', '고향', '타향', '객지', '국내', '해외', '외국', '세계', '성단', '운석',
       '궤도', '자전', '공전', '인력', '진공', '대기', '성층', '대류', '중간', '열권',
       '외기', '오존', '기압', '고기', '저기', '전선', '한랭', '온난', '정체', '폐색',
-      '기단', '계절', '해륙', '산곡', '돌풍', '강풍', '미풍', '산들', '해일', '침식',
+      '기단', '계절', '해륙', '산곡', '돌풍', '강풍', '미풍', '산들', '침식',
       '풍화', '퇴적', '운반', '융기', '침강', '조산', '조륙', '분화', '분출', '화구',
       '유황', '석영', '장석', '운모', '방해', '석고', '형석', '인회', '정장', '황옥',
-      '강옥', '금강', '자수', '비취', '옥석', '산호', '마노', '오팔', '감람', '백금',
+      '강옥', '금강', '자수', '비취', '옥석', '마노', '오팔', '감람', '백금',
       '순금', '황금', '백은', '청동', '황동', '주석', '아연', '강철', '선철', '주철',
       '합금', '수은', '니켈', '크롬', '망간', '규소', '흑연', '무연', '유연', '갈탄',
       '이탄', '원유', '경유', '등유', '중유', '윤활', '천연', '메탄', '부탄', '염소',
-      '불소', '브롬', '인산', '황산', '질산', '염산', '탄산', '초산', '포도', '과당',
+      '불소', '브롬', '인산', '황산', '질산', '염산', '초산', '과당',
       '녹말', '무기', '효소', '항체', '항원', '백신', '면역', '세포', '핵산', '유전',
       '염색', '조직', '기관', '신경', '뇌수', '척수', '심장', '동맥', '정맥', '혈액',
       '적혈', '백혈', '혈소', '혈장', '림프', '폐포', '식도', '위장', '소장', '대장',
@@ -269,7 +665,7 @@
       '중지', '약지', '새끼', '주먹', '맥박', '체온', '혈압', '호흡', '소화', '배설',
       '순환', '감각', '시각', '청각', '후각', '미각', '촉각', '통각', '평형', '기억',
       '사고', '판단', '추리', '상상', '창의', '집중', '주의', '의식', '감정', '기쁨',
-      '슬픔', '분노', '공포', '놀람', '혐오', '사랑', '미움', '질투', '자부', '수치',
+      '슬픔', '분노', '공포', '놀람', '혐오', '미움', '질투', '자부', '수치',
       '죄책', '후회', '안도', '만족', '실망', '좌절', '절망', '고독', '설렘', '긴장',
       '불안', '초조', '평온', '고요', '냉정', '비겁', '겸손', '오만', '정직', '거짓',
       '성실', '나태', '근면', '절제', '방종', '관용', '편견', '공정', '정의', '자유',
@@ -292,7 +688,7 @@
       '체조', '수구', '조정', '카누', '요트', '서핑', '스키', '컬링', '루지', '풋살',
       '핸드', '하키', '럭비', '미식', '골프', '볼링', '당구', '양궁', '사격', '펜싱',
       '유도', '검도', '씨름', '복싱', '역도', '승마', '근대', '암벽', '캠핑', '바둑',
-      '장기', '체스', '오목', '제기', '딱지', '팽이', '그네', '시소', '술래', '무궁',
+      '장기', '체스', '오목', '제기', '딱지', '그네', '시소', '술래', '무궁',
       '기마', '계주', '청백', '응원', '함성', '박수', '환호', '우승', '준우', '결승',
       '준결', '예선', '본선', '메달', '상장', '상품', '상금', '기념', '축하', '파티',
       '잔치', '행사', '축제', '개막', '폐막', '입장', '퇴장', '관중', '관객', '시청',
@@ -302,7 +698,7 @@
       '소포', '우편', '택배', '배달', '운송', '교통', '차도', '인도', '큰길', '샛길',
       '지름', '갈림', '교차', '고가', '지하', '다리', '횡단', '신호', '표지', '이정',
       '주차', '정차', '주유', '충전', '정비', '세차', '승용', '승합', '트럭', '버스',
-      '택시', '기차', '열차', '고속', '선로', '철도', '승강', '개찰', '매표', '승차',
+      '택시', '열차', '고속', '선로', '철도', '승강', '개찰', '매표', '승차',
       '하차', '환승', '어선', '군함', '잠수', '보트', '뗏목', '부두', '선착', '항해',
       '출항', '입항', '전투', '헬기', '인공', '활주', '관제', '이륙', '착륙', '탑승',
       '수하', '여권', '비자', '세관', '면세', '호텔', '여관', '민박', '펜션', '캠프',
@@ -322,230 +718,715 @@
       '면도', '화장', '미용', '이발', '염색', '파마', '네일', '패션', '유행', '의복',
       '한복', '양복', '교복', '작업', '잠옷', '속옷', '겉옷', '외투', '코트', '재킷',
       '점퍼', '조끼', '셔츠', '바지', '청바', '반바', '구두', '샌들', '부츠', '장화',
-      '두건', '목도', '벨트', '핸드', '양산', '부채', '선글', '귀걸', '목걸', '머리',
+      '두건', '목도', '벨트', '양산', '부채', '선글', '귀걸', '목걸', '머리',
       '비녀', '갓끈', '망건', '버선', '고무', '짚신', '나막', '토시', '행전', '대님',
       '옷고', '동정', '깃발', '태극', '애국', '나라', '조국', '민족', '전통', '유산',
-      '보물', '국보', '사적', '명승', '천연', '박물', '식물', '동물', '수족', '놀이',
+      '보물', '국보', '사적', '명승', '박물', '식물', '동물', '수족', '놀이',
       '유원', '해수', '휴양', '야영', '산장', '둘레', '올레', '산책', '조깅', '요가',
       '헬스', '댄스', '합기', '특공', '호신'
     ];
 
-    const DICT = { 5: [], 6: [], 7: [] };
-    RAW_WORDS.forEach(w => {
-      if (w.length !== 2) return;
-      const len = decomposeWord(w).length;
-      if (DICT[len]) DICT[len].push(w);
-    });
+    const DICTIONARY_BY_LENGTH = { 5: [], 6: [], 7: [] };
 
-    // 4. 게임 상태
-    let currentMode = 5;
-    let targetWord = "";
-    let targetJamos = [];
-    let guesses = [];
-    let isGameOver = false;
-    let currentUser = null;
-    const MAX_TRIES = 6;
-
-    function setMode(mode, btn) {
-      currentMode = mode;
-      document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
-      if (btn) btn.classList.add("active");
-      startNewGame();
-    }
-
-    function startNewGame() {
-      const pool = DICT[currentMode];
-      targetWord = pool[Math.floor(Math.random() * pool.length)];
-      targetJamos = decomposeWord(targetWord);
-      guesses = [];
-      isGameOver = false;
-      document.getElementById("wordInput").value = "";
-      document.getElementById("msg").textContent = `${currentMode}자모 두 글자 단어를 맞춰보세요.`;
-      updatePreview();
-      renderBoard();
-    }
-
-    function updatePreview() {
-      const val = document.getElementById("wordInput").value.trim();
-      const jamos = decomposeWord(val);
-      document.getElementById("preview").textContent =
-        val ? `자모 미리보기 (${jamos.length}/${currentMode}칸): ${jamos.join(" ")}` : "자모 미리보기: -";
-    }
-
-    function evaluateGuess(guessJamos) {
-      const res = Array(currentMode).fill("absent");
-      const counts = {};
-      targetJamos.forEach(j => counts[j] = (counts[j] || 0) + 1);
-
-      for (let i = 0; i < currentMode; i++) {
-        if (guessJamos[i] === targetJamos[i]) {
-          res[i] = "correct";
-          counts[guessJamos[i]]--;
+    (function buildVerifiedDictionary() {
+      const seen = new Set();
+      for (const word of RAW_TWO_CHAR_NOUNS) {
+        if (seen.has(word) || word.length !== 2) continue;
+        const jamos = decomposeHangulWord(word, true);
+        if (!jamos) continue;
+        const len = jamos.length;
+        if (len === 5 || len === 6 || len === 7) {
+          seen.add(word);
+          DICTIONARY_BY_LENGTH[len].push(word);
         }
       }
-      for (let i = 0; i < currentMode; i++) {
-        if (res[i] === "correct") continue;
-        if (counts[guessJamos[i]] > 0) {
-          res[i] = "present";
-          counts[guessJamos[i]]--;
+    })();
+
+    /*************************************************************************
+     * 3. 게임 상태 & 통계 저장 (localStorage + Supabase game_records)
+     *************************************************************************/
+    const STATS_STORAGE_KEY = 'kkodle_2char_stats_v2';
+
+    const state = {
+      mode: '6',
+      targetLength: 6,
+      targetWord: '',
+      targetJamos: [],
+      maxRows: 6,
+      guesses: [],
+      gameOver: false,
+      won: false,
+      jamoStatusMap: {},
+      stats: loadStats()
+    };
+
+    function createEmptyStats() {
+      return {
+        played: 0,
+        wins: 0,
+        currentStreak: 0,
+        maxStreak: 0,
+        distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 }
+      };
+    }
+
+    function loadStats() {
+      try {
+        const raw = localStorage.getItem(STATS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            ...createEmptyStats(),
+            ...parsed,
+            distribution: { ...createEmptyStats().distribution, ...(parsed.distribution || {}) }
+          };
         }
+      } catch (e) {
+        console.warn('통계 로드 실패:', e);
       }
-      return res;
+      return createEmptyStats();
     }
 
-    function renderBoard() {
-      const board = document.getElementById("board");
-      board.innerHTML = "";
-      for (let r = 0; r < MAX_TRIES; r++) {
-        const rowEl = document.createElement("div");
-        rowEl.className = "row";
-        const g = guesses[r];
-        for (let c = 0; c < currentMode; c++) {
-          const tile = document.createElement("div");
-          tile.className = "tile" + (g ? ` ${g.status[c]}` : "");
-          tile.textContent = g ? g.jamos[c] : "";
-          rowEl.appendChild(tile);
-        }
-        board.appendChild(rowEl);
+    function saveStats() {
+      try {
+        localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(state.stats));
+      } catch (e) {
+        console.warn('통계 저장 실패:', e);
       }
-    }
-
-    async function submitGuess() {
-      if (isGameOver) return;
-      const input = document.getElementById("wordInput");
-      const word = input.value.trim();
-      if (!/^[가-힣]{2}$/.test(word)) {
-        document.getElementById("msg").textContent = "완성형 한글 두 글자만 입력하세요.";
-        return;
-      }
-      const jamos = decomposeWord(word);
-      if (jamos.length !== currentMode) {
-        document.getElementById("msg").textContent = `현재 ${jamos.length}자모입니다. ${currentMode}자모 단어를 입력하세요.`;
-        return;
-      }
-
-      const status = evaluateGuess(jamos);
-      guesses.push({ word, jamos, status });
-      input.value = "";
-      updatePreview();
-      renderBoard();
-
-      const isWin = status.every(s => s === "correct");
-      if (isWin || guesses.length >= MAX_TRIES) {
-        isGameOver = true;
-        document.getElementById("msg").textContent = isWin
-          ? `정답! "${targetWord}" (${guesses.length}번 만에 성공)`
-          : `아쉽습니다! 정답은 "${targetWord}"였습니다.`;
-        await saveGameRecord({
-          mode: currentMode,
-          target_word: targetWord,
-          attempts: guesses.length,
-          is_win: isWin
-        });
-      } else {
-        document.getElementById("msg").textContent = "";
-      }
-    }
-
-    // 5. 카카오 로그인 & DB 누적 저장/조회
-    async function loginWithKakao() {
-      if (!sb) {
-        alert("먼저 코드 내 SUPABASE_URL과 SUPABASE_ANON_KEY를 설정해 주세요.");
-        return;
-      }
-      const { error } = await sb.auth.signInWithOAuth({
-        provider: "kakao",
-        options: { redirectTo: window.location.origin,
-                   scopes: "profile_nickname profile_image" }
-      });
-      if (error) alert("카카오 로그인 오류: " + error.message);
-    }
-
-    async function logout() {
-      if (sb) await sb.auth.signOut();
-      currentUser = null;
-      updateAuthUI();
-      loadRecords();
     }
 
     function updateAuthUI() {
-      const box = document.getElementById("authBox");
-      const status = document.getElementById("syncStatus");
+      const loginBtn = document.getElementById('btn-kakao-login');
+      const logoutBtn = document.getElementById('btn-kakao-logout');
+      const authLabel = document.getElementById('auth-label');
+      const syncBadge = document.getElementById('sync-status-badge');
+
       if (currentUser) {
-        const name = currentUser.user_metadata?.name || currentUser.user_metadata?.full_name || "카카오 사용자";
-        box.innerHTML = `<span><strong>${name}</strong>님</span><button class="btn-sub" onclick="logout()">로그아웃</button>`;
-        status.textContent = "카카오 계정 클라우드 동기화 중";
+        const nickname =
+          currentUser.user_metadata?.full_name ||
+          currentUser.user_metadata?.name ||
+          currentUser.user_metadata?.user_name ||
+          currentUser.email ||
+          '카카오 유저';
+        authLabel.textContent = `${nickname} 님`;
+        loginBtn.classList.remove('bg-[#FEE500]', 'hover:bg-[#f5dc00]', 'text-[#191919]');
+        loginBtn.classList.add('bg-zinc-800', 'text-amber-300', 'border', 'border-zinc-700');
+        logoutBtn.classList.remove('hidden');
+        syncBadge.textContent = '클라우드 동기화 활성';
+        syncBadge.className = 'text-[11px] text-emerald-400 bg-emerald-950/40 px-2.5 py-1.5 rounded-xl border border-emerald-700/50';
       } else {
-        box.innerHTML = `<button class="btn-kakao" onclick="loginWithKakao()">카카오로 계속하기</button>`;
-        status.textContent = "비로그인 로컬 저장 중";
+        authLabel.textContent = '카카오 로그인';
+        loginBtn.classList.add('bg-[#FEE500]', 'hover:bg-[#f5dc00]', 'text-[#191919]');
+        loginBtn.classList.remove('bg-zinc-800', 'text-amber-300', 'border', 'border-zinc-700');
+        logoutBtn.classList.add('hidden');
+        syncBadge.textContent = sb ? '게스트 (로그인 시 DB 저장)' : '로컬 저장 모드';
+        syncBadge.className = 'text-[11px] text-zinc-400 bg-zinc-900 px-2.5 py-1.5 rounded-xl border border-zinc-800';
       }
     }
 
-    async function saveGameRecord(record) {
-      if (sb && currentUser) {
-        const nickname = currentUser.user_metadata?.name || currentUser.user_metadata?.full_name || "카카오 사용자";
-        await sb.from("game_records").insert([{
-          user_id: currentUser.id,
-          nickname,
-          ...record
-        }]);
-      } else {
-        const local = JSON.parse(localStorage.getItem("kkodle_records") || "[]");
-        local.unshift({ ...record, created_at: new Date().toISOString() });
-        localStorage.setItem("kkodle_records", JSON.stringify(local));
+    async function loginWithKakao() {
+      if (!sb) {
+        showToast('SUPABASE_ANON_KEY를 먼저 설정해 주세요.');
+        return;
       }
-      await loadRecords();
+      const { error } = await sb.auth.signInWithOAuth({
+        provider: 'kakao',
+        options: {
+          redirectTo: window.location.origin,
+          scopes: 'profile_nickname profile_image'
+        }
+      });
+      if (error) {
+        showToast('카카오 로그인 오류: ' + error.message);
+      }
     }
 
-    async function loadRecords() {
-      let records = [];
-      if (sb && currentUser) {
-        const { data } = await sb
-          .from("game_records")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(50);
-        records = data || [];
-      } else {
-        records = JSON.parse(localStorage.getItem("kkodle_records") || "[]");
+    async function logoutKakao() {
+      if (!sb) return;
+      const { error } = await sb.auth.signOut();
+      if (error) {
+        showToast('로그아웃 오류: ' + error.message);
+        return;
       }
-
-      const total = records.length;
-      const wins = records.filter(r => r.is_win);
-      const rate = total ? Math.round((wins.length / total) * 100) : 0;
-      const avg = wins.length ? (wins.reduce((a, b) => a + b.attempts, 0) / wins.length).toFixed(1) : "-";
-
-      document.getElementById("statTotal").textContent = total;
-      document.getElementById("statWin").textContent = wins.length;
-      document.getElementById("statRate").textContent = `${rate}%`;
-      document.getElementById("statAvg").textContent = avg;
-
-      const list = document.getElementById("historyList");
-      list.innerHTML = records.length
-        ? records.map(r => `
-            <div class="history-item">
-              <span>[${r.mode}칸] <strong>${r.target_word}</strong></span>
-              <span>${r.is_win ? `성공 (${r.attempts}회)` : "실패"}</span>
-            </div>`).join("")
-        : `<div style="color:#818384">아직 플레이 기록이 없습니다.</div>`;
+      currentUser = null;
+      updateAuthUI();
+      showToast('로그아웃되었습니다.');
     }
 
-    async function init() {
-      if (sb) {
-        const { data: { session } } = await sb.auth.getSession();
-        currentUser = session?.user || null;
-        sb.auth.onAuthStateChange((_event, session) => {
-          currentUser = session?.user || null;
-          updateAuthUI();
-          loadRecords();
+    async function syncStatsFromSupabase(userId) {
+      if (!sb || !userId) return;
+      const { data, error } = await sb
+        .from('game_records')
+        .select('attempts, is_win, created_at')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: true });
+
+      if (error) {
+        console.warn('Supabase 기록 조회 실패:', error.message);
+        return;
+      }
+      if (!data || data.length === 0) return;
+
+      const synced = createEmptyStats();
+      for (const row of data) {
+        synced.played += 1;
+        if (row.is_win) {
+          synced.wins += 1;
+          synced.currentStreak += 1;
+          if (synced.currentStreak > synced.maxStreak) {
+            synced.maxStreak = synced.currentStreak;
+          }
+          const att = Number(row.attempts);
+          if (att >= 1 && att <= 6) {
+            synced.distribution[att] = (synced.distribution[att] || 0) + 1;
+          }
+        } else {
+          synced.currentStreak = 0;
+        }
+      }
+
+      if (synced.played >= state.stats.played) {
+        state.stats = synced;
+        saveStats();
+      }
+    }
+
+    async function saveGameRecordToSupabase(won, attempts) {
+      if (!sb || !currentUser) return;
+      const payload = {
+        user_id: currentUser.id,
+        mode: String(state.targetLength),
+        target_word: state.targetWord,
+        attempts: won ? attempts : 6,
+        is_win: won
+      };
+      const { error } = await sb.from('game_records').insert(payload);
+      if (error) {
+        console.warn('Supabase 기록 저장 실패:', error.message);
+        showToast('DB 기록 저장에 실패했습니다. (로컬 전적은 저장됨)');
+      }
+    }
+
+    /*************************************************************************
+     * 4. 2-Pass Wordle 판정 알고리즘
+     *************************************************************************/
+    function evaluateGuess(guessJamos, targetJamos) {
+      const len = targetJamos.length;
+      const statuses = new Array(len).fill('absent');
+      const targetCounts = {};
+
+      for (let i = 0; i < len; i++) {
+        if (guessJamos[i] === targetJamos[i]) {
+          statuses[i] = 'correct';
+        } else {
+          const ch = targetJamos[i];
+          targetCounts[ch] = (targetCounts[ch] || 0) + 1;
+        }
+      }
+
+      for (let i = 0; i < len; i++) {
+        if (statuses[i] === 'correct') continue;
+        const ch = guessJamos[i];
+        if (targetCounts[ch] && targetCounts[ch] > 0) {
+          statuses[i] = 'present';
+          targetCounts[ch]--;
+        }
+      }
+
+      return statuses;
+    }
+
+    function updateJamoKeyboardStatuses(guessJamos, statuses) {
+      const priority = { correct: 3, present: 2, absent: 1 };
+      for (let i = 0; i < guessJamos.length; i++) {
+        const ch = guessJamos[i];
+        const st = statuses[i];
+        const prev = state.jamoStatusMap[ch];
+        if (!prev || priority[st] > priority[prev]) {
+          state.jamoStatusMap[ch] = st;
+        }
+      }
+    }
+
+    /*************************************************************************
+     * 5. UI 렌더링 및 게임 흐름
+     *************************************************************************/
+    const boardEl = document.getElementById('board');
+    const wordInputEl = document.getElementById('word-input');
+    const btnClearInputEl = document.getElementById('btn-clear-input');
+    const jamoPreviewTokensEl = document.getElementById('jamo-preview-tokens');
+    const jamoCountBadgeEl = document.getElementById('jamo-count-badge');
+    const badgeLengthEl = document.getElementById('badge-length');
+
+    function showToast(message, duration = 2000) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'bg-zinc-100 text-zinc-950 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-xl transition-all duration-200 transform translate-y-0 opacity-100 text-center';
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 220);
+      }, duration);
+    }
+
+    function startNewGame(selectedMode = state.mode) {
+      state.mode = selectedMode;
+      if (selectedMode === 'random') {
+        const lengths = [5, 6, 7];
+        state.targetLength = lengths[Math.floor(Math.random() * lengths.length)];
+      } else {
+        state.targetLength = parseInt(selectedMode, 10);
+      }
+
+      const pool = DICTIONARY_BY_LENGTH[state.targetLength];
+      const randomWord = pool[Math.floor(Math.random() * pool.length)];
+
+      state.targetWord = randomWord;
+      state.targetJamos = decomposeHangulWord(randomWord, true);
+      state.guesses = [];
+      state.gameOver = false;
+      state.won = false;
+      state.jamoStatusMap = {};
+
+      badgeLengthEl.textContent = `${state.targetLength}칸`;
+      wordInputEl.value = '';
+      wordInputEl.disabled = false;
+      document.getElementById('btn-submit').disabled = false;
+      btnClearInputEl.classList.add('hidden');
+
+      updateModeButtonsUI();
+      renderBoard();
+      renderKeyboard();
+      updateLivePreview('');
+      closeAllModals();
+      wordInputEl.focus();
+    }
+
+    function updateModeButtonsUI() {
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        const isSelected = btn.dataset.mode === state.mode;
+        btn.className = isSelected
+          ? 'mode-btn px-2.5 py-1 rounded-lg font-bold transition bg-zinc-700 text-white shadow-xs'
+          : 'mode-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white';
+      });
+    }
+
+    function renderBoard() {
+      const cols = state.targetLength;
+      boardEl.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+      boardEl.innerHTML = '';
+
+      const fontSizeClass = cols === 7 ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl';
+
+      for (let r = 0; r < state.maxRows; r++) {
+        const guess = state.guesses[r];
+        for (let c = 0; c < cols; c++) {
+          const tile = document.createElement('div');
+          tile.id = `tile-${r}-${c}`;
+          tile.className = `tile ${fontSizeClass}`;
+
+          if (guess) {
+            tile.textContent = guess.jamos[c];
+            tile.classList.add(guess.statuses[c]);
+          }
+          boardEl.appendChild(tile);
+        }
+      }
+    }
+
+    function updateLivePreview(rawValue) {
+      if (state.gameOver) return;
+
+      const trimmed = rawValue.trim();
+      btnClearInputEl.classList.toggle('hidden', trimmed.length === 0);
+
+      const activeRow = state.guesses.length;
+      const cols = state.targetLength;
+      const decomposed = decomposeHangulWord(trimmed, false) || [];
+
+      if (activeRow < state.maxRows) {
+        for (let c = 0; c < cols; c++) {
+          const tile = document.getElementById(`tile-${activeRow}-${c}`);
+          if (!tile) continue;
+          const char = decomposed[c] || '';
+          if (tile.textContent !== char) {
+            tile.textContent = char;
+            if (char) {
+              tile.classList.add('filled', 'tile-pop');
+              setTimeout(() => tile.classList.remove('tile-pop'), 170);
+            } else {
+              tile.classList.remove('filled');
+            }
+          }
+        }
+      }
+
+      jamoPreviewTokensEl.innerHTML = '';
+      if (decomposed.length === 0) {
+        jamoPreviewTokensEl.innerHTML = '<span class="text-xs text-zinc-500">두 글자 단어를 입력하면 자모로 자동 분해됩니다</span>';
+      } else {
+        decomposed.forEach((jamo, idx) => {
+          const chip = document.createElement('span');
+          const isOverflow = idx >= cols;
+          chip.className = `inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-extrabold border ${
+            isOverflow
+              ? 'bg-rose-950/70 border-rose-500/60 text-rose-300'
+              : 'bg-zinc-800 border-zinc-700 text-white'
+          }`;
+          chip.textContent = jamo;
+          jamoPreviewTokensEl.appendChild(chip);
         });
       }
-      updateAuthUI();
-      await loadRecords();
-      startNewGame();
+
+      const count = decomposed.length;
+      jamoCountBadgeEl.textContent = `${count} / ${cols}`;
+      if (count === cols) {
+        jamoCountBadgeEl.className = 'text-xs font-extrabold px-2 py-0.5 rounded-lg bg-emerald-600/25 text-emerald-400 border border-emerald-500/40 shrink-0';
+      } else if (count > cols) {
+        jamoCountBadgeEl.className = 'text-xs font-extrabold px-2 py-0.5 rounded-lg bg-rose-600/25 text-rose-400 border border-rose-500/40 shrink-0';
+      } else {
+        jamoCountBadgeEl.className = 'text-xs font-extrabold px-2 py-0.5 rounded-lg bg-zinc-800 text-zinc-400 shrink-0';
+      }
     }
 
-    init();
+    function renderKeyboard() {
+      const consContainer = document.getElementById('kb-consonants');
+      const vowelContainer = document.getElementById('kb-vowels');
+      consContainer.innerHTML = '';
+      vowelContainer.innerHTML = '';
+
+      BASIC_CONSONANTS.forEach((ch) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `jamo-key h-10 sm:h-11 text-sm sm:text-base ${state.jamoStatusMap[ch] || ''}`;
+        btn.textContent = ch;
+        btn.addEventListener('click', () => handleVirtualJamoClick(ch));
+        consContainer.appendChild(btn);
+      });
+
+      BASIC_VOWELS.forEach((ch) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `jamo-key h-10 sm:h-11 text-sm sm:text-base ${state.jamoStatusMap[ch] || ''}`;
+        btn.textContent = ch;
+        btn.addEventListener('click', () => handleVirtualJamoClick(ch));
+        vowelContainer.appendChild(btn);
+      });
+    }
+
+    function handleVirtualJamoClick(jamo) {
+      if (state.gameOver) return;
+      const currentRaw = wordInputEl.value.trim();
+      const currentJamos = decomposeHangulWord(currentRaw, false) || [];
+      if (currentJamos.length >= state.targetLength) {
+        showToast(`최대 ${state.targetLength}자모까지 입력할 수 있습니다.`);
+        return;
+      }
+      currentJamos.push(jamo);
+      const composed = composeHangulFromJamos(currentJamos);
+      wordInputEl.value = composed;
+      updateLivePreview(composed);
+      wordInputEl.focus();
+    }
+
+    function handleVirtualBackspace() {
+      if (state.gameOver) return;
+      const currentRaw = wordInputEl.value.trim();
+      if (!currentRaw) return;
+      const currentJamos = decomposeHangulWord(currentRaw, false) || [];
+      if (currentJamos.length > 0) {
+        currentJamos.pop();
+        const composed = composeHangulFromJamos(currentJamos);
+        wordInputEl.value = composed;
+        updateLivePreview(composed);
+      } else {
+        wordInputEl.value = currentRaw.slice(0, -1);
+        updateLivePreview(wordInputEl.value);
+      }
+      wordInputEl.focus();
+    }
+
+    function shakeCurrentRow() {
+      const r = state.guesses.length;
+      for (let c = 0; c < state.targetLength; c++) {
+        const tile = document.getElementById(`tile-${r}-${c}`);
+        if (tile) {
+          tile.classList.remove('row-shake');
+          void tile.offsetWidth;
+          tile.classList.add('row-shake');
+        }
+      }
+    }
+
+    function handleSubmitGuess(e) {
+      e.preventDefault();
+      if (state.gameOver) return;
+
+      const rawWord = wordInputEl.value.trim();
+      if (!rawWord) {
+        shakeCurrentRow();
+        showToast('두 글자 한글 단어를 입력해 주세요.');
+        return;
+      }
+
+      const jamos = decomposeHangulWord(rawWord, true);
+      if (!jamos) {
+        shakeCurrentRow();
+        showToast('완성된 한글 음절만 입력할 수 있습니다.');
+        return;
+      }
+
+      if (rawWord.length !== 2) {
+        shakeCurrentRow();
+        showToast(`두 글자 단어만 입력할 수 있습니다. (현재: ${rawWord.length}글자)`);
+        return;
+      }
+
+      if (jamos.length !== state.targetLength) {
+        shakeCurrentRow();
+        showToast(`자모 개수가 맞지 않습니다. (${jamos.length}자모 / 필요: ${state.targetLength}자모)`);
+        return;
+      }
+
+      if (state.guesses.some((g) => g.jamos.join('') === jamos.join(''))) {
+        shakeCurrentRow();
+        showToast('이미 시도한 자모 배열입니다.');
+        return;
+      }
+
+      const rowIndex = state.guesses.length;
+      const statuses = evaluateGuess(jamos, state.targetJamos);
+
+      state.guesses.push({
+        word: rawWord,
+        jamos,
+        statuses
+      });
+
+      updateJamoKeyboardStatuses(jamos, statuses);
+
+      wordInputEl.value = '';
+      btnClearInputEl.classList.add('hidden');
+      updateLivePreview('');
+
+      const isWin = statuses.every((s) => s === 'correct');
+      const isLoss = !isWin && state.guesses.length >= state.maxRows;
+
+      if (isWin || isLoss) {
+        state.gameOver = true;
+        state.won = isWin;
+        wordInputEl.disabled = true;
+        document.getElementById('btn-submit').disabled = true;
+      }
+
+      statuses.forEach((status, colIndex) => {
+        const tile = document.getElementById(`tile-${rowIndex}-${colIndex}`);
+        setTimeout(() => {
+          tile.textContent = jamos[colIndex];
+          tile.classList.remove('filled');
+          tile.classList.add('tile-flip', status);
+
+          if (colIndex === statuses.length - 1) {
+            setTimeout(() => {
+              renderKeyboard();
+              if (isWin) {
+                triggerWinBounce(rowIndex);
+                recordGameEnd(true, state.guesses.length);
+                setTimeout(() => openResultModal(), 650);
+              } else if (isLoss) {
+                recordGameEnd(false, 0);
+                setTimeout(() => openResultModal(), 450);
+              }
+            }, 260);
+          }
+        }, colIndex * 85);
+      });
+    }
+
+    function triggerWinBounce(rowIndex) {
+      for (let c = 0; c < state.targetLength; c++) {
+        const tile = document.getElementById(`tile-${rowIndex}-${c}`);
+        if (tile) {
+          setTimeout(() => {
+            tile.classList.add('tile-bounce');
+          }, c * 60);
+        }
+      }
+    }
+
+    function recordGameEnd(won, attempts) {
+      state.stats.played += 1;
+      if (won) {
+        state.stats.wins += 1;
+        state.stats.currentStreak += 1;
+        if (state.stats.currentStreak > state.stats.maxStreak) {
+          state.stats.maxStreak = state.stats.currentStreak;
+        }
+        state.stats.distribution[attempts] = (state.stats.distribution[attempts] || 0) + 1;
+      } else {
+        state.stats.currentStreak = 0;
+      }
+      saveStats();
+      saveGameRecordToSupabase(won, attempts);
+    }
+
+    /*************************************************************************
+     * 6. 모달 & 결과 공유
+     *************************************************************************/
+    function closeAllModals() {
+      document.getElementById('modal-result').classList.add('hidden');
+      document.getElementById('modal-help').classList.add('hidden');
+      document.getElementById('modal-stats').classList.add('hidden');
+    }
+
+    function openResultModal() {
+      const modal = document.getElementById('modal-result');
+      document.getElementById('result-emoji').textContent = state.won ? '🎉' : '😢';
+      document.getElementById('result-title').textContent = state.won ? '정답을 맞췄습니다!' : '아쉽네요! 다음 기회에';
+      document.getElementById('result-subtitle').textContent = state.won
+        ? `${state.guesses.length}번 만에 성공했습니다.`
+        : '6번의 기회를 모두 사용했습니다.';
+
+      document.getElementById('result-word').textContent = state.targetWord;
+      const jamosWrap = document.getElementById('result-jamos');
+      jamosWrap.innerHTML = '';
+      state.targetJamos.forEach((j) => {
+        const span = document.createElement('span');
+        span.className = 'w-7 h-7 rounded-lg bg-[#538d4e] text-white font-black text-sm flex items-center justify-center';
+        span.textContent = j;
+        jamosWrap.appendChild(span);
+      });
+
+      const winRate = state.stats.played > 0 ? Math.round((state.stats.wins / state.stats.played) * 100) : 0;
+      document.getElementById('stat-mini-played').textContent = state.stats.played;
+      document.getElementById('stat-mini-winrate').textContent = `${winRate}%`;
+      document.getElementById('stat-mini-streak').textContent = state.stats.currentStreak;
+
+      modal.classList.remove('hidden');
+    }
+
+    function openStatsModal() {
+      const winRate = state.stats.played > 0 ? Math.round((state.stats.wins / state.stats.played) * 100) : 0;
+      document.getElementById('st-played').textContent = state.stats.played;
+      document.getElementById('st-winrate').textContent = `${winRate}%`;
+      document.getElementById('st-streak').textContent = state.stats.currentStreak;
+      document.getElementById('st-max-streak').textContent = state.stats.maxStreak;
+
+      const distContainer = document.getElementById('guess-distribution');
+      distContainer.innerHTML = '';
+      const maxVal = Math.max(1, ...Object.values(state.stats.distribution));
+
+      for (let i = 1; i <= 6; i++) {
+        const count = state.stats.distribution[i] || 0;
+        const pct = Math.max(8, Math.round((count / maxVal) * 100));
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2';
+        row.innerHTML = `
+          <span class="w-4 font-bold text-zinc-400">${i}</span>
+          <div class="flex-1 bg-zinc-950 rounded-md overflow-hidden h-5 flex items-center">
+            <div style="width: ${pct}%" class="h-full ${count > 0 ? 'bg-emerald-600' : 'bg-zinc-800'} flex items-center justify-end pr-2 font-bold text-white text-[11px]">
+              ${count}
+            </div>
+          </div>
+        `;
+        distContainer.appendChild(row);
+      }
+
+      document.getElementById('modal-stats').classList.remove('hidden');
+    }
+
+    function copyResultToClipboard() {
+      const emojiMap = { correct: '🟩', present: '🟨', absent: '⬛' };
+      const lines = state.guesses.map((g) => g.statuses.map((s) => emojiMap[s]).join(''));
+      const scoreText = state.won ? `${state.guesses.length}/6` : 'X/6';
+      const shareText = `꼬들 2글자 (${state.targetLength}칸) ${scoreText}\n\n${lines.join('\n')}`;
+
+      const textarea = document.createElement('textarea');
+      textarea.value = shareText;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('게임 결과가 클립보드에 복사되었습니다!');
+      } catch (err) {
+        showToast('복사에 실패했습니다.');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    /*************************************************************************
+     * 7. 이벤트 바인딩 & 초기화
+     *************************************************************************/
+    document.getElementById('guess-form').addEventListener('submit', handleSubmitGuess);
+
+    wordInputEl.addEventListener('input', (e) => {
+      updateLivePreview(e.target.value);
+    });
+
+    btnClearInputEl.addEventListener('click', () => {
+      wordInputEl.value = '';
+      updateLivePreview('');
+      wordInputEl.focus();
+    });
+
+    document.getElementById('btn-backspace').addEventListener('click', handleVirtualBackspace);
+
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        startNewGame(btn.dataset.mode);
+        showToast(`${btn.textContent} 모드로 새 게임을 시작합니다.`);
+      });
+    });
+
+    document.getElementById('btn-kakao-login').addEventListener('click', loginWithKakao);
+    document.getElementById('btn-kakao-logout').addEventListener('click', logoutKakao);
+
+    document.getElementById('btn-new-game').addEventListener('click', () => startNewGame());
+    document.getElementById('btn-modal-new-game').addEventListener('click', () => startNewGame());
+    document.getElementById('btn-share-result').addEventListener('click', copyResultToClipboard);
+
+    document.getElementById('btn-help').addEventListener('click', () => {
+      document.getElementById('modal-help').classList.remove('hidden');
+    });
+    document.getElementById('btn-close-help').addEventListener('click', closeAllModals);
+    document.getElementById('btn-confirm-help').addEventListener('click', closeAllModals);
+
+    document.getElementById('btn-stats').addEventListener('click', openStatsModal);
+    document.getElementById('btn-close-stats').addEventListener('click', closeAllModals);
+
+    ['modal-result', 'modal-help', 'modal-stats'].forEach((id) => {
+      document.getElementById(id).addEventListener('click', (e) => {
+        if (e.target.id === id) closeAllModals();
+      });
+    });
+
+    (async function initAuth() {
+      if (!sb) {
+        updateAuthUI();
+        return;
+      }
+      const { data: { session } } = await sb.auth.getSession();
+      currentUser = session?.user || null;
+      updateAuthUI();
+      if (currentUser) {
+        await syncStatsFromSupabase(currentUser.id);
+      }
+
+      sb.auth.onAuthStateChange(async (_event, sessionState) => {
+        currentUser = sessionState?.user || null;
+        updateAuthUI();
+        if (currentUser) {
+          await syncStatsFromSupabase(currentUser.id);
+        }
+      });
+    })();
+
+    // 즉시 초기화 실행
+    startNewGame('6');
   </script>
 </body>
 </html>
