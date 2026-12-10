@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>2글자 한국어 자모 워들</title>
+  <title>단어 - 2글자 한국어 자모 워들</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -383,10 +383,24 @@
       </div>
 
       <div id="panel-ranking" class="hidden">
-        <div class="flex items-center justify-between text-xs text-zinc-400 mb-2">
-          <span>승수 · 승률 · 평균 시도 기준 순위</span>
-          <button type="button" id="btn-refresh-ranking" class="text-emerald-400 hover:text-emerald-300 font-bold">새로고침</button>
+        <!-- 칸수 필터 버튼: 종합 / 5칸 / 6칸 / 7칸 -->
+        <div class="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-xs font-extrabold">
+          <button type="button" data-rank-len="all" class="rank-len-btn py-1.5 rounded-lg bg-zinc-700 text-white transition">종합</button>
+          <button type="button" data-rank-len="5" class="rank-len-btn py-1.5 rounded-lg text-zinc-400 hover:text-white transition">5칸</button>
+          <button type="button" data-rank-len="6" class="rank-len-btn py-1.5 rounded-lg text-zinc-400 hover:text-white transition">6칸</button>
+          <button type="button" data-rank-len="7" class="rank-len-btn py-1.5 rounded-lg text-zinc-400 hover:text-white transition">7칸</button>
         </div>
+
+        <!-- 정렬 기준 버튼: 승수 순 / 승률 순 / 평균시도 순 -->
+        <div class="flex items-center justify-between gap-2 mb-3 text-xs">
+          <div class="inline-flex bg-zinc-950 p-1 rounded-xl border border-zinc-800 font-extrabold">
+            <button type="button" data-rank-sort="wins" class="rank-sort-btn px-2.5 py-1 rounded-lg bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 transition">승수 순</button>
+            <button type="button" data-rank-sort="winrate" class="rank-sort-btn px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white border border-transparent transition">승률 순</button>
+            <button type="button" data-rank-sort="avg" class="rank-sort-btn px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white border border-transparent transition">평균시도 순</button>
+          </div>
+          <button type="button" id="btn-refresh-ranking" class="text-emerald-400 hover:text-emerald-300 font-bold shrink-0">새로고침</button>
+        </div>
+
         <div id="ranking-list" class="space-y-2 text-xs">
           <div class="text-center text-zinc-500 py-6">랭킹 불러오는 중...</div>
         </div>
@@ -409,6 +423,9 @@
     let currentUser = null;
     let pendingNewGameMode = null;
     let warnedActiveGamesTableMissing = false;
+    let rankingLengthFilter = "all"; // 'all' | '5' | '6' | '7'
+    let rankingSortBy = "wins";     // 'wins' | 'winrate' | 'avg'
+    let cachedRankingRows = [];
 
     /*************************************************************************
      * 1. 한글 자모 풀어쓰기(분해) 및 재조합 엔진
@@ -938,9 +955,20 @@
       }
     }
 
-    function buildLeaderboardFromRows(rows) {
+    function resolveRowLength(row) {
+      if ([5, 6, 7].includes(Number(row.mode))) return String(Number(row.mode));
+      const decomposed = decomposeHangulWord(row.target_word || '', true);
+      if (decomposed && [5, 6, 7].includes(decomposed.length)) return String(decomposed.length);
+      return null;
+    }
+
+    function buildLeaderboardFromRows(rows, lenFilter, sortBy) {
+      const filteredRows = lenFilter === 'all'
+        ? rows
+        : rows.filter((r) => resolveRowLength(r) === lenFilter);
+
       const map = new Map();
-      for (const row of rows) {
+      for (const row of filteredRows) {
         const uid = row.user_id || 'unknown';
         if (!map.has(uid)) {
           map.set(uid, {
@@ -962,48 +990,75 @@
         .map((item) => ({
           ...item,
           winRate: getWinRate(item.wins, item.played),
-          avgAttempts: item.played > 0 ? Number((item.totalAttempts / item.played).toFixed(1)) : 99.9
+          avgAttempts: item.played > 0 ? Number((item.totalAttempts / item.played).toFixed(1)) : null
         }))
         .sort((a, b) => {
+          if (sortBy === 'winrate') {
+            if (b.winRate !== a.winRate) return b.winRate - a.winRate;
+            if (b.wins !== a.wins) return b.wins - a.wins;
+            const aAvg = a.avgAttempts ?? 99.9;
+            const bAvg = b.avgAttempts ?? 99.9;
+            return aAvg - bAvg;
+          }
+          if (sortBy === 'avg') {
+            const aAvg = a.avgAttempts ?? 99.9;
+            const bAvg = b.avgAttempts ?? 99.9;
+            if (aAvg !== bAvg) return aAvg - bAvg;
+            if (b.wins !== a.wins) return b.wins - a.wins;
+            return b.winRate - a.winRate;
+          }
+          // 기본: 'wins' (승수 순)
           if (b.wins !== a.wins) return b.wins - a.wins;
           if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-          if (a.avgAttempts !== b.avgAttempts) return a.avgAttempts - b.avgAttempts;
-          return b.played - a.played;
+          const aAvg = a.avgAttempts ?? 99.9;
+          const bAvg = b.avgAttempts ?? 99.9;
+          return aAvg - bAvg;
         });
     }
 
-    async function renderLeaderboard() {
+    function updateRankingControlsUI() {
+      document.querySelectorAll('.rank-len-btn').forEach((btn) => {
+        const active = btn.dataset.rankLen === rankingLengthFilter;
+        btn.className = active
+          ? 'rank-len-btn py-1.5 rounded-lg bg-zinc-700 text-white transition'
+          : 'rank-len-btn py-1.5 rounded-lg text-zinc-400 hover:text-white transition';
+      });
+
+      document.querySelectorAll('.rank-sort-btn').forEach((btn) => {
+        const active = btn.dataset.rankSort === rankingSortBy;
+        btn.className = active
+          ? 'rank-sort-btn px-2.5 py-1 rounded-lg bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 transition'
+          : 'rank-sort-btn px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white border border-transparent transition';
+      });
+    }
+
+    function drawRankingList() {
+      updateRankingControlsUI();
       const listEl = document.getElementById('ranking-list');
-      listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">사람들 랭킹 집계 중...</div>';
+      const ranked = buildLeaderboardFromRows(cachedRankingRows, rankingLengthFilter, rankingSortBy);
 
-      if (!sb || !currentUser) {
-        listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">로그인 후 랭킹을 볼 수 있습니다.</div>';
-        return;
-      }
-
-      const { data, error } = await sb
-        .from('game_records')
-        .select('user_id, player_name, attempts, is_win');
-
-      let rows = data || [];
-      if (error || rows.length === 0) {
-        const selfRes = await sb
-          .from('game_records')
-          .select('user_id, player_name, attempts, is_win')
-          .eq('user_id', currentUser.id);
-        rows = selfRes.data || [];
-      }
-
-      const ranked = buildLeaderboardFromRows(rows);
       if (ranked.length === 0) {
-        listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">아직 기록된 랭킹 데이터가 없습니다.</div>';
+        const scopeLabel = rankingLengthFilter === 'all' ? '전체' : `${rankingLengthFilter}칸`;
+        listEl.innerHTML = `<div class="text-center text-zinc-500 py-6">${scopeLabel} 랭킹 기록이 아직 없습니다.</div>`;
         return;
       }
 
       listEl.innerHTML = '';
       ranked.forEach((p, idx) => {
-        const isMe = p.userId === currentUser.id;
+        const isMe = p.userId === currentUser?.id;
         const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}위`;
+        const avgText = p.avgAttempts !== null ? `${p.avgAttempts.toFixed(1)}회` : '-';
+
+        let primaryMetric = `${p.wins}승`;
+        let primaryColor = 'text-white';
+        if (rankingSortBy === 'winrate') {
+          primaryMetric = `${p.winRate}%`;
+          primaryColor = 'text-emerald-400';
+        } else if (rankingSortBy === 'avg') {
+          primaryMetric = avgText;
+          primaryColor = 'text-amber-400';
+        }
+
         const row = document.createElement('div');
         row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border ${
           isMe ? 'bg-emerald-950/35 border-emerald-600/50' : 'bg-zinc-950 border-zinc-800'
@@ -1016,16 +1071,43 @@
                 <span>${p.name}</span>
                 ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ''}
               </div>
-              <div class="text-[11px] text-zinc-400">${p.played}전 ${p.wins}승 · 평균 ${p.avgAttempts.toFixed(1)}회</div>
+              <div class="text-[11px] text-zinc-400">${p.played}전 ${p.wins}승 · 승률 ${p.winRate}% · 평균 ${avgText}</div>
             </div>
           </div>
           <div class="text-right shrink-0">
-            <div class="font-black text-emerald-400 text-sm">${p.winRate}%</div>
-            <div class="text-[11px] text-zinc-400">${p.wins}승</div>
+            <div class="font-black ${primaryColor} text-sm">${primaryMetric}</div>
+            <div class="text-[11px] text-zinc-400">${p.wins}승 / ${p.winRate}%</div>
           </div>
         `;
         listEl.appendChild(row);
       });
+    }
+
+    async function fetchAndRenderLeaderboard(forceFetch = true) {
+      const listEl = document.getElementById('ranking-list');
+      if (!sb || !currentUser) {
+        listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">로그인 후 랭킹을 볼 수 있습니다.</div>';
+        return;
+      }
+
+      if (forceFetch || cachedRankingRows.length === 0) {
+        listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">사람들 랭킹 집계 중...</div>';
+        const { data, error } = await sb
+          .from('game_records')
+          .select('user_id, player_name, mode, target_word, attempts, is_win');
+
+        let rows = data || [];
+        if (error || rows.length === 0) {
+          const selfRes = await sb
+            .from('game_records')
+            .select('user_id, player_name, mode, target_word, attempts, is_win')
+            .eq('user_id', currentUser.id);
+          rows = selfRes.data || [];
+        }
+        cachedRankingRows = rows;
+      }
+
+      drawRankingList();
     }
 
     function serializeActiveGame() {
@@ -1275,6 +1357,7 @@
       state.gameOver = true;
       state.won = false;
       await saveGameRecord(false, state.guesses.length);
+      cachedRankingRows = [];
       showToast('이전 판이 패배로 기록되었습니다.');
       createFreshGame(nextMode, true);
     }
@@ -1511,10 +1594,12 @@
               if (isWin) {
                 triggerWinBounce(rowIndex);
                 await saveGameRecord(true, state.guesses.length);
+                cachedRankingRows = [];
                 await persistActiveGame();
                 setTimeout(() => openResultModal(), 650);
               } else if (isLoss) {
                 await saveGameRecord(false, 0);
+                cachedRankingRows = [];
                 await persistActiveGame();
                 setTimeout(() => openResultModal(), 450);
               }
@@ -1589,7 +1674,7 @@
         myTab.className = 'py-2 rounded-lg text-zinc-400 hover:text-white transition';
         myPanel.classList.add('hidden');
         rankPanel.classList.remove('hidden');
-        renderLeaderboard();
+        fetchAndRenderLeaderboard(true);
       } else {
         myTab.className = 'py-2 rounded-lg bg-zinc-700 text-white transition';
         rankTab.className = 'py-2 rounded-lg text-zinc-400 hover:text-white transition';
@@ -1717,6 +1802,7 @@
       await sb.auth.signOut();
       currentUser = null;
       pendingNewGameMode = null;
+      cachedRankingRows = [];
       resetInMemoryGameState();
       closeAllModals();
       applyAuthGateUI(null);
@@ -1766,7 +1852,21 @@
     document.getElementById('btn-close-stats').addEventListener('click', closeAllModals);
     document.getElementById('tab-my-stats').addEventListener('click', () => switchStatsTab('my'));
     document.getElementById('tab-ranking').addEventListener('click', () => switchStatsTab('ranking'));
-    document.getElementById('btn-refresh-ranking').addEventListener('click', renderLeaderboard);
+    document.getElementById('btn-refresh-ranking').addEventListener('click', () => fetchAndRenderLeaderboard(true));
+
+    document.querySelectorAll('.rank-len-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        rankingLengthFilter = btn.dataset.rankLen;
+        drawRankingList();
+      });
+    });
+
+    document.querySelectorAll('.rank-sort-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        rankingSortBy = btn.dataset.rankSort;
+        drawRankingList();
+      });
+    });
 
     ['modal-result', 'modal-help', 'modal-stats', 'modal-forfeit-warning'].forEach((id) => {
       document.getElementById(id).addEventListener('click', (e) => {
@@ -1805,6 +1905,7 @@
           await restoreOrInitUserGame(currentUser.id);
         } else if (!nextUser) {
           currentUser = null;
+          cachedRankingRows = [];
           resetInMemoryGameState();
           applyAuthGateUI(null);
         }
