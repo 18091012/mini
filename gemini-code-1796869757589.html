@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>두 글자 자모 꼬들</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #121213; --surface: #1e1e20; --border: #3a3a3c;
+      --text: #ffffff; --muted: #818384;
+      --correct: #538d4e; --present: #b59f3b; --absent: #3a3a3c;
+      --kakao: #fee500; --kakao-text: #191919;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
+      display: flex; flex-direction: column; align-items: center;
+      min-height: 100vh; padding: 16px;
+    }
+    header {
+      width: 100%; max-width: 520px; display: flex; justify-content: space-between;
+      align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+      margin-bottom: 14px; gap: 8px; flex-wrap: wrap;
+    }
+    h1 { font-size: 1.25rem; font-weight: 800; }
+    .auth-box { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
+    .btn-kakao {
+      background: var(--kakao); color: var(--kakao-text); border: none;
+      border-radius: 6px; padding: 8px 12px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; gap: 6px; font-size: 0.85rem;
+    }
+    .btn-sub {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 10px; cursor: pointer; font-size: 0.8rem;
+    }
+    .stats-bar {
+      width: 100%; max-width: 520px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px;
+      margin-bottom: 14px; display: flex; justify-content: space-around; text-align: center;
+    }
+    .stat-val { font-size: 1.2rem; font-weight: 800; }
+    .stat-lbl { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .modes { display: flex; gap: 6px; margin-bottom: 14px; }
+    .mode-btn {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600;
+    }
+    .mode-btn.active { background: var(--correct); border-color: var(--correct); }
+    .msg { min-height: 24px; color: #f5c542; font-size: 0.9rem; margin-bottom: 10px; font-weight: 600; }
+    .board { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+    .row { display: flex; gap: 6px; }
+    .tile {
+      width: 44px; height: 44px; border: 2px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem; font-weight: 800; border-radius: 4px;
+    }
+    .tile.correct { background: var(--correct); border-color: var(--correct); }
+    .tile.present { background: var(--present); border-color: var(--present); }
+    .tile.absent { background: var(--absent); border-color: var(--absent); }
+    .input-area { display: flex; gap: 8px; width: 100%; max-width: 360px; margin-bottom: 10px; }
+    input[type="text"] {
+      flex: 1; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 1rem; text-align: center;
+    }
+    .submit-btn {
+      padding: 10px 16px; border-radius: 6px; border: none;
+      background: var(--correct); color: white; font-weight: 700; cursor: pointer;
+    }
+    .preview { font-size: 0.85rem; color: var(--muted); margin-bottom: 16px; }
+    .history {
+      width: 100%; max-width: 520px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+      font-size: 0.82rem;
+    }
+    .history h3 { margin-bottom: 8px; font-size: 0.9rem; }
+    .history-list { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; }
+    .history-item { display: flex; justify-content: space-between; color: #d7dadc; border-bottom: 1px solid #2c2c2e; padding: 4px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>두 글자 자모 꼬들</h1>
+    <div class="auth-box" id="authBox">
+      <button class="btn-kakao" onclick="loginWithKakao()">카카오로 계속하기</button>
+    </div>
+  </header>
+
+  <div class="stats-bar">
+    <div><div class="stat-val" id="statTotal">0</div><div class="stat-lbl">총 플레이</div></div>
+    <div><div class="stat-val" id="statWin">0</div><div class="stat-lbl">성공</div></div>
+    <div><div class="stat-val" id="statRate">0%</div><div class="stat-lbl">승률</div></div>
+    <div><div class="stat-val" id="statAvg">-</div><div class="stat-lbl">평균 시도</div></div>
+  </div>
+
+  <div class="modes">
+    <button class="mode-btn active" onclick="setMode(5, this)">5칸</button>
+    <button class="mode-btn" onclick="setMode(6, this)">6칸</button>
+    <button class="mode-btn" onclick="setMode(7, this)">7칸</button>
+    <button class="btn-sub" onclick="startNewGame()">새 게임</button>
+  </div>
+
+  <div class="msg" id="msg"></div>
+  <div class="board" id="board"></div>
+
+  <div class="input-area">
+    <input type="text" id="wordInput" maxlength="2" placeholder="두 글자 한글 입력" oninput="updatePreview()" onkeydown="if(event.key==='Enter') submitGuess()" />
+    <button class="submit-btn" onclick="submitGuess()">입력</button>
+  </div>
+  <div class="preview" id="preview">자모 미리보기: -</div>
+
+  <div class="history">
+    <h3>내 누적 플레이 기록 (<span id="syncStatus">비로그인 로컬 저장 중</span>)</h3>
+    <div class="history-list" id="historyList"></div>
+  </div>
+
+  <script>
+    // 1. 본인의 Supabase 프로젝트 값 입력
+    const SUPABASE_URL = "여기에_SUPABASE_PROJECT_URL_입력";
+    const SUPABASE_ANON_KEY = "여기에_SUPABASE_ANON_KEY_입력";
+    const sb = (SUPABASE_URL.startsWith("http")) ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+    // 2. 한글 자모 풀어쓰기 엔진
+    const CHO = ["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+    const JUNG = ["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅘ","ㅙ","ㅚ","ㅛ","ㅜ","ㅝ","ㅞ","ㅟ","ㅠ","ㅡ","ㅢ","ㅣ"];
+    const JONG = ["","ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+    const SPLIT_MAP = {
+      "ㄲ":["ㄱ","ㄱ"], "ㄸ":["ㄷ","ㄷ"], "ㅃ":["ㅂ","ㅂ"], "ㅆ":["ㅅ","ㅅ"], "ㅉ":["ㅈ","ㅈ"],
+      "ㅐ":["ㅏ","ㅣ"], "ㅒ":["ㅑ","ㅣ"], "ㅔ":["ㅓ","ㅣ"], "ㅖ":["ㅕ","ㅣ"],
+      "ㅘ":["ㅗ","ㅏ"], "ㅙ":["ㅗ","ㅏ","ㅣ"], "ㅚ":["ㅗ","ㅣ"],
+      "ㅝ":["ㅜ","ㅓ"], "ㅞ":["ㅜ","ㅓ","ㅣ"], "ㅟ":["ㅜ","ㅣ"], "ㅢ":["ㅡ","ㅣ"],
+      "ㄳ":["ㄱ","ㅅ"], "ㄵ":["ㄴ","ㅈ"], "ㄶ":["ㄴ","ㅎ"],
+      "ㄺ":["ㄹ","ㄱ"], "ㄻ":["ㄹ","ㅁ"], "ㄼ":["ㄹ","ㅂ"], "ㄽ":["ㄹ","ㅅ"],
+      "ㄾ":["ㄹ","ㅌ"], "ㄿ":["ㄹ","ㅍ"], "ㅀ":["ㄹ","ㅎ"], "ㅄ":["ㅂ","ㅅ"]
+    };
+
+    function decomposeWord(word) {
+      const result = [];
+      for (const ch of word) {
+        const code = ch.charCodeAt(0) - 0xAC00;
+        if (code < 0 || code > 11171) continue;
+        const c = CHO[Math.floor(code / 588)];
+        const m = JUNG[Math.floor((code % 588) / 28)];
+        const f = JONG[code % 28];
+        [c, m, f].filter(Boolean).forEach(j => {
+          if (SPLIT_MAP[j]) result.push(...SPLIT_MAP[j]);
+          else result.push(j);
+        });
+      }
+      return result;
+    }
+
+    // 3. 두 글자 정답 사전
+    const RAW_WORDS = [
+      "갈비","모래","고래","바다","나무","가방","사과","우유","포도","하늘","구름","별빛","바람","파도","가을","겨울",
+      "한글","신발","달빛","날개","안경","연필","공책","가위","거울","시계","책상","의자","창문","지갑","열쇠","우산",
+      "관심","산맥","불꽃","닭발","발끝","혈관","활극","수박","딸기","참외","복숭","감자","고구","양파","마늘","배추",
+      "호랑","사자","토끼","거북","펭귄","돌고","기린","코끼","원숭","다람","강아","고양","병아","송아","망아","참새",
+      "비행","기차","버스","택시","자전","오토","선박","지하","공항","역전","항구","도로","신호","횡단","육교","터널",
+      "학교","교실","운동","도서","과학","수학","음악","미술","체육","국어","영어","역사","사회","자연","지구","우주"
+    ];
+
+    const DICT = { 5: [], 6: [], 7: [] };
+    RAW_WORDS.forEach(w => {
+      if (w.length !== 2) return;
+      const len = decomposeWord(w).length;
+      if (DICT[len]) DICT[len].push(w);
+    });
+
+    // 4. 게임 상태
+    let currentMode = 5;
+    let targetWord = "";
+    let targetJamos = [];
+    let guesses = [];
+    let isGameOver = false;
+    let currentUser = null;
+    const MAX_TRIES = 6;
+
+    function setMode(mode, btn) {
+      currentMode = mode;
+      document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      startNewGame();
+    }
+
+    function startNewGame() {
+      const pool = DICT[currentMode];
+      targetWord = pool[Math.floor(Math.random() * pool.length)];
+      targetJamos = decomposeWord(targetWord);
+      guesses = [];
+      isGameOver = false;
+      document.getElementById("wordInput").value = "";
+      document.getElementById("msg").textContent = `${currentMode}자모 두 글자 단어를 맞춰보세요.`;
+      updatePreview();
+      renderBoard();
+    }
+
+    function updatePreview() {
+      const val = document.getElementById("wordInput").value.trim();
+      const jamos = decomposeWord(val);
+      document.getElementById("preview").textContent =
+        val ? `자모 미리보기 (${jamos.length}/${currentMode}칸): ${jamos.join(" ")}` : "자모 미리보기: -";
+    }
+
+    function evaluateGuess(guessJamos) {
+      const res = Array(currentMode).fill("absent");
+      const counts = {};
+      targetJamos.forEach(j => counts[j] = (counts[j] || 0) + 1);
+
+      for (let i = 0; i < currentMode; i++) {
+        if (guessJamos[i] === targetJamos[i]) {
+          res[i] = "correct";
+          counts[guessJamos[i]]--;
+        }
+      }
+      for (let i = 0; i < currentMode; i++) {
+        if (res[i] === "correct") continue;
+        if (counts[guessJamos[i]] > 0) {
+          res[i] = "present";
+          counts[guessJamos[i]]--;
+        }
+      }
+      return res;
+    }
+
+    function renderBoard() {
+      const board = document.getElementById("board");
+      board.innerHTML = "";
+      for (let r = 0; r < MAX_TRIES; r++) {
+        const rowEl = document.createElement("div");
+        rowEl.className = "row";
+        const g = guesses[r];
+        for (let c = 0; c < currentMode; c++) {
+          const tile = document.createElement("div");
+          tile.className = "tile" + (g ? ` ${g.status[c]}` : "");
+          tile.textContent = g ? g.jamos[c] : "";
+          rowEl.appendChild(tile);
+        }
+        board.appendChild(rowEl);
+      }
+    }
+
+    async function submitGuess() {
+      if (isGameOver) return;
+      const input = document.getElementById("wordInput");
+      const word = input.value.trim();
+      if (!/^[가-힣]{2}$/.test(word)) {
+        document.getElementById("msg").textContent = "완성형 한글 두 글자만 입력하세요.";
+        return;
+      }
+      const jamos = decomposeWord(word);
+      if (jamos.length !== currentMode) {
+        document.getElementById("msg").textContent = `현재 ${jamos.length}자모입니다. ${currentMode}자모 단어를 입력하세요.`;
+        return;
+      }
+
+      const status = evaluateGuess(jamos);
+      guesses.push({ word, jamos, status });
+      input.value = "";
+      updatePreview();
+      renderBoard();
+
+      const isWin = status.every(s => s === "correct");
+      if (isWin || guesses.length >= MAX_TRIES) {
+        isGameOver = true;
+        document.getElementById("msg").textContent = isWin
+          ? `정답! "${targetWord}" (${guesses.length}번 만에 성공)`
+          : `아쉽습니다! 정답은 "${targetWord}"였습니다.`;
+        await saveGameRecord({
+          mode: currentMode,
+          target_word: targetWord,
+          attempts: guesses.length,
+          is_win: isWin
+        });
+      } else {
+        document.getElementById("msg").textContent = "";
+      }
+    }
+
+    // 5. 카카오 로그인 & DB 누적 저장/조회
+    async function loginWithKakao() {
+      if (!sb) {
+        alert("먼저 코드 내 SUPABASE_URL과 SUPABASE_ANON_KEY를 설정해 주세요.");
+        return;
+      }
+      const { error } = await sb.auth.signInWithOAuth({
+        provider: "kakao",
+        options: { redirectTo: window.location.origin }
+      });
+      if (error) alert("카카오 로그인 오류: " + error.message);
+    }
+
+    async function logout() {
+      if (sb) await sb.auth.signOut();
+      currentUser = null;
+      updateAuthUI();
+      loadRecords();
+    }
+
+    function updateAuthUI() {
+      const box = document.getElementById("authBox");
+      const status = document.getElementById("syncStatus");
+      if (currentUser) {
+        const name = currentUser.user_metadata?.name || currentUser.user_metadata?.full_name || "카카오 사용자";
+        box.innerHTML = `<span><strong>${name}</strong>님</span><button class="btn-sub" onclick="logout()">로그아웃</button>`;
+        status.textContent = "카카오 계정 클라우드 동기화 중";
+      } else {
+        box.innerHTML = `<button class="btn-kakao" onclick="loginWithKakao()">카카오로 계속하기</button>`;
+        status.textContent = "비로그인 로컬 저장 중";
+      }
+    }
+
+    async function saveGameRecord(record) {
+      if (sb && currentUser) {
+        const nickname = currentUser.user_metadata?.name || currentUser.user_metadata?.full_name || "카카오 사용자";
+        await sb.from("game_records").insert([{
+          user_id: currentUser.id,
+          nickname,
+          ...record
+        }]);
+      } else {
+        const local = JSON.parse(localStorage.getItem("kkodle_records") || "[]");
+        local.unshift({ ...record, created_at: new Date().toISOString() });
+        localStorage.setItem("kkodle_records", JSON.stringify(local));
+      }
+      await loadRecords();
+    }
+
+    async function loadRecords() {
+      let records = [];
+      if (sb && currentUser) {
+        const { data } = await sb
+          .from("game_records")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(50);
+        records = data || [];
+      } else {
+        records = JSON.parse(localStorage.getItem("kkodle_records") || "[]");
+      }
+
+      const total = records.length;
+      const wins = records.filter(r => r.is_win);
+      const rate = total ? Math.round((wins.length / total) * 100) : 0;
+      const avg = wins.length ? (wins.reduce((a, b) => a + b.attempts, 0) / wins.length).toFixed(1) : "-";
+
+      document.getElementById("statTotal").textContent = total;
+      document.getElementById("statWin").textContent = wins.length;
+      document.getElementById("statRate").textContent = `${rate}%`;
+      document.getElementById("statAvg").textContent = avg;
+
+      const list = document.getElementById("historyList");
+      list.innerHTML = records.length
+        ? records.map(r => `
+            <div class="history-item">
+              <span>[${r.mode}칸] <strong>${r.target_word}</strong></span>
+              <span>${r.is_win ? `성공 (${r.attempts}회)` : "실패"}</span>
+            </div>`).join("")
+        : `<div style="color:#818384">아직 플레이 기록이 없습니다.</div>`;
+    }
+
+    async function init() {
+      if (sb) {
+        const { data: { session } } = await sb.auth.getSession();
+        currentUser = session?.user || null;
+        sb.auth.onAuthStateChange((_event, session) => {
+          currentUser = session?.user || null;
+          updateAuthUI();
+          loadRecords();
+        });
+      }
+      updateAuthUI();
+      await loadRecords();
+      startNewGame();
+    }
+
+    init();
+  </script>
+</body>
+</html>
