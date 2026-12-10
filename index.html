@@ -379,12 +379,12 @@
 
   <script>
     /*************************************************************************
-     * 0. Supabase 클라이언트 초기화 (본인 값으로 교체)
+     * 0. Supabase 클라이언트 초기화
      *************************************************************************/
     const SUPABASE_URL = "https://eshajwvszczcttumhpil.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_8n5oTL7o-yxmtOP8CRbgrw_UzuLPNvO";
 
-    const sb = (window.supabase && SUPABASE_URL.startsWith("http") && !SUPABASE_ANON_KEY.includes("여기에_"))
+    const sb = (window.supabase && SUPABASE_URL.startsWith("http") && SUPABASE_ANON_KEY.length > 10)
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
       : null;
 
@@ -778,8 +778,23 @@
       gameOver: false,
       won: false,
       jamoStatusMap: {},
+      updatedAt: 0,
       stats: createEmptyStats()
     };
+
+    function resetInMemoryGameState() {
+      state.mode = '6';
+      state.targetLength = 6;
+      state.targetWord = '';
+      state.targetJamos = [];
+      state.guesses = [];
+      state.gameOver = false;
+      state.won = false;
+      state.jamoStatusMap = {};
+      state.updatedAt = 0;
+      state.stats = createEmptyStats();
+      wordInputEl.value = '';
+    }
 
     function loadStatsForUser(userId) {
       try {
@@ -813,8 +828,10 @@
     function computeStatsFromRecords(rows) {
       const built = createEmptyStats();
       for (const row of rows) {
-        const lenKey = [5, 6, 7].includes(Number(row.mode)) ? Number(row.mode) : decomposeHangulWord(row.target_word || '', true)?.length;
-        const att = Number(row.attempts) || (row.is_win ? 6 : 6);
+        const lenKey = [5, 6, 7].includes(Number(row.mode))
+          ? Number(row.mode)
+          : decomposeHangulWord(row.target_word || '', true)?.length;
+        const att = Number(row.attempts) || 6;
         const won = Boolean(row.is_win);
 
         built.played += 1;
@@ -901,6 +918,8 @@
     }
 
     function serializeActiveGame() {
+      const nowMs = Date.now();
+      state.updatedAt = nowMs;
       return {
         mode: state.mode,
         targetLength: state.targetLength,
@@ -909,7 +928,8 @@
         guesses: state.guesses,
         gameOver: state.gameOver,
         won: state.won,
-        jamoStatusMap: state.jamoStatusMap
+        jamoStatusMap: state.jamoStatusMap,
+        updatedAt: nowMs
       };
     }
 
@@ -926,7 +946,7 @@
         const { error } = await sb.from('active_games').upsert({
           user_id: currentUser.id,
           game_state: payload,
-          updated_at: new Date().toISOString()
+          updated_at: new Date(payload.updatedAt).toISOString()
         }, { onConflict: 'user_id' });
         if (error) {
           console.warn('진행 중 게임 클라우드 저장 실패:', error.message);
@@ -934,15 +954,55 @@
       }
     }
 
+    function parseTimestamp(val) {
+      if (typeof val === 'number') return val;
+      if (typeof val === 'string') {
+        const t = Date.parse(val);
+        return Number.isNaN(t) ? 0 : t;
+      }
+      return 0;
+    }
+
+    function applyRestoredGameState(saved, sourceLabel) {
+      state.mode = saved.mode || String(saved.targetJamos.length);
+      state.targetLength = saved.targetJamos.length;
+      state.targetWord = saved.targetWord;
+      state.targetJamos = saved.targetJamos;
+      state.guesses = Array.isArray(saved.guesses) ? saved.guesses : [];
+      state.gameOver = Boolean(saved.gameOver);
+      state.won = Boolean(saved.won);
+      state.jamoStatusMap = saved.jamoStatusMap || {};
+      state.updatedAt = parseTimestamp(saved.updatedAt) || Date.now();
+
+      badgeLengthEl.textContent = `${state.targetLength}칸`;
+      wordInputEl.value = '';
+      wordInputEl.disabled = state.gameOver;
+      document.getElementById('btn-submit').disabled = state.gameOver;
+      btnClearInputEl.classList.add('hidden');
+
+      updateModeButtonsUI();
+      renderBoard();
+      renderKeyboard();
+      updateLivePreview('');
+
+      if (state.gameOver) {
+        openResultModal();
+      } else if (state.guesses.length > 0) {
+        showToast(`${sourceLabel}에서 진행 중이던 ${state.targetLength}칸 게임(${state.guesses.length}회 시도)을 불러왔습니다.`);
+      }
+    }
+
     async function restoreOrInitUserGame(userId) {
-      let saved = null;
+      let localSaved = null;
       try {
         const localRaw = localStorage.getItem(getUserActiveGameKey(userId));
-        if (localRaw) saved = JSON.parse(localRaw);
+        if (localRaw) localSaved = JSON.parse(localRaw);
       } catch (e) {
-        saved = null;
+        localSaved = null;
       }
 
+      let cloudSaved = null;
+      let cloudRowUpdatedAt = 0;
       if (sb) {
         const { data, error } = await sb
           .from('active_games')
@@ -951,39 +1011,24 @@
           .maybeSingle();
 
         if (!error && data?.game_state) {
-          saved = data.game_state;
-          try {
-            localStorage.setItem(getUserActiveGameKey(userId), JSON.stringify(saved));
-          } catch (_) {}
+          cloudSaved = data.game_state;
+          cloudRowUpdatedAt = parseTimestamp(data.updated_at);
         }
       }
 
-      if (saved && saved.targetWord && Array.isArray(saved.targetJamos) && saved.targetJamos.length > 0) {
-        state.mode = saved.mode || String(saved.targetJamos.length);
-        state.targetLength = saved.targetJamos.length;
-        state.targetWord = saved.targetWord;
-        state.targetJamos = saved.targetJamos;
-        state.guesses = Array.isArray(saved.guesses) ? saved.guesses : [];
-        state.gameOver = Boolean(saved.gameOver);
-        state.won = Boolean(saved.won);
-        state.jamoStatusMap = saved.jamoStatusMap || {};
+      const localTime = localSaved ? (parseTimestamp(localSaved.updatedAt) || 0) : 0;
+      const cloudTime = cloudSaved ? Math.max(parseTimestamp(cloudSaved.updatedAt) || 0, cloudRowUpdatedAt) : 0;
 
-        badgeLengthEl.textContent = `${state.targetLength}칸`;
-        wordInputEl.value = '';
-        wordInputEl.disabled = state.gameOver;
-        document.getElementById('btn-submit').disabled = state.gameOver;
-        btnClearInputEl.classList.add('hidden');
+      const validLocal = localSaved && localSaved.targetWord && Array.isArray(localSaved.targetJamos) && localSaved.targetJamos.length > 0;
+      const validCloud = cloudSaved && cloudSaved.targetWord && Array.isArray(cloudSaved.targetJamos) && cloudSaved.targetJamos.length > 0;
 
-        updateModeButtonsUI();
-        renderBoard();
-        renderKeyboard();
-        updateLivePreview('');
-
-        if (state.gameOver) {
-          openResultModal();
-        } else if (state.guesses.length > 0) {
-          showToast(`진행 중이던 ${state.targetLength}칸 게임(${state.guesses.length}회 시도)을 불러왔습니다.`);
-        }
+      if (validCloud && (!validLocal || cloudTime >= localTime)) {
+        try {
+          localStorage.setItem(getUserActiveGameKey(userId), JSON.stringify({ ...cloudSaved, updatedAt: cloudTime || Date.now() }));
+        } catch (_) {}
+        applyRestoredGameState(cloudSaved, '클라우드');
+      } else if (validLocal) {
+        applyRestoredGameState(localSaved, '로컬');
       } else {
         createFreshGame('6', true);
       }
@@ -1510,7 +1555,7 @@
     async function startKakaoSignIn() {
       const statusEl = document.getElementById('auth-gate-status');
       if (!sb) {
-        statusEl.textContent = 'SUPABASE_ANON_KEY를 먼저 설정해 주세요.';
+        statusEl.textContent = 'Supabase 클라이언트가 초기화되지 않았습니다.';
         return;
       }
       statusEl.textContent = '카카오 로그인 페이지로 이동 중...';
@@ -1530,6 +1575,8 @@
       if (!sb) return;
       await sb.auth.signOut();
       currentUser = null;
+      pendingNewGameMode = null;
+      resetInMemoryGameState();
       closeAllModals();
       applyAuthGateUI(null);
       document.getElementById('auth-gate-status').textContent = '로그아웃되었습니다. 다시 로그인해 주세요.';
@@ -1614,6 +1661,7 @@
           await restoreOrInitUserGame(currentUser.id);
         } else if (!nextUser) {
           currentUser = null;
+          resetInMemoryGameState();
           applyAuthGateUI(null);
         }
       });
