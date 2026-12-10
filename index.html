@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>단어 - 2글자 한국어 자모 워들</title>
+  <title>2글자 한국어 자모 워들</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -147,7 +147,7 @@
           <h1 class="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center justify-center gap-1.5">
             <span>단어</span>
             <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">2글자</span>
-            <span id="badge-length" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-600/25 text-emerald-400 border border-emerald-500/40">6칸</span>
+            <span id="badge-length" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-600/25 text-emerald-400 border border-emerald-500/40">랜덤</span>
           </h1>
         </div>
 
@@ -165,9 +165,9 @@
       <div class="max-w-xl mx-auto px-3 pb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="inline-flex rounded-xl bg-zinc-900 p-1 border border-zinc-800" role="group">
           <button type="button" data-mode="5" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white">5칸</button>
-          <button type="button" data-mode="6" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition bg-zinc-700 text-white">6칸</button>
+          <button type="button" data-mode="6" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white">6칸</button>
           <button type="button" data-mode="7" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white">7칸</button>
-          <button type="button" data-mode="random" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white">랜덤</button>
+          <button type="button" data-mode="random" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition bg-zinc-700 text-white">랜덤</button>
         </div>
 
         <span id="user-sync-badge" class="text-[11px] text-emerald-400 bg-emerald-950/40 px-2.5 py-1.5 rounded-xl border border-emerald-700/50">
@@ -350,13 +350,11 @@
         <button type="button" id="btn-close-stats" class="text-zinc-400 hover:text-white p-1 text-lg font-bold">✕</button>
       </div>
 
-      <!-- 탭 전환 -->
       <div class="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-4 text-xs font-extrabold">
         <button type="button" id="tab-my-stats" class="py-2 rounded-lg bg-zinc-700 text-white transition">내 전적</button>
         <button type="button" id="tab-ranking" class="py-2 rounded-lg text-zinc-400 hover:text-white transition">사람들 랭킹</button>
       </div>
 
-      <!-- 내 전적 패널 -->
       <div id="panel-my-stats">
         <div class="grid grid-cols-4 gap-2 text-center mb-4">
           <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
@@ -384,7 +382,6 @@
         <div id="guess-distribution" class="space-y-1.5 text-xs"></div>
       </div>
 
-      <!-- 사람들 랭킹 패널 -->
       <div id="panel-ranking" class="hidden">
         <div class="flex items-center justify-between text-xs text-zinc-400 mb-2">
           <span>승수 · 승률 · 평균 시도 기준 순위</span>
@@ -403,6 +400,7 @@
      *************************************************************************/
     const SUPABASE_URL = "https://eshajwvszczcttumhpil.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_8n5oTL7o-yxmtOP8CRbgrw_UzuLPNvO";
+    const DEFAULT_MODE = "random";
 
     const sb = (window.supabase && SUPABASE_URL.startsWith("http") && SUPABASE_ANON_KEY.length > 10)
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
@@ -410,6 +408,7 @@
 
     let currentUser = null;
     let pendingNewGameMode = null;
+    let warnedActiveGamesTableMissing = false;
 
     /*************************************************************************
      * 1. 한글 자모 풀어쓰기(분해) 및 재조합 엔진
@@ -789,7 +788,7 @@
     }
 
     const state = {
-      mode: '6',
+      mode: DEFAULT_MODE,
       targetLength: 6,
       targetWord: '',
       targetJamos: [],
@@ -803,7 +802,7 @@
     };
 
     function resetInMemoryGameState() {
-      state.mode = '6';
+      state.mode = DEFAULT_MODE;
       state.targetLength = 6;
       state.targetWord = '';
       state.targetJamos = [];
@@ -1062,6 +1061,10 @@
         }, { onConflict: 'user_id' });
         if (error) {
           console.warn('진행 중 게임 클라우드 저장 실패:', error.message);
+          if (!warnedActiveGamesTableMissing) {
+            warnedActiveGamesTableMissing = true;
+            showToast('클라우드 진행 저장 실패: active_games 테이블 SQL을 확인해 주세요.', 3200);
+          }
         }
       }
     }
@@ -1076,7 +1079,7 @@
     }
 
     function applyRestoredGameState(saved, sourceLabel) {
-      state.mode = saved.mode || String(saved.targetJamos.length);
+      state.mode = saved.mode || DEFAULT_MODE;
       state.targetLength = saved.targetJamos.length;
       state.targetWord = saved.targetWord;
       state.targetJamos = saved.targetJamos;
@@ -1125,6 +1128,8 @@
         if (!error && data?.game_state) {
           cloudSaved = data.game_state;
           cloudRowUpdatedAt = parseTimestamp(data.updated_at);
+        } else if (error && !warnedActiveGamesTableMissing) {
+          console.warn('진행 중 게임 클라우드 조회 실패:', error.message);
         }
       }
 
@@ -1141,8 +1146,11 @@
         applyRestoredGameState(cloudSaved, '클라우드');
       } else if (validLocal) {
         applyRestoredGameState(localSaved, '로컬');
+        if (sb) {
+          await persistActiveGame();
+        }
       } else {
-        createFreshGame('6', true);
+        createFreshGame(DEFAULT_MODE, true);
       }
     }
 
@@ -1503,11 +1511,11 @@
               if (isWin) {
                 triggerWinBounce(rowIndex);
                 await saveGameRecord(true, state.guesses.length);
-                persistActiveGame();
+                await persistActiveGame();
                 setTimeout(() => openResultModal(), 650);
               } else if (isLoss) {
                 await saveGameRecord(false, 0);
-                persistActiveGame();
+                await persistActiveGame();
                 setTimeout(() => openResultModal(), 450);
               }
             }, 260);
