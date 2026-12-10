@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>꼬들 (KKODLE) - 2글자 한국어 자모 워들</title>
+  <title>단어 - 2글자 한국어 자모 워들</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -110,11 +110,11 @@
   <div id="auth-gate" class="fixed inset-0 z-50 bg-[#121213] flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
       <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 text-xs font-bold mb-3">
-        꼬들 2글자 · 클라우드 전적 연동
+        단어 · 2글자 자모 게임
       </div>
       <h1 class="text-2xl font-black text-white mb-2">카카오 로그인이 필요합니다</h1>
       <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed mb-5">
-        계정별 칸수(5/6/7) 승률·평균 시도 횟수 기록과 진행 중인 게임 자동 저장을 위해 카카오 계정으로 로그인해 주세요.
+        계정별 칸수(5/6/7) 승률·승수·평균 시도 횟수 기록, 사람들 랭킹, 진행 중인 게임 자동 저장을 위해 카카오 계정으로 로그인해 주세요.
       </p>
       <button id="btn-gate-kakao-login" type="button" class="w-full py-3 rounded-xl bg-[#FEE500] hover:bg-[#f5dc00] active:scale-98 text-[#191919] font-extrabold text-sm transition">
         카카오로 계속하기
@@ -135,17 +135,17 @@
             </svg>
             <span class="hidden sm:inline">규칙</span>
           </button>
-          <button id="btn-stats" type="button" title="통계 보기" class="p-2 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 transition flex items-center gap-1 text-xs font-semibold">
+          <button id="btn-stats" type="button" title="전적 및 랭킹 보기" class="p-2 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 transition flex items-center gap-1 text-xs font-semibold">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
             </svg>
-            <span class="hidden sm:inline">전적</span>
+            <span class="hidden sm:inline">전적·랭킹</span>
           </button>
         </div>
 
         <div class="text-center">
           <h1 class="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center justify-center gap-1.5">
-            <span>꼬들</span>
+            <span>단어</span>
             <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">2글자</span>
             <span id="badge-length" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-600/25 text-emerald-400 border border-emerald-500/40">6칸</span>
           </h1>
@@ -236,7 +236,7 @@
     </main>
   </div>
 
-  <!-- 패배 처리 경고 모달 (1회 이상 시도 후 새 게임/모드 변경 시) -->
+  <!-- 패배 처리 경고 모달 -->
   <div id="modal-forfeit-warning" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-rose-500/50 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl">
       <div class="text-3xl mb-2">⚠️</div>
@@ -298,7 +298,7 @@
   <div id="modal-help" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[88dvh] overflow-y-auto">
       <div class="flex items-center justify-between mb-3">
-        <h2 class="text-lg font-black text-white">꼬들 (2글자 자모 워들) 규칙</h2>
+        <h2 class="text-lg font-black text-white">단어 (2글자 자모 맞추기) 규칙</h2>
         <button type="button" id="btn-close-help" class="text-zinc-400 hover:text-white p-1 text-lg font-bold">✕</button>
       </div>
 
@@ -339,41 +339,61 @@
     </div>
   </div>
 
-  <!-- 통계 모달 (전체 + 칸별 5/6/7 승률·승수·평균시도횟수) -->
+  <!-- 전적 & 사람들 랭킹 모달 -->
   <div id="modal-stats" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
-      <div class="flex items-center justify-between mb-4">
+      <div class="flex items-center justify-between mb-3">
         <div>
-          <h2 class="text-lg font-black text-white">계정 플레이 전적</h2>
+          <h2 class="text-lg font-black text-white">전적 및 사람들 랭킹</h2>
           <p id="stats-user-label" class="text-xs text-zinc-400"></p>
         </div>
         <button type="button" id="btn-close-stats" class="text-zinc-400 hover:text-white p-1 text-lg font-bold">✕</button>
       </div>
 
-      <div class="grid grid-cols-4 gap-2 text-center mb-4">
-        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
-          <div id="st-wins" class="text-lg font-black text-white">0</div>
-          <div class="text-[11px] text-zinc-400">승수</div>
-        </div>
-        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
-          <div id="st-winrate" class="text-lg font-black text-emerald-400">0%</div>
-          <div class="text-[11px] text-zinc-400">승률</div>
-        </div>
-        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
-          <div id="st-avg-attempts" class="text-lg font-black text-amber-400">0.0</div>
-          <div class="text-[11px] text-zinc-400">평균 시도</div>
-        </div>
-        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
-          <div id="st-max-streak" class="text-lg font-black text-sky-400">0</div>
-          <div class="text-[11px] text-zinc-400">최대 연승</div>
-        </div>
+      <!-- 탭 전환 -->
+      <div class="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-4 text-xs font-extrabold">
+        <button type="button" id="tab-my-stats" class="py-2 rounded-lg bg-zinc-700 text-white transition">내 전적</button>
+        <button type="button" id="tab-ranking" class="py-2 rounded-lg text-zinc-400 hover:text-white transition">사람들 랭킹</button>
       </div>
 
-      <div class="text-xs font-bold text-zinc-300 mb-2">칸별 전적 (승수 / 승률 / 평균 시도)</div>
-      <div id="length-breakdown" class="grid grid-cols-3 gap-2 mb-4 text-xs"></div>
+      <!-- 내 전적 패널 -->
+      <div id="panel-my-stats">
+        <div class="grid grid-cols-4 gap-2 text-center mb-4">
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+            <div id="st-wins" class="text-lg font-black text-white">0</div>
+            <div class="text-[11px] text-zinc-400">승수</div>
+          </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+            <div id="st-winrate" class="text-lg font-black text-emerald-400">0%</div>
+            <div class="text-[11px] text-zinc-400">승률</div>
+          </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+            <div id="st-avg-attempts" class="text-lg font-black text-amber-400">0.0</div>
+            <div class="text-[11px] text-zinc-400">평균 시도</div>
+          </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+            <div id="st-max-streak" class="text-lg font-black text-sky-400">0</div>
+            <div class="text-[11px] text-zinc-400">최대 연승</div>
+          </div>
+        </div>
 
-      <div class="text-xs font-bold text-zinc-300 mb-2">시도 횟수별 성공 분포</div>
-      <div id="guess-distribution" class="space-y-1.5 text-xs"></div>
+        <div class="text-xs font-bold text-zinc-300 mb-2">칸별 전적 (승수 / 승률 / 평균 시도)</div>
+        <div id="length-breakdown" class="grid grid-cols-3 gap-2 mb-4 text-xs"></div>
+
+        <div class="text-xs font-bold text-zinc-300 mb-2">시도 횟수별 성공 분포</div>
+        <div id="guess-distribution" class="space-y-1.5 text-xs"></div>
+      </div>
+
+      <!-- 사람들 랭킹 패널 -->
+      <div id="panel-ranking" class="hidden">
+        <div class="flex items-center justify-between text-xs text-zinc-400 mb-2">
+          <span>승수 · 승률 · 평균 시도 기준 순위</span>
+          <button type="button" id="btn-refresh-ranking" class="text-emerald-400 hover:text-emerald-300 font-bold">새로고침</button>
+        </div>
+        <div id="ranking-list" class="space-y-2 text-xs">
+          <div class="text-center text-zinc-500 py-6">랭킹 불러오는 중...</div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -738,7 +758,7 @@
     })();
 
     /*************************************************************************
-     * 3. 계정별 전적 & 진행 중 게임 저장 (localStorage + Supabase)
+     * 3. 계정별 전적, 사람들 랭킹 & 진행 중 게임 저장
      *************************************************************************/
     function createEmptyLengthStat() {
       return { played: 0, wins: 0, totalAttempts: 0 };
@@ -761,11 +781,11 @@
     }
 
     function getUserStatsKey(userId) {
-      return `kkodle_stats_v3_${userId || 'guest'}`;
+      return `단어_stats_v3_${userId || 'guest'}`;
     }
 
     function getUserActiveGameKey(userId) {
-      return `kkodle_active_v3_${userId || 'guest'}`;
+      return `단어_active_v3_${userId || 'guest'}`;
     }
 
     const state = {
@@ -903,8 +923,10 @@
       saveStatsForUser(currentUser?.id);
 
       if (sb && currentUser) {
+        const playerName = getUserDisplayName(currentUser);
         const { error } = await sb.from('game_records').insert({
           user_id: currentUser.id,
+          player_name: playerName,
           mode: String(state.targetLength),
           target_word: state.targetWord,
           attempts: att,
@@ -915,6 +937,96 @@
           showToast('DB 기록 저장에 실패했습니다.');
         }
       }
+    }
+
+    function buildLeaderboardFromRows(rows) {
+      const map = new Map();
+      for (const row of rows) {
+        const uid = row.user_id || 'unknown';
+        if (!map.has(uid)) {
+          map.set(uid, {
+            userId: uid,
+            name: row.player_name || (uid === currentUser?.id ? getUserDisplayName(currentUser) : `플레이어 ${uid.slice(0, 5)}`),
+            played: 0,
+            wins: 0,
+            totalAttempts: 0
+          });
+        }
+        const entry = map.get(uid);
+        if (row.player_name) entry.name = row.player_name;
+        entry.played += 1;
+        if (row.is_win) entry.wins += 1;
+        entry.totalAttempts += Number(row.attempts) || 6;
+      }
+
+      return Array.from(map.values())
+        .map((item) => ({
+          ...item,
+          winRate: getWinRate(item.wins, item.played),
+          avgAttempts: item.played > 0 ? Number((item.totalAttempts / item.played).toFixed(1)) : 99.9
+        }))
+        .sort((a, b) => {
+          if (b.wins !== a.wins) return b.wins - a.wins;
+          if (b.winRate !== a.winRate) return b.winRate - a.winRate;
+          if (a.avgAttempts !== b.avgAttempts) return a.avgAttempts - b.avgAttempts;
+          return b.played - a.played;
+        });
+    }
+
+    async function renderLeaderboard() {
+      const listEl = document.getElementById('ranking-list');
+      listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">사람들 랭킹 집계 중...</div>';
+
+      if (!sb || !currentUser) {
+        listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">로그인 후 랭킹을 볼 수 있습니다.</div>';
+        return;
+      }
+
+      const { data, error } = await sb
+        .from('game_records')
+        .select('user_id, player_name, attempts, is_win');
+
+      let rows = data || [];
+      if (error || rows.length === 0) {
+        const selfRes = await sb
+          .from('game_records')
+          .select('user_id, player_name, attempts, is_win')
+          .eq('user_id', currentUser.id);
+        rows = selfRes.data || [];
+      }
+
+      const ranked = buildLeaderboardFromRows(rows);
+      if (ranked.length === 0) {
+        listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">아직 기록된 랭킹 데이터가 없습니다.</div>';
+        return;
+      }
+
+      listEl.innerHTML = '';
+      ranked.forEach((p, idx) => {
+        const isMe = p.userId === currentUser.id;
+        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}위`;
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border ${
+          isMe ? 'bg-emerald-950/35 border-emerald-600/50' : 'bg-zinc-950 border-zinc-800'
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="font-black text-sm w-7 text-center shrink-0">${medal}</span>
+            <div class="truncate">
+              <div class="font-extrabold text-white truncate flex items-center gap-1.5">
+                <span>${p.name}</span>
+                ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ''}
+              </div>
+              <div class="text-[11px] text-zinc-400">${p.played}전 ${p.wins}승 · 평균 ${p.avgAttempts.toFixed(1)}회</div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-black text-emerald-400 text-sm">${p.winRate}%</div>
+            <div class="text-[11px] text-zinc-400">${p.wins}승</div>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
     }
 
     function serializeActiveGame() {
@@ -1458,6 +1570,26 @@
       modal.classList.remove('hidden');
     }
 
+    function switchStatsTab(tabName) {
+      const myTab = document.getElementById('tab-my-stats');
+      const rankTab = document.getElementById('tab-ranking');
+      const myPanel = document.getElementById('panel-my-stats');
+      const rankPanel = document.getElementById('panel-ranking');
+
+      if (tabName === 'ranking') {
+        rankTab.className = 'py-2 rounded-lg bg-zinc-700 text-white transition';
+        myTab.className = 'py-2 rounded-lg text-zinc-400 hover:text-white transition';
+        myPanel.classList.add('hidden');
+        rankPanel.classList.remove('hidden');
+        renderLeaderboard();
+      } else {
+        myTab.className = 'py-2 rounded-lg bg-zinc-700 text-white transition';
+        rankTab.className = 'py-2 rounded-lg text-zinc-400 hover:text-white transition';
+        rankPanel.classList.add('hidden');
+        myPanel.classList.remove('hidden');
+      }
+    }
+
     function openStatsModal() {
       const nickname = getUserDisplayName(currentUser);
       document.getElementById('stats-user-label').textContent = `${nickname} · 총 ${state.stats.played}전 ${state.stats.wins}승`;
@@ -1502,6 +1634,7 @@
         distContainer.appendChild(row);
       }
 
+      switchStatsTab('my');
       document.getElementById('modal-stats').classList.remove('hidden');
     }
 
@@ -1509,7 +1642,7 @@
       const emojiMap = { correct: '🟩', present: '🟨', absent: '⬛' };
       const lines = state.guesses.map((g) => g.statuses.map((s) => emojiMap[s]).join(''));
       const scoreText = state.won ? `${state.guesses.length}/6` : 'X/6';
-      const shareText = `꼬들 2글자 (${state.targetLength}칸) ${scoreText}\n\n${lines.join('\n')}`;
+      const shareText = `단어 2글자 (${state.targetLength}칸) ${scoreText}\n\n${lines.join('\n')}`;
 
       const textarea = document.createElement('textarea');
       textarea.value = shareText;
@@ -1623,6 +1756,9 @@
 
     document.getElementById('btn-stats').addEventListener('click', openStatsModal);
     document.getElementById('btn-close-stats').addEventListener('click', closeAllModals);
+    document.getElementById('tab-my-stats').addEventListener('click', () => switchStatsTab('my'));
+    document.getElementById('tab-ranking').addEventListener('click', () => switchStatsTab('ranking'));
+    document.getElementById('btn-refresh-ranking').addEventListener('click', renderLeaderboard);
 
     ['modal-result', 'modal-help', 'modal-stats', 'modal-forfeit-warning'].forEach((id) => {
       document.getElementById(id).addEventListener('click', (e) => {
