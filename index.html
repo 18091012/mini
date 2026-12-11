@@ -838,19 +838,64 @@
       return true;
     }
 
-    function generateSudokuPuzzle(diff) {
-      const solution = Array.from({ length: 9 }, () => Array(9).fill(0));
-      fillSudokuSolution(solution);
-      const puzzle = solution.map((r) => [...r]);
-      const holes = SUDOKU_DIFF[diff]?.holes || 45;
-      let removed = 0;
-      for (const pos of shuffleArr(Array.from({ length: 81 }, (_, i) => i))) {
-        if (removed >= holes) break;
-        puzzle[Math.floor(pos / 9)][pos % 9] = 0;
-        removed++;
+function countSolutions(grid, limit = 2) {
+  let emptyR = -1;
+  let emptyC = -1;
+
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      if (grid[r][c] === 0) {
+        emptyR = r;
+        emptyC = c;
+        break;
       }
-      return { puzzle, solution };
     }
+    if (emptyR !== -1) break;
+  }
+
+  if (emptyR === -1) return 1;
+
+  let total = 0;
+  for (let num = 1; num <= 9; num++) {
+    if (isSafeSudoku(grid, emptyR, emptyC, num)) {
+      grid[emptyR][emptyC] = num;
+      total += countSolutions(grid, limit - total);
+      grid[emptyR][emptyC] = 0;
+      if (total >= limit) return total;
+    }
+  }
+  return total;
+}
+
+function generateSudokuPuzzle(diff) {
+  const solution = Array.from({ length: 9 }, () => Array(9).fill(0));
+  fillSudokuSolution(solution);
+
+  const puzzle = solution.map((r) => [...r]);
+  const targetHoles = SUDOKU_DIFF[diff]?.holes || 45;
+  let removed = 0;
+  let checked = 0;
+
+  for (const pos of shuffleArr(Array.from({ length: 81 }, (_, i) => i))) {
+    if (removed >= targetHoles || checked >= 140) break;
+    checked++;
+
+    const r = Math.floor(pos / 9);
+    const c = pos % 9;
+    const backup = puzzle[r][c];
+    if (backup === 0) continue;
+
+    puzzle[r][c] = 0;
+    const copyForCheck = puzzle.map((row) => [...row]);
+    if (countSolutions(copyForCheck, 2) === 1) {
+      removed++;
+    } else {
+      puzzle[r][c] = backup;
+    }
+  }
+
+  return { puzzle, solution };
+}
 
     /*************************************************************************
      * 3. 게임별 상태 & 저장 (localStorage + Supabase active_games / game_records)
