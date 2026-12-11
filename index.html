@@ -459,7 +459,7 @@
     </div>
   </div>
 
-  <!-- 규칙 모달 (게임 골라보기 탭 포함) -->
+  <!-- 규칙 모달 -->
   <div id="modal-help" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[88dvh] overflow-y-auto">
       <div class="flex items-center justify-between mb-3">
@@ -472,7 +472,7 @@
     </div>
   </div>
 
-  <!-- 전적 및 사람들 랭킹 모달 (게임 골라보기 탭 포함) -->
+  <!-- 전적 및 사람들 랭킹 모달 -->
   <div id="modal-stats" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
       <div class="flex items-center justify-between mb-3">
@@ -2181,7 +2181,7 @@
     }
 
     /*************************************************************************
-     * 9. 결과 모달, 규칙 모달(골라보기), 전적 & 사람들 랭킹 모달(골라보기)
+     * 9. 결과 모달, 규칙 모달, 전적 & 사람들 랭킹 모달
      *************************************************************************/
     function closeAllModals() {
       ['modal-forfeit', 'modal-result', 'modal-help', 'modal-stats'].forEach((id) => {
@@ -2340,7 +2340,7 @@
     function renderStatsGameTabs() {
       const wrap = document.getElementById('stats-game-tabs');
       const items = [
-        { id: 'lobby', label: '전체 요약' },
+        { id: 'lobby', label: '전체 게임' },
         { id: 'word', label: '단어추리' },
         { id: 'sudoku', label: '스도쿠' },
         { id: 'baseball', label: '숫자야구' }
@@ -2358,40 +2358,36 @@
       });
     }
 
+    function syncStatsSubTabButtons() {
+      const myBtn = document.getElementById('tab-my-stats');
+      const rkBtn = document.getElementById('tab-ranking');
+      if (activeStatsSubTab === 'ranking') {
+        rkBtn.className = 'py-2 rounded-lg bg-zinc-700 text-white transition';
+        myBtn.className = 'py-2 rounded-lg text-zinc-400 hover:text-white transition';
+        document.getElementById('panel-my-stats').classList.add('hidden');
+        document.getElementById('panel-ranking').classList.remove('hidden');
+      } else {
+        myBtn.className = 'py-2 rounded-lg bg-zinc-700 text-white transition';
+        rkBtn.className = 'py-2 rounded-lg text-zinc-400 hover:text-white transition';
+        document.getElementById('panel-my-stats').classList.remove('hidden');
+        document.getElementById('panel-ranking').classList.add('hidden');
+      }
+    }
+
     async function selectStatsGameTab(gType) {
       selectedStatsGame = gType;
       renderStatsGameTabs();
 
-      if (gType === 'sudoku') {
-        rankFilter = sudokuState.difficulty;
-        rankSort = 'fastest';
-      } else if (gType === 'baseball') {
-        rankFilter = getBaseballModeKey();
-        rankSort = 'wins';
-      } else {
-        rankFilter = 'all';
-        rankSort = 'wins';
-      }
+      // 모든 게임 랭킹 기본값: 종합 필터 + 승수 순 정렬
+      rankFilter = 'all';
+      rankSort = 'wins';
 
-      const subTabs = document.getElementById('stats-sub-tabs');
-      if (gType === 'lobby') {
-        subTabs.classList.add('hidden');
-        activeStatsSubTab = 'my';
-        document.getElementById('panel-my-stats').classList.remove('hidden');
-        document.getElementById('panel-ranking').classList.add('hidden');
-        renderMyStatsPanel('lobby');
-        return;
-      }
-
-      subTabs.classList.remove('hidden');
+      document.getElementById('stats-sub-tabs').classList.remove('hidden');
       renderMyStatsPanel(gType);
+      syncStatsSubTabButtons();
+
       if (activeStatsSubTab === 'ranking') {
-        document.getElementById('panel-my-stats').classList.add('hidden');
-        document.getElementById('panel-ranking').classList.remove('hidden');
         await fetchAndDrawRanking(false);
-      } else {
-        document.getElementById('panel-my-stats').classList.remove('hidden');
-        document.getElementById('panel-ranking').classList.add('hidden');
       }
     }
 
@@ -2401,7 +2397,7 @@
       const distWrap = document.getElementById('word-dist-wrap');
 
       if (gType === 'lobby') {
-        document.getElementById('stats-modal-title').textContent = '허브 전체 전적 요약';
+        document.getElementById('stats-modal-title').textContent = '전체 게임 전적 및 랭킹';
         const wPlayed = wordState.stats.played;
         const wWins = wordState.stats.wins;
 
@@ -2561,67 +2557,72 @@
       const filterBar = document.getElementById('rank-filter-bar');
       const sortBar = document.getElementById('rank-sort-bar');
 
-      let filters = [];
-      if (gType === 'sudoku') {
-        filters = [
-          { id: 'easy', label: '쉬움' },
-          { id: 'medium', label: '보통' },
-          { id: 'hard', label: '어려움' }
-        ];
-      } else if (gType === 'baseball') {
-        filters = [
-          { id: '3_nodup', label: '3자리' },
-          { id: '3_dup', label: '3자리(중복)' },
-          { id: '4_nodup', label: '4자리' },
-          { id: '4_dup', label: '4자리(중복)' }
-        ];
+      if (gType === 'lobby') {
+        filterBar.className = 'grid grid-cols-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-xs font-extrabold';
+        rankFilter = 'all';
+        filterBar.innerHTML = '<div class="py-1.5 rounded-lg bg-zinc-700 text-white text-center">전체 게임 합산</div>';
       } else {
-        filters = [
-          { id: 'all', label: '종합' },
-          { id: '5', label: '5칸' },
-          { id: '6', label: '6칸' },
-          { id: '7', label: '7칸' }
-        ];
-      }
-
-      filterBar.className = filters.length === 3
-        ? 'grid grid-cols-3 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-xs font-extrabold'
-        : 'grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-[11px] sm:text-xs font-extrabold';
-
-      if (!filters.some((f) => f.id === rankFilter)) {
-        if (gType === 'sudoku') rankFilter = sudokuState.difficulty;
-        else if (gType === 'baseball') rankFilter = getBaseballModeKey();
-        else rankFilter = 'all';
-      }
-
-      filterBar.innerHTML = '';
-      filters.forEach((f) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = f.id === rankFilter
-          ? 'py-1.5 rounded-lg bg-zinc-700 text-white transition whitespace-nowrap'
-          : 'py-1.5 rounded-lg text-zinc-400 hover:text-white transition whitespace-nowrap';
-        btn.textContent = f.label;
-        btn.addEventListener('click', () => {
-          rankFilter = f.id;
-          drawRankingForType(gType);
-        });
-        filterBar.appendChild(btn);
-      });
-
-      const sorts = gType === 'sudoku'
-        ? [
-            { id: 'fastest', label: '최단시간 순' },
-            { id: 'winrate', label: '승률 순' },
-            { id: 'wins', label: '승수 순' }
-          ]
-        : [
-            { id: 'wins', label: '승수 순' },
-            { id: 'winrate', label: '승률 순' },
-            { id: 'avg', label: '평균시도 순' }
+        let filters = [];
+        if (gType === 'sudoku') {
+          filters = [
+            { id: 'all', label: '종합' },
+            { id: 'easy', label: '쉬움' },
+            { id: 'medium', label: '보통' },
+            { id: 'hard', label: '어려움' }
           ];
+        } else if (gType === 'baseball') {
+          filters = [
+            { id: 'all', label: '종합' },
+            { id: '3_nodup', label: '3자리' },
+            { id: '4_nodup', label: '4자리' },
+            { id: 'dup_all', label: '중복전용' }
+          ];
+        } else {
+          filters = [
+            { id: 'all', label: '종합' },
+            { id: '5', label: '5칸' },
+            { id: '6', label: '6칸' },
+            { id: '7', label: '7칸' }
+          ];
+        }
 
-      if (!sorts.some((s) => s.id === rankSort)) rankSort = sorts[0].id;
+        filterBar.className = 'grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-[11px] sm:text-xs font-extrabold';
+        if (!filters.some((f) => f.id === rankFilter)) rankFilter = 'all';
+
+        filterBar.innerHTML = '';
+        filters.forEach((f) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = f.id === rankFilter
+            ? 'py-1.5 rounded-lg bg-zinc-700 text-white transition whitespace-nowrap'
+            : 'py-1.5 rounded-lg text-zinc-400 hover:text-white transition whitespace-nowrap';
+          btn.textContent = f.label;
+          btn.addEventListener('click', () => {
+            rankFilter = f.id;
+            drawRankingForType(gType);
+          });
+          filterBar.appendChild(btn);
+        });
+      }
+
+      const sorts = gType === 'lobby'
+        ? [
+            { id: 'wins', label: '승수 순' },
+            { id: 'winrate', label: '승률 순' }
+          ]
+        : gType === 'sudoku'
+          ? [
+              { id: 'wins', label: '승수 순' },
+              { id: 'winrate', label: '승률 순' },
+              { id: 'fastest', label: '최단시간 순' }
+            ]
+          : [
+              { id: 'wins', label: '승수 순' },
+              { id: 'winrate', label: '승률 순' },
+              { id: 'avg', label: '평균시도 순' }
+            ];
+
+      if (!sorts.some((s) => s.id === rankSort)) rankSort = 'wins';
 
       sortBar.innerHTML = '';
       sorts.forEach((s) => {
@@ -2645,8 +2646,12 @@
 
       const filtered = cachedAllRecords.filter((r) => {
         const rType = r.game_type || 'word';
+        if (gType === 'lobby') return true;
         if (rType !== gType) return false;
         if (rankFilter === 'all') return true;
+        if (gType === 'baseball' && rankFilter === 'dup_all') {
+          return String(r.mode).endsWith('_dup');
+        }
         return String(r.mode) === rankFilter;
       });
 
@@ -2688,13 +2693,24 @@
       }));
 
       items.sort((a, b) => {
+        if (gType === 'lobby') {
+          if (rankSort === 'winrate') {
+            if (b.winRate !== a.winRate) return b.winRate - a.winRate;
+            if (b.wins !== a.wins) return b.wins - a.wins;
+            return b.played - a.played;
+          }
+          if (b.wins !== a.wins) return b.wins - a.wins;
+          if (b.winRate !== a.winRate) return b.winRate - a.winRate;
+          return b.played - a.played;
+        }
+
         if (gType === 'sudoku') {
           if (rankSort === 'fastest') {
             const aSec = a.bestSec ?? 999999;
             const bSec = b.bestSec ?? 999999;
             if (aSec !== bSec) return aSec - bSec;
-            if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-            return b.wins - a.wins;
+            if (b.wins !== a.wins) return b.wins - a.wins;
+            return b.winRate - a.winRate;
           }
           if (rankSort === 'winrate') {
             if (b.winRate !== a.winRate) return b.winRate - a.winRate;
@@ -2734,7 +2750,9 @@
         let rightColor = 'text-white';
         let subInfo = `${p.played}전 ${p.wins}승 · 승률 ${p.winRate}%`;
 
-        if (gType === 'sudoku') {
+        if (gType === 'lobby') {
+          if (rankSort === 'winrate') { rightMain = `${p.winRate}%`; rightColor = 'text-emerald-400'; }
+        } else if (gType === 'sudoku') {
           subInfo += ` · 최고 ${formatSec(p.bestSec)}`;
           if (rankSort === 'fastest') { rightMain = formatSec(p.bestSec); rightColor = 'text-amber-400'; }
           else if (rankSort === 'winrate') { rightMain = `${p.winRate}%`; rightColor = 'text-emerald-400'; }
@@ -2771,7 +2789,6 @@
 
     async function fetchAndDrawRanking(force = true) {
       const gType = selectedStatsGame;
-      if (gType === 'lobby') return;
       const listEl = document.getElementById('ranking-list');
       if (!sb || !currentUser) {
         listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">로그인 후 랭킹을 볼 수 있습니다.</div>';
@@ -2789,8 +2806,6 @@
 
     async function openStatsModal() {
       activeStatsSubTab = 'my';
-      document.getElementById('tab-my-stats').className = 'py-2 rounded-lg bg-zinc-700 text-white transition';
-      document.getElementById('tab-ranking').className = 'py-2 rounded-lg text-zinc-400 hover:text-white transition';
       await selectStatsGameTab(activeView);
       document.getElementById('modal-stats').classList.remove('hidden');
     }
@@ -2920,17 +2935,11 @@
     document.getElementById('btn-close-stats').addEventListener('click', closeAllModals);
     document.getElementById('tab-my-stats').addEventListener('click', () => {
       activeStatsSubTab = 'my';
-      document.getElementById('tab-my-stats').className = 'py-2 rounded-lg bg-zinc-700 text-white transition';
-      document.getElementById('tab-ranking').className = 'py-2 rounded-lg text-zinc-400 hover:text-white transition';
-      document.getElementById('panel-my-stats').classList.remove('hidden');
-      document.getElementById('panel-ranking').classList.add('hidden');
+      syncStatsSubTabButtons();
     });
     document.getElementById('tab-ranking').addEventListener('click', async () => {
       activeStatsSubTab = 'ranking';
-      document.getElementById('tab-ranking').className = 'py-2 rounded-lg bg-zinc-700 text-white transition';
-      document.getElementById('tab-my-stats').className = 'py-2 rounded-lg text-zinc-400 hover:text-white transition';
-      document.getElementById('panel-ranking').classList.remove('hidden');
-      document.getElementById('panel-my-stats').classList.add('hidden');
+      syncStatsSubTabButtons();
       await fetchAndDrawRanking(true);
     });
     document.getElementById('btn-refresh-ranking').addEventListener('click', () => fetchAndDrawRanking(true));
