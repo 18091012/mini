@@ -183,60 +183,60 @@
 
   <!-- 메인 앱 쉘 -->
   <div id="app-shell" class="hidden flex-1 flex flex-col">
-    <!-- 공통 상단 헤더 -->
+<!-- 공통 상단 헤더 -->
     <header class="w-full border-b border-zinc-800 bg-[#121213]/95 sticky top-0 z-30">
-      <div class="max-w-xl mx-auto px-3 py-2.5 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5">
-          <button id="btn-lobby" type="button" class="px-2.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold transition">
-            게임 선택
+      <div class="max-w-xl mx-auto px-2.5 sm:px-3 py-2 flex items-center justify-between gap-1.5">
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btn-lobby" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] sm:text-xs font-bold transition whitespace-nowrap shrink-0">
+            홈
           </button>
-          <button id="btn-help" type="button" class="p-2 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold transition">
+          <button id="btn-help" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-[11px] sm:text-xs font-semibold transition whitespace-nowrap shrink-0">
             규칙
           </button>
-          <button id="btn-stats" type="button" class="p-2 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold transition">
-            전적·랭킹
+          <button id="btn-stats" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-[11px] sm:text-xs font-semibold transition whitespace-nowrap shrink-0">
+            랭킹
           </button>
         </div>
 
-        <div id="header-title-wrap" class="text-center">
-          <h1 id="header-main-title" class="text-lg sm:text-xl font-black tracking-tight text-white">게임 선택</h1>
+        <div id="header-title-wrap" class="text-center min-w-0 truncate">
+          <h1 id="header-main-title" class="text-base sm:text-xl font-black tracking-tight text-white truncate">게임 선택</h1>
         </div>
 
-        <div class="flex items-center gap-1.5">
-          <button id="btn-kakao-logout" type="button" class="px-2.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold transition">
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btn-kakao-logout" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] sm:text-xs font-bold transition whitespace-nowrap shrink-0">
             로그아웃
           </button>
-          <button id="btn-new-game" type="button" class="hidden px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+          <button id="btn-new-game" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-[11px] sm:text-xs font-bold shadow-sm transition whitespace-nowrap shrink-0">
             새 게임
           </button>
         </div>
       </div>
 
-      <!-- 서브 바 (허브에서는 유저 표시 / 게임 중에는 모드·상태 표시) -->
-      <div id="subbar-lobby" class="max-w-xl mx-auto px-3 pb-2.5 flex items-center justify-between text-xs text-zinc-400">
-        <span>플레이할 게임을 선택하세요</span>
-        <span id="user-badge-lobby" class="text-emerald-400 font-bold">계정 확인 중...</span>
+      <!-- 서브 바 -->
+      <div id="subbar-lobby" class="max-w-xl mx-auto px-3 pb-2 flex items-center justify-between gap-2 text-xs text-zinc-400">
+        <span class="truncate">플레이할 게임을 선택하세요</span>
+        <span id="user-badge-lobby" class="text-emerald-400 font-bold whitespace-nowrap shrink-0">계정 확인 중...</span>
       </div>
 
-      <div id="subbar-word" class="hidden max-w-xl mx-auto px-3 pb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div class="inline-flex rounded-xl bg-zinc-900 p-1 border border-zinc-800" role="group">
-          <button type="button" data-mode="5" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white">5칸</button>
-          <button type="button" data-mode="6" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white">6칸</button>
-          <button type="button" data-mode="7" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white">7칸</button>
-          <button type="button" data-mode="random" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition bg-zinc-700 text-white">랜덤</button>
+      <div id="subbar-word" class="hidden max-w-xl mx-auto px-3 pb-2 flex items-center justify-between gap-1.5 text-xs">
+        <div class="inline-flex rounded-xl bg-zinc-900 p-0.5 border border-zinc-800 shrink-0" role="group">
+          <button type="button" data-mode="5" class="mode-btn px-2 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white whitespace-nowrap">5칸</button>
+          <button type="button" data-mode="6" class="mode-btn px-2 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white whitespace-nowrap">6칸</button>
+          <button type="button" data-mode="7" class="mode-btn px-2 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white whitespace-nowrap">7칸</button>
+          <button type="button" data-mode="random" class="mode-btn px-2 py-1 rounded-lg font-bold transition bg-zinc-700 text-white whitespace-nowrap">랜덤</button>
         </div>
-        <span id="word-badge-len" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-600/25 text-emerald-400 border border-emerald-500/40">랜덤</span>
+        <span id="word-badge-len" class="text-[11px] font-bold px-2 py-1 rounded-full bg-emerald-600/25 text-emerald-400 border border-emerald-500/40 whitespace-nowrap shrink-0">랜덤</span>
       </div>
 
-      <div id="subbar-sudoku" class="hidden max-w-xl mx-auto px-3 pb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div class="inline-flex rounded-xl bg-zinc-900 p-1 border border-zinc-800" role="group">
-          <button type="button" data-diff="easy" class="diff-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white">쉬움</button>
-          <button type="button" data-diff="medium" class="diff-btn px-2.5 py-1 rounded-lg font-bold transition bg-zinc-700 text-white">보통</button>
-          <button type="button" data-diff="hard" class="diff-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white">어려움</button>
+      <div id="subbar-sudoku" class="hidden max-w-xl mx-auto px-3 pb-2 flex items-center justify-between gap-1.5 text-xs">
+        <div class="inline-flex rounded-xl bg-zinc-900 p-0.5 border border-zinc-800 shrink-0" role="group">
+          <button type="button" data-diff="easy" class="diff-btn px-2 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white whitespace-nowrap">쉬움</button>
+          <button type="button" data-diff="medium" class="diff-btn px-2 py-1 rounded-lg font-bold transition bg-zinc-700 text-white whitespace-nowrap">보통</button>
+          <button type="button" data-diff="hard" class="diff-btn px-2 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white whitespace-nowrap">어려움</button>
         </div>
-        <div class="flex items-center gap-1.5 font-bold">
-          <span id="sudoku-mistakes-badge" class="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300">실수 0/3</span>
-          <span id="sudoku-timer-badge" class="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-emerald-400 tabular-nums">00:00</span>
+        <div class="flex items-center gap-1 font-bold shrink-0">
+          <span id="sudoku-mistakes-badge" class="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 text-[11px] whitespace-nowrap">실수 0/3</span>
+          <span id="sudoku-timer-badge" class="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-emerald-400 text-[11px] tabular-nums whitespace-nowrap">00:00</span>
         </div>
       </div>
     </header>
