@@ -2073,9 +2073,8 @@ function generateSudokuPuzzle(diff) {
       const filterBar = document.getElementById('rank-filter-bar');
       const sortBar = document.getElementById('rank-sort-bar');
 
-      const filters = gType === 'sudoku'
+const filters = gType === 'sudoku'
         ? [
-            { id: 'all', label: '종합' },
             { id: 'easy', label: '쉬움' },
             { id: 'medium', label: '보통' },
             { id: 'hard', label: '어려움' }
@@ -2087,7 +2086,13 @@ function generateSudokuPuzzle(diff) {
             { id: '7', label: '7칸' }
           ];
 
-      if (!filters.some((f) => f.id === rankFilter)) rankFilter = 'all';
+      filterBar.className = gType === 'sudoku'
+        ? 'grid grid-cols-3 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-xs font-extrabold'
+        : 'grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-xs font-extrabold';
+
+      if (!filters.some((f) => f.id === rankFilter)) {
+        rankFilter = gType === 'sudoku' ? sudokuState.difficulty : 'all';
+      }
 
       filterBar.innerHTML = '';
       filters.forEach((f) => {
