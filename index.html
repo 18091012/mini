@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>단어 - 2글자 한국어 자모 워들</title>
+  <title>미니게임 허브 - 단어추리 & 스도쿠</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -63,10 +63,17 @@
       70% { transform: translateY(-6px); }
     }
 
+    @keyframes cellShake {
+      0%, 100% { transform: translateX(0); }
+      25%, 75% { transform: translateX(-4px); }
+      50% { transform: translateX(4px); }
+    }
+
     .tile-pop { animation: pop 0.16s ease-out forwards; }
     .tile-flip { animation: flipIn 0.55s ease forwards; }
     .row-shake { animation: shake 0.38s ease-in-out; }
     .tile-bounce { animation: bounceTile 0.6s ease forwards; }
+    .cell-shake { animation: cellShake 0.28s ease-in-out; }
 
     .tile {
       aspect-ratio: 1 / 1;
@@ -103,6 +110,57 @@
     .jamo-key.correct { background-color: var(--color-correct); }
     .jamo-key.present { background-color: var(--color-present); }
     .jamo-key.absent { background-color: #27272a; color: #71717a; }
+
+    .sudoku-grid {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      aspect-ratio: 1 / 1;
+      border: 2.5px solid #71717a;
+      border-radius: 12px;
+      overflow: hidden;
+      background-color: #18181b;
+    }
+
+    .sudoku-cell {
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      user-select: none;
+      cursor: pointer;
+      border-right: 1px solid #2e2e32;
+      border-bottom: 1px solid #2e2e32;
+      transition: background-color 0.1s ease;
+    }
+
+    .sudoku-cell:nth-child(9n) { border-right: none; }
+    .sudoku-cell:nth-child(n + 73) { border-bottom: none; }
+    .sudoku-cell.box-right { border-right: 2px solid #71717a; }
+    .sudoku-cell.box-bottom { border-bottom: 2px solid #71717a; }
+
+    .notes-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      width: 100%;
+      height: 100%;
+      padding: 2px;
+      font-size: 9px;
+      line-height: 1;
+      color: #a1a1aa;
+      font-weight: 700;
+    }
+
+    @media (min-width: 480px) {
+      .notes-grid { font-size: 10px; }
+    }
+
+    .note-digit {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
   </style>
 </head>
 <body>
@@ -110,11 +168,11 @@
   <div id="auth-gate" class="fixed inset-0 z-50 bg-[#121213] flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
       <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 text-xs font-bold mb-3">
-        단어 · 2글자 자모 게임
+        단어추리 · 스도쿠 클라우드 연동
       </div>
       <h1 class="text-2xl font-black text-white mb-2">카카오 로그인이 필요합니다</h1>
       <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed mb-5">
-        계정별 칸수(5/6/7) 승률·승수·평균 시도 횟수 기록, 사람들 랭킹, 진행 중인 게임 자동 저장을 위해 카카오 계정으로 로그인해 주세요.
+        계정별 전적, 사람들 랭킹, 진행 중인 게임 자동 저장을 위해 카카오 계정으로 로그인해 주세요.
       </p>
       <button id="btn-gate-kakao-login" type="button" class="w-full py-3 rounded-xl bg-[#FEE500] hover:bg-[#f5dc00] active:scale-98 text-[#191919] font-extrabold text-sm transition">
         카카오로 계속하기
@@ -123,70 +181,113 @@
     </div>
   </div>
 
-  <!-- 메인 앱 래퍼 -->
+  <!-- 메인 앱 쉘 -->
   <div id="app-shell" class="hidden flex-1 flex flex-col">
-    <!-- 상단 헤더 -->
+    <!-- 공통 상단 헤더 -->
     <header class="w-full border-b border-zinc-800 bg-[#121213]/95 sticky top-0 z-30">
       <div class="max-w-xl mx-auto px-3 py-2.5 flex items-center justify-between gap-2">
         <div class="flex items-center gap-1.5">
-          <button id="btn-help" type="button" title="게임 방법" class="p-2 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 transition flex items-center gap-1 text-xs font-semibold">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <span class="hidden sm:inline">규칙</span>
+          <button id="btn-lobby" type="button" class="px-2.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold transition">
+            게임 선택
           </button>
-          <button id="btn-stats" type="button" title="전적 및 랭킹 보기" class="p-2 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 transition flex items-center gap-1 text-xs font-semibold">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-            </svg>
-            <span class="hidden sm:inline">전적·랭킹</span>
+          <button id="btn-help" type="button" class="p-2 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold transition">
+            규칙
+          </button>
+          <button id="btn-stats" type="button" class="p-2 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold transition">
+            전적·랭킹
           </button>
         </div>
 
-        <div class="text-center">
-          <h1 class="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center justify-center gap-1.5">
-            <span>단어</span>
-            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">2글자</span>
-            <span id="badge-length" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-600/25 text-emerald-400 border border-emerald-500/40">랜덤</span>
-          </h1>
+        <div id="header-title-wrap" class="text-center">
+          <h1 id="header-main-title" class="text-lg sm:text-xl font-black tracking-tight text-white">게임 선택</h1>
         </div>
 
         <div class="flex items-center gap-1.5">
           <button id="btn-kakao-logout" type="button" class="px-2.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold transition">
             로그아웃
           </button>
-          <button id="btn-new-game" type="button" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+          <button id="btn-new-game" type="button" class="hidden px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-sm transition">
             새 게임
           </button>
         </div>
       </div>
 
-      <!-- 모드 & 유저 상태 바 -->
-      <div class="max-w-xl mx-auto px-3 pb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <!-- 서브 바 (허브에서는 유저 표시 / 게임 중에는 모드·상태 표시) -->
+      <div id="subbar-lobby" class="max-w-xl mx-auto px-3 pb-2.5 flex items-center justify-between text-xs text-zinc-400">
+        <span>플레이할 게임을 선택하세요</span>
+        <span id="user-badge-lobby" class="text-emerald-400 font-bold">계정 확인 중...</span>
+      </div>
+
+      <div id="subbar-word" class="hidden max-w-xl mx-auto px-3 pb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="inline-flex rounded-xl bg-zinc-900 p-1 border border-zinc-800" role="group">
           <button type="button" data-mode="5" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white">5칸</button>
           <button type="button" data-mode="6" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white">6칸</button>
           <button type="button" data-mode="7" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white">7칸</button>
           <button type="button" data-mode="random" class="mode-btn px-2.5 py-1 rounded-lg font-bold transition bg-zinc-700 text-white">랜덤</button>
         </div>
+        <span id="word-badge-len" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-600/25 text-emerald-400 border border-emerald-500/40">랜덤</span>
+      </div>
 
-        <span id="user-sync-badge" class="text-[11px] text-emerald-400 bg-emerald-950/40 px-2.5 py-1.5 rounded-xl border border-emerald-700/50">
-          계정 동기화 중...
-        </span>
+      <div id="subbar-sudoku" class="hidden max-w-xl mx-auto px-3 pb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="inline-flex rounded-xl bg-zinc-900 p-1 border border-zinc-800" role="group">
+          <button type="button" data-diff="easy" class="diff-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white">쉬움</button>
+          <button type="button" data-diff="medium" class="diff-btn px-2.5 py-1 rounded-lg font-bold transition bg-zinc-700 text-white">보통</button>
+          <button type="button" data-diff="hard" class="diff-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white">어려움</button>
+        </div>
+        <div class="flex items-center gap-1.5 font-bold">
+          <span id="sudoku-mistakes-badge" class="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300">실수 0/3</span>
+          <span id="sudoku-timer-badge" class="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-emerald-400 tabular-nums">00:00</span>
+        </div>
       </div>
     </header>
 
-    <!-- 토스트 메시지 영역 -->
+    <!-- 토스트 영역 -->
     <div id="toast-container" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-xs px-4"></div>
 
-    <!-- 메인 게임 영역 -->
-    <main class="flex-1 w-full max-w-xl mx-auto px-3 py-3 flex flex-col justify-between gap-3">
+    <!-- 첫 페이지: 게임 선택 화면 -->
+    <section id="view-lobby" class="flex-1 w-full max-w-xl mx-auto px-4 py-8 flex flex-col justify-center gap-4">
+      <div class="text-center mb-2">
+        <h2 class="text-2xl font-black text-white mb-1">어떤 게임을 할까요?</h2>
+        <p class="text-xs sm:text-sm text-zinc-400">진행 중인 판은 자동 저장되며, 전적과 랭킹은 게임별로 관리됩니다.</p>
+      </div>
+
+      <button type="button" id="card-select-word" class="w-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-emerald-500/60 rounded-2xl p-5 transition shadow-lg group">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-400 mb-1">
+              <span>2글자 한국어 자모 추리</span>
+              <span id="lobby-word-status" class="text-[11px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300">새 판 준비</span>
+            </div>
+            <div class="text-xl font-black text-white group-hover:text-emerald-300 transition">단어추리</div>
+            <p class="text-xs text-zinc-400 mt-1">5칸·6칸·7칸·랜덤 자모 배열을 6번 안에 맞히는 추리 게임</p>
+          </div>
+          <span class="text-2xl font-black text-zinc-500 group-hover:text-emerald-400 transition">→</span>
+        </div>
+      </button>
+
+      <button type="button" id="card-select-sudoku" class="w-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-sky-500/60 rounded-2xl p-5 transition shadow-lg group">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="inline-flex items-center gap-1.5 text-xs font-extrabold text-sky-400 mb-1">
+              <span>9×9 논리 숫자 퍼즐</span>
+              <span id="lobby-sudoku-status" class="text-[11px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300">새 판 준비</span>
+            </div>
+            <div class="text-xl font-black text-white group-hover:text-sky-300 transition">스도쿠</div>
+            <p class="text-xs text-zinc-400 mt-1">쉬움·보통·어려움 난이도 · 메모 기능 · 실수 3회 · 최단 시간 경쟁</p>
+          </div>
+          <span class="text-2xl font-black text-zinc-500 group-hover:text-sky-400 transition">→</span>
+        </div>
+      </button>
+    </section>
+
+    <!-- 게임 1: 단어추리 화면 -->
+    <main id="view-word" class="hidden flex-1 w-full max-w-xl mx-auto px-3 py-3 flex flex-col justify-between gap-3">
       <section class="flex-1 flex flex-col items-center justify-center my-auto">
-        <div id="board" class="grid gap-1.5 sm:gap-2 w-full max-w-[360px] sm:max-w-[400px]"></div>
+        <div id="word-board" class="grid gap-1.5 sm:gap-2 w-full max-w-[360px] sm:max-w-[400px]"></div>
       </section>
 
       <section class="w-full max-w-md mx-auto bg-zinc-900/90 border border-zinc-800 rounded-2xl p-2.5 sm:p-3 shadow-lg">
-        <form id="guess-form" class="flex items-center gap-2" autocomplete="off">
+        <form id="word-guess-form" class="flex items-center gap-2" autocomplete="off">
           <div class="relative flex-1">
             <input
               type="text"
@@ -195,20 +296,9 @@
               maxlength="4"
               class="w-full bg-zinc-950 border border-zinc-700 focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2.5 text-base sm:text-lg font-bold text-white placeholder-zinc-500 transition"
             />
-            <button
-              type="button"
-              id="btn-clear-input"
-              title="지우기"
-              class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-1"
-            >
-              ✕
-            </button>
+            <button type="button" id="btn-clear-word-input" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-1">✕</button>
           </div>
-          <button
-            type="submit"
-            id="btn-submit"
-            class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 disabled:opacity-40 disabled:pointer-events-none text-white font-extrabold text-sm sm:text-base transition shrink-0"
-          >
+          <button type="submit" id="btn-word-submit" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 disabled:opacity-40 text-white font-extrabold text-sm sm:text-base transition shrink-0">
             입력
           </button>
         </form>
@@ -217,9 +307,7 @@
           <div id="jamo-preview-tokens" class="flex items-center gap-1 flex-wrap">
             <span class="text-xs text-zinc-500">두 글자 단어를 입력하면 자모로 자동 분해됩니다</span>
           </div>
-          <div id="jamo-count-badge" class="text-xs font-extrabold px-2 py-0.5 rounded-lg bg-zinc-800 text-zinc-400 shrink-0">
-            0 / 6
-          </div>
+          <div id="jamo-count-badge" class="text-xs font-extrabold px-2 py-0.5 rounded-lg bg-zinc-800 text-zinc-400 shrink-0">0 / 6</div>
         </div>
       </section>
 
@@ -227,30 +315,45 @@
         <div id="kb-consonants" class="grid grid-cols-7 gap-1 sm:gap-1.5 mb-1.5"></div>
         <div id="kb-vowels" class="grid grid-cols-10 gap-1 sm:gap-1.5"></div>
         <div class="mt-1.5 flex items-center justify-between px-1">
-          <span class="text-[11px] text-zinc-500">키패드 자모를 눌러 조합하거나 키보드로 직접 입력하세요</span>
-          <button type="button" id="btn-backspace" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition">
-            ⌫ 지우기
-          </button>
+          <span class="text-[11px] text-zinc-500">키패드 자모를 누르거나 키보드로 직접 입력하세요</span>
+          <button type="button" id="btn-word-backspace" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition">⌫ 지우기</button>
         </div>
+      </section>
+    </main>
+
+    <!-- 게임 2: 스도쿠 화면 -->
+    <main id="view-sudoku" class="hidden flex-1 w-full max-w-xl mx-auto px-3 py-3 flex flex-col justify-between gap-3">
+      <section class="flex-1 flex flex-col items-center justify-center my-auto">
+        <div id="sudoku-board" class="sudoku-grid w-full max-w-[380px] sm:max-w-[430px] shadow-2xl"></div>
+      </section>
+
+      <section class="w-full max-w-[430px] mx-auto pb-1 select-none space-y-2">
+        <div class="grid grid-cols-3 gap-2 text-xs font-extrabold">
+          <button type="button" id="btn-sudoku-erase" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 transition">⌫ 지우기</button>
+          <button type="button" id="btn-sudoku-note" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 border border-zinc-700 transition flex items-center justify-center gap-1.5">
+            <span>✏️ 메모</span>
+            <span id="sudoku-note-pill" class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-700 text-zinc-300">OFF</span>
+          </button>
+          <button type="button" id="btn-sudoku-hint" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-amber-300 transition">💡 힌트 (<span id="sudoku-hint-count">2</span>)</button>
+        </div>
+
+        <div id="sudoku-numpad" class="grid grid-cols-9 gap-1 sm:gap-1.5"></div>
+        <p class="text-center text-[11px] text-zinc-500">1~9 숫자키 입력 · 방향키 이동 · N키 메모 · Backspace 지우기</p>
       </section>
     </main>
   </div>
 
   <!-- 패배 처리 경고 모달 -->
-  <div id="modal-forfeit-warning" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="modal-forfeit" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-rose-500/50 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl">
       <div class="text-3xl mb-2">⚠️</div>
-      <h2 class="text-lg font-black text-white mb-1.5">진행 중인 게임이 패배 처리됩니다</h2>
-      <p id="forfeit-warning-desc" class="text-xs sm:text-sm text-zinc-300 leading-relaxed mb-4">
-        이미 1회 이상 시도한 게임이 있습니다. 지금 새 게임을 시작하면 현재 판은 <strong>패배</strong>로 기록되고 연승이 초기화됩니다.
+      <h2 class="text-lg font-black text-white mb-1.5">진행 중인 판이 패배 처리됩니다</h2>
+      <p id="forfeit-desc" class="text-xs sm:text-sm text-zinc-300 leading-relaxed mb-4">
+        이미 1회 이상 시도한 판이 있습니다. 새 게임을 시작하면 현재 판은 <strong>패배</strong>로 기록됩니다.
       </p>
       <div class="flex gap-2">
-        <button type="button" id="btn-cancel-forfeit" class="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-sm transition">
-          계속 플레이
-        </button>
-        <button type="button" id="btn-confirm-forfeit" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm transition">
-          패배 인정 후 시작
-        </button>
+        <button type="button" id="btn-cancel-forfeit" class="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-sm transition">계속 플레이</button>
+        <button type="button" id="btn-confirm-forfeit" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm transition">패배 인정 후 시작</button>
       </div>
     </div>
   </div>
@@ -260,91 +363,44 @@
     <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl">
       <div id="result-emoji" class="text-4xl mb-2">🎉</div>
       <h2 id="result-title" class="text-xl font-black text-white mb-1">정답입니다!</h2>
-      <p id="result-subtitle" class="text-sm text-zinc-400 mb-4">3번째 시도 만에 맞췄습니다.</p>
-
-      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3.5 mb-4">
-        <div class="text-xs text-zinc-400 mb-1">정답 단어</div>
-        <div id="result-word" class="text-2xl font-black text-emerald-400 tracking-wide mb-2">한글</div>
-        <div id="result-jamos" class="flex items-center justify-center gap-1 flex-wrap"></div>
-      </div>
-
+      <p id="result-subtitle" class="text-sm text-zinc-400 mb-4"></p>
+      <div id="result-extra-box" class="hidden bg-zinc-950 border border-zinc-800 rounded-xl p-3 mb-4"></div>
       <div class="grid grid-cols-3 gap-2 mb-4 text-center">
         <div class="bg-zinc-800/70 rounded-xl p-2">
-          <div id="stat-mini-wins" class="text-lg font-black text-white">0승</div>
-          <div class="text-[11px] text-zinc-400">승수</div>
+          <div id="res-col1" class="text-lg font-black text-white">0</div>
+          <div id="res-lbl1" class="text-[11px] text-zinc-400">승수</div>
         </div>
         <div class="bg-zinc-800/70 rounded-xl p-2">
-          <div id="stat-mini-winrate" class="text-lg font-black text-emerald-400">0%</div>
-          <div class="text-[11px] text-zinc-400">승률</div>
+          <div id="res-col2" class="text-lg font-black text-emerald-400">0%</div>
+          <div id="res-lbl2" class="text-[11px] text-zinc-400">승률</div>
         </div>
         <div class="bg-zinc-800/70 rounded-xl p-2">
-          <div id="stat-mini-avg" class="text-lg font-black text-amber-400">0.0</div>
-          <div class="text-[11px] text-zinc-400">평균 시도</div>
+          <div id="res-col3" class="text-lg font-black text-amber-400">0.0</div>
+          <div id="res-lbl3" class="text-[11px] text-zinc-400">평균 시도</div>
         </div>
       </div>
-
-      <div class="flex gap-2">
-        <button type="button" id="btn-share-result" class="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-sm transition">
-          결과 복사
-        </button>
-        <button type="button" id="btn-modal-new-game" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm transition">
-          다음 문제
-        </button>
-      </div>
+      <button type="button" id="btn-modal-next" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm transition">다음 문제</button>
     </div>
   </div>
 
-  <!-- 게임 방법 모달 -->
+  <!-- 규칙 모달 -->
   <div id="modal-help" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[88dvh] overflow-y-auto">
       <div class="flex items-center justify-between mb-3">
-        <h2 class="text-lg font-black text-white">단어 (2글자 자모 맞추기) 규칙</h2>
+        <h2 id="help-title" class="text-lg font-black text-white">게임 규칙</h2>
         <button type="button" id="btn-close-help" class="text-zinc-400 hover:text-white p-1 text-lg font-bold">✕</button>
       </div>
-
-      <div class="space-y-3 text-xs sm:text-sm text-zinc-300 leading-relaxed">
-        <p><strong>6번의 기회</strong> 안에 숨겨진 <strong>두 글자 한국어 표준 명사</strong>의 <strong>자음과 모음 배열</strong>을 맞추는 게임입니다.</p>
-
-        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-1.5">
-          <div class="font-bold text-white">자모 풀어쓰기 규칙</div>
-          <ul class="list-disc list-inside text-zinc-400 space-y-1 text-xs">
-            <li><strong>두 글자 전용:</strong> 모든 정답과 입력은 완성된 한글 2글자 단어입니다.</li>
-            <li><strong>복합모음 분리:</strong> ㅐ→ㅏㅣ, ㅒ→ㅑㅣ, ㅔ→ㅓㅣ, ㅖ→ㅕㅣ, ㅘ→ㅗㅏ, ㅙ→ㅗㅏㅣ, ㅚ→ㅗㅣ, ㅝ→ㅜㅓ, ㅞ→ㅜㅓㅣ, ㅟ→ㅜㅣ, ㅢ→ㅡㅣ</li>
-            <li><strong>쌍자음 분리:</strong> ㄲ→ㄱㄱ, ㄸ→ㄷㄷ, ㅃ→ㅂㅂ, ㅆ→ㅅㅅ, ㅉ→ㅈㅈ</li>
-            <li><strong>겹받침 분리:</strong> ㄳ→ㄱㅅ, ㄵ→ㄴㅈ, ㄶ→ㄴㅎ, ㄺ→ㄹㄱ, ㄻ→ㄹㅁ, ㄼ→ㄹㅂ, ㄽ→ㄹㅅ, ㄾ→ㄹㅌ, ㄿ→ㄹㅍ, ㅀ→ㄹㅎ, ㅄ→ㅂㅅ</li>
-            <li>예시: <strong>갈비</strong> (5칸: ㄱ ㅏ ㄹ ㅂ ㅣ) / <strong>한글</strong> (6칸: ㅎ ㅏ ㄴ ㄱ ㅡ ㄹ) / <strong>관심</strong> (7칸: ㄱ ㅗ ㅏ ㄴ ㅅ ㅣ ㅁ)</li>
-          </ul>
-        </div>
-
-        <div class="space-y-2">
-          <div class="font-bold text-white">타일 색상 안내</div>
-          <div class="flex items-center gap-2.5">
-            <span class="w-8 h-8 rounded-lg bg-[#538d4e] flex items-center justify-center font-black text-white shrink-0">ㅎ</span>
-            <span><strong>초록색:</strong> 자모와 위치가 모두 정확히 일치합니다.</span>
-          </div>
-          <div class="flex items-center gap-2.5">
-            <span class="w-8 h-8 rounded-lg bg-[#b59f3b] flex items-center justify-center font-black text-white shrink-0">ㅏ</span>
-            <span><strong>노란색:</strong> 정답 단어에 포함되지만 다른 위치에 있습니다.</span>
-          </div>
-          <div class="flex items-center gap-2.5">
-            <span class="w-8 h-8 rounded-lg bg-[#3a3a3c] flex items-center justify-center font-black text-zinc-300 shrink-0">ㅁ</span>
-            <span><strong>회색:</strong> 정답 단어에 포함되지 않은 자모입니다.</span>
-          </div>
-        </div>
-      </div>
-
-      <button type="button" id="btn-confirm-help" class="mt-4 w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">
-        게임 시작하기
-      </button>
+      <div id="help-body" class="space-y-2.5 text-xs sm:text-sm text-zinc-300 leading-relaxed"></div>
+      <button type="button" id="btn-confirm-help" class="mt-4 w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">확인</button>
     </div>
   </div>
 
-  <!-- 전적 & 사람들 랭킹 모달 -->
+  <!-- 전적 및 사람들 랭킹 모달 -->
   <div id="modal-stats" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
       <div class="flex items-center justify-between mb-3">
         <div>
-          <h2 class="text-lg font-black text-white">전적 및 사람들 랭킹</h2>
+          <h2 id="stats-modal-title" class="text-lg font-black text-white">전적 및 사람들 랭킹</h2>
           <p id="stats-user-label" class="text-xs text-zinc-400"></p>
         </div>
         <button type="button" id="btn-close-stats" class="text-zinc-400 hover:text-white p-1 text-lg font-bold">✕</button>
@@ -358,7 +414,7 @@
       <div id="panel-my-stats">
         <div class="grid grid-cols-4 gap-2 text-center mb-4">
           <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
-            <div id="st-wins" class="text-lg font-black text-white">0</div>
+            <div id="st-wins" class="text-lg font-black text-white">0승</div>
             <div class="text-[11px] text-zinc-400">승수</div>
           </div>
           <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
@@ -366,69 +422,53 @@
             <div class="text-[11px] text-zinc-400">승률</div>
           </div>
           <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
-            <div id="st-avg-attempts" class="text-lg font-black text-amber-400">0.0</div>
-            <div class="text-[11px] text-zinc-400">평균 시도</div>
+            <div id="st-metric3" class="text-lg font-black text-amber-400">0.0</div>
+            <div id="st-metric3-lbl" class="text-[11px] text-zinc-400">평균 시도</div>
           </div>
           <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
-            <div id="st-max-streak" class="text-lg font-black text-sky-400">0</div>
-            <div class="text-[11px] text-zinc-400">최대 연승</div>
+            <div id="st-metric4" class="text-lg font-black text-sky-400">0</div>
+            <div id="st-metric4-lbl" class="text-[11px] text-zinc-400">최대 연승</div>
           </div>
         </div>
 
-        <div class="text-xs font-bold text-zinc-300 mb-2">칸별 전적 (승수 / 승률 / 평균 시도)</div>
-        <div id="length-breakdown" class="grid grid-cols-3 gap-2 mb-4 text-xs"></div>
-
-        <div class="text-xs font-bold text-zinc-300 mb-2">시도 횟수별 성공 분포</div>
-        <div id="guess-distribution" class="space-y-1.5 text-xs"></div>
+        <div id="stats-sub-cards" class="grid grid-cols-3 gap-2 mb-4 text-xs"></div>
+        <div id="word-dist-wrap" class="hidden">
+          <div class="text-xs font-bold text-zinc-300 mb-2">시도 횟수별 성공 분포</div>
+          <div id="guess-distribution" class="space-y-1.5 text-xs"></div>
+        </div>
       </div>
 
       <div id="panel-ranking" class="hidden">
-        <!-- 칸수 필터 버튼: 종합 / 5칸 / 6칸 / 7칸 -->
-        <div class="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-xs font-extrabold">
-          <button type="button" data-rank-len="all" class="rank-len-btn py-1.5 rounded-lg bg-zinc-700 text-white transition">종합</button>
-          <button type="button" data-rank-len="5" class="rank-len-btn py-1.5 rounded-lg text-zinc-400 hover:text-white transition">5칸</button>
-          <button type="button" data-rank-len="6" class="rank-len-btn py-1.5 rounded-lg text-zinc-400 hover:text-white transition">6칸</button>
-          <button type="button" data-rank-len="7" class="rank-len-btn py-1.5 rounded-lg text-zinc-400 hover:text-white transition">7칸</button>
-        </div>
-
-        <!-- 정렬 기준 버튼: 승수 순 / 승률 순 / 평균시도 순 -->
+        <div id="rank-filter-bar" class="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-xs font-extrabold"></div>
         <div class="flex items-center justify-between gap-2 mb-3 text-xs">
-          <div class="inline-flex bg-zinc-950 p-1 rounded-xl border border-zinc-800 font-extrabold">
-            <button type="button" data-rank-sort="wins" class="rank-sort-btn px-2.5 py-1 rounded-lg bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 transition">승수 순</button>
-            <button type="button" data-rank-sort="winrate" class="rank-sort-btn px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white border border-transparent transition">승률 순</button>
-            <button type="button" data-rank-sort="avg" class="rank-sort-btn px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white border border-transparent transition">평균시도 순</button>
-          </div>
+          <div id="rank-sort-bar" class="inline-flex bg-zinc-950 p-1 rounded-xl border border-zinc-800 font-extrabold"></div>
           <button type="button" id="btn-refresh-ranking" class="text-emerald-400 hover:text-emerald-300 font-bold shrink-0">새로고침</button>
         </div>
-
-        <div id="ranking-list" class="space-y-2 text-xs">
-          <div class="text-center text-zinc-500 py-6">랭킹 불러오는 중...</div>
-        </div>
+        <div id="ranking-list" class="space-y-2 text-xs"></div>
       </div>
     </div>
   </div>
 
   <script>
     /*************************************************************************
-     * 0. Supabase 클라이언트 초기화
+     * 0. Supabase 클라이언트 & 공통 상태
      *************************************************************************/
     const SUPABASE_URL = "https://eshajwvszczcttumhpil.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_8n5oTL7o-yxmtOP8CRbgrw_UzuLPNvO";
-    const DEFAULT_MODE = "random";
 
     const sb = (window.supabase && SUPABASE_URL.startsWith("http") && SUPABASE_ANON_KEY.length > 10)
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
       : null;
 
     let currentUser = null;
-    let pendingNewGameMode = null;
-    let warnedActiveGamesTableMissing = false;
-    let rankingLengthFilter = "all"; // 'all' | '5' | '6' | '7'
-    let rankingSortBy = "wins";     // 'wins' | 'winrate' | 'avg'
-    let cachedRankingRows = [];
+    let activeView = "lobby"; // 'lobby' | 'word' | 'sudoku'
+    let pendingAction = null;
+    let cachedAllRecords = [];
+    let rankFilter = "all";
+    let rankSort = "wins";
 
     /*************************************************************************
-     * 1. 한글 자모 풀어쓰기(분해) 및 재조합 엔진
+     * 1. 한글 자모 분해/조합 엔진 & 2글자 명사 풀
      *************************************************************************/
     const CHOSEONG_TABLE = [
       ['ㄱ'], ['ㄱ', 'ㄱ'], ['ㄴ'], ['ㄷ'], ['ㄷ', 'ㄷ'],
@@ -436,7 +476,6 @@
       ['ㅅ', 'ㅅ'], ['ㅇ'], ['ㅈ'], ['ㅈ', 'ㅈ'], ['ㅊ'],
       ['ㅋ'], ['ㅌ'], ['ㅍ'], ['ㅎ']
     ];
-
     const JUNGSEONG_TABLE = [
       ['ㅏ'], ['ㅏ', 'ㅣ'], ['ㅑ'], ['ㅑ', 'ㅣ'], ['ㅓ'],
       ['ㅓ', 'ㅣ'], ['ㅕ'], ['ㅕ', 'ㅣ'], ['ㅗ'], ['ㅗ', 'ㅏ'],
@@ -444,7 +483,6 @@
       ['ㅜ', 'ㅓ', 'ㅣ'], ['ㅜ', 'ㅣ'], ['ㅠ'], ['ㅡ'], ['ㅡ', 'ㅣ'],
       ['ㅣ']
     ];
-
     const JONGSEONG_TABLE = [
       [],
       ['ㄱ'], ['ㄱ', 'ㄱ'], ['ㄱ', 'ㅅ'], ['ㄴ'], ['ㄴ', 'ㅈ'],
@@ -454,15 +492,15 @@
       ['ㅇ'], ['ㅈ'], ['ㅊ'], ['ㅋ'], ['ㅌ'],
       ['ㅍ'], ['ㅎ']
     ];
-
     const BASIC_CONSONANTS = ['ㄱ', 'ㄴ', 'ㄷ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
     const BASIC_VOWELS = ['ㅏ', 'ㅑ', 'ㅓ', 'ㅕ', 'ㅗ', 'ㅛ', 'ㅜ', 'ㅠ', 'ㅡ', 'ㅣ'];
     const ALL_BASIC_JAMOS = new Set([...BASIC_CONSONANTS, ...BASIC_VOWELS]);
+    const CONSONANT_SET = new Set(BASIC_CONSONANTS);
+    const VOWEL_SET = new Set(BASIC_VOWELS);
 
     function decomposeHangulWord(str, strictSyllableOnly = true) {
       if (!str || typeof str !== 'string') return null;
       const result = [];
-
       for (let i = 0; i < str.length; i++) {
         const code = str.charCodeAt(i);
         if (code >= 0xAC00 && code <= 0xD7A3) {
@@ -470,12 +508,9 @@
           const choIdx = Math.floor(offset / (21 * 28));
           const jungIdx = Math.floor((offset % (21 * 28)) / 28);
           const jongIdx = offset % 28;
-
           result.push(...CHOSEONG_TABLE[choIdx]);
           result.push(...JUNGSEONG_TABLE[jungIdx]);
-          if (jongIdx > 0) {
-            result.push(...JONGSEONG_TABLE[jongIdx]);
-          }
+          if (jongIdx > 0) result.push(...JONGSEONG_TABLE[jongIdx]);
         } else if (!strictSyllableOnly && ALL_BASIC_JAMOS.has(str[i])) {
           result.push(str[i]);
         } else {
@@ -491,7 +526,6 @@
       'ㅅㅅ': 10, 'ㅇ': 11, 'ㅈ': 12, 'ㅈㅈ': 13, 'ㅊ': 14,
       'ㅋ': 15, 'ㅌ': 16, 'ㅍ': 17, 'ㅎ': 18
     };
-
     const JUNG_COMPOSE_MAP = {
       'ㅏ': 0, 'ㅏㅣ': 1, 'ㅑ': 2, 'ㅑㅣ': 3, 'ㅓ': 4,
       'ㅓㅣ': 5, 'ㅕ': 6, 'ㅕㅣ': 7, 'ㅗ': 8, 'ㅗㅏ': 9,
@@ -499,7 +533,6 @@
       'ㅜㅓㅣ': 15, 'ㅜㅣ': 16, 'ㅠ': 17, 'ㅡ': 18, 'ㅡㅣ': 19,
       'ㅣ': 20
     };
-
     const JONG_COMPOSE_MAP = {
       'ㄱ': 1, 'ㄱㄱ': 2, 'ㄱㅅ': 3, 'ㄴ': 4, 'ㄴㅈ': 5,
       'ㄴㅎ': 6, 'ㄷ': 7, 'ㄹ': 8, 'ㄹㄱ': 9, 'ㄹㅁ': 10,
@@ -509,42 +542,33 @@
       'ㅍ': 26, 'ㅎ': 27
     };
 
-    const CONSONANT_SET = new Set(BASIC_CONSONANTS);
-    const VOWEL_SET = new Set(BASIC_VOWELS);
-
     function composeHangulFromJamos(jamos) {
       let out = '';
       let i = 0;
       const n = jamos.length;
-
       while (i < n) {
         if (!CONSONANT_SET.has(jamos[i])) {
           out += jamos[i];
           i += 1;
           continue;
         }
-
         let choStr = jamos[i];
         let choIdx = CHO_COMPOSE_MAP[choStr];
         let step = 1;
-
         if (i + 1 < n && CONSONANT_SET.has(jamos[i + 1]) && (i + 2 < n && VOWEL_SET.has(jamos[i + 2]))) {
-          const doubleCho = jamos[i] + jamos[i + 1];
-          if (CHO_COMPOSE_MAP[doubleCho] !== undefined) {
-            choStr = doubleCho;
-            choIdx = CHO_COMPOSE_MAP[doubleCho];
+          const dCho = jamos[i] + jamos[i + 1];
+          if (CHO_COMPOSE_MAP[dCho] !== undefined) {
+            choStr = dCho;
+            choIdx = CHO_COMPOSE_MAP[dCho];
             step = 2;
           }
         }
-
         if (i + step >= n || !VOWEL_SET.has(jamos[i + step])) {
           out += choStr;
           i += step;
           continue;
         }
-
         i += step;
-
         let jungIdx = JUNG_COMPOSE_MAP[jamos[i]];
         let vStep = 1;
         if (i + 2 < n && VOWEL_SET.has(jamos[i + 1]) && VOWEL_SET.has(jamos[i + 2])) {
@@ -562,35 +586,28 @@
           }
         }
         i += vStep;
-
         let jongIdx = 0;
         if (i < n && CONSONANT_SET.has(jamos[i])) {
           if (i + 1 < n && CONSONANT_SET.has(jamos[i + 1]) && (i + 2 >= n || !VOWEL_SET.has(jamos[i + 2]))) {
-            const doubleJong = jamos[i] + jamos[i + 1];
-            if (JONG_COMPOSE_MAP[doubleJong] !== undefined) {
-              jongIdx = JONG_COMPOSE_MAP[doubleJong];
+            const dJong = jamos[i] + jamos[i + 1];
+            if (JONG_COMPOSE_MAP[dJong] !== undefined) {
+              jongIdx = JONG_COMPOSE_MAP[dJong];
               i += 2;
             }
           }
           if (jongIdx === 0 && (i + 1 >= n || !VOWEL_SET.has(jamos[i + 1]))) {
-            const singleJong = jamos[i];
-            if (JONG_COMPOSE_MAP[singleJong] !== undefined) {
-              jongIdx = JONG_COMPOSE_MAP[singleJong];
+            const sJong = jamos[i];
+            if (JONG_COMPOSE_MAP[sJong] !== undefined) {
+              jongIdx = JONG_COMPOSE_MAP[sJong];
               i += 1;
             }
           }
         }
-
-        const syllableCode = 0xAC00 + (choIdx * 21 + jungIdx) * 28 + jongIdx;
-        out += String.fromCharCode(syllableCode);
+        out += String.fromCharCode(0xAC00 + (choIdx * 21 + jungIdx) * 28 + jongIdx);
       }
-
       return out;
     }
 
-    /*************************************************************************
-     * 2. 일상 한국어 두 글자(2음절) 표준 명사 정답 풀 (5칸 / 6칸 / 7칸)
-     *************************************************************************/
     const RAW_TWO_CHAR_NOUNS = [
       '갈비', '모래', '고래', '다래', '노래', '미래', '모자', '사자', '바위', '가위',
       '더위', '추위', '기차', '마차', '치마', '피자', '라면', '우산', '구름', '바람',
@@ -758,29 +775,87 @@
     ];
 
     const DICTIONARY_BY_LENGTH = { 5: [], 6: [], 7: [] };
-
-    (function buildVerifiedDictionary() {
+    (function buildDictionary() {
       const seen = new Set();
       for (const word of RAW_TWO_CHAR_NOUNS) {
         if (seen.has(word) || word.length !== 2) continue;
         const jamos = decomposeHangulWord(word, true);
         if (!jamos) continue;
-        const len = jamos.length;
-        if (len === 5 || len === 6 || len === 7) {
+        if ([5, 6, 7].includes(jamos.length)) {
           seen.add(word);
-          DICTIONARY_BY_LENGTH[len].push(word);
+          DICTIONARY_BY_LENGTH[jamos.length].push(word);
         }
       }
     })();
 
     /*************************************************************************
-     * 3. 계정별 전적, 사람들 랭킹 & 진행 중 게임 저장
+     * 2. 스도쿠 퍼즐 생성기
      *************************************************************************/
-    function createEmptyLengthStat() {
-      return { played: 0, wins: 0, totalAttempts: 0 };
+    const SUDOKU_DIFF = {
+      easy:   { label: '쉬움',   holes: 36 },
+      medium: { label: '보통',   holes: 45 },
+      hard:   { label: '어려움', holes: 53 }
+    };
+
+    function shuffleArr(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
     }
 
-    function createEmptyStats() {
+    function isSafeSudoku(grid, r, c, num) {
+      for (let i = 0; i < 9; i++) {
+        if (grid[r][i] === num || grid[i][c] === num) return false;
+      }
+      const br = Math.floor(r / 3) * 3;
+      const bc = Math.floor(c / 3) * 3;
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) {
+          if (grid[br + i][bc + j] === num) return false;
+        }
+      }
+      return true;
+    }
+
+    function fillSudokuSolution(grid) {
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          if (grid[r][c] === 0) {
+            for (const num of shuffleArr([1, 2, 3, 4, 5, 6, 7, 8, 9])) {
+              if (isSafeSudoku(grid, r, c, num)) {
+                grid[r][c] = num;
+                if (fillSudokuSolution(grid)) return true;
+                grid[r][c] = 0;
+              }
+            }
+            return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    function generateSudokuPuzzle(diff) {
+      const solution = Array.from({ length: 9 }, () => Array(9).fill(0));
+      fillSudokuSolution(solution);
+      const puzzle = solution.map((r) => [...r]);
+      const holes = SUDOKU_DIFF[diff]?.holes || 45;
+      let removed = 0;
+      for (const pos of shuffleArr(Array.from({ length: 81 }, (_, i) => i))) {
+        if (removed >= holes) break;
+        puzzle[Math.floor(pos / 9)][pos % 9] = 0;
+        removed++;
+      }
+      return { puzzle, solution };
+    }
+
+    /*************************************************************************
+     * 3. 게임별 상태 & 저장 (localStorage + Supabase active_games / game_records)
+     *************************************************************************/
+    function createWordStats() {
       return {
         played: 0,
         wins: 0,
@@ -789,23 +864,23 @@
         totalAttempts: 0,
         distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
         byLength: {
-          5: createEmptyLengthStat(),
-          6: createEmptyLengthStat(),
-          7: createEmptyLengthStat()
+          5: { played: 0, wins: 0, totalAttempts: 0 },
+          6: { played: 0, wins: 0, totalAttempts: 0 },
+          7: { played: 0, wins: 0, totalAttempts: 0 }
         }
       };
     }
 
-    function getUserStatsKey(userId) {
-      return `단어_stats_v3_${userId || 'guest'}`;
+    function createSudokuStats() {
+      return {
+        easy:   { played: 0, wins: 0, bestSec: null },
+        medium: { played: 0, wins: 0, bestSec: null },
+        hard:   { played: 0, wins: 0, bestSec: null }
+      };
     }
 
-    function getUserActiveGameKey(userId) {
-      return `단어_active_v3_${userId || 'guest'}`;
-    }
-
-    const state = {
-      mode: DEFAULT_MODE,
+    const wordState = {
+      mode: 'random',
       targetLength: 6,
       targetWord: '',
       targetJamos: [],
@@ -815,248 +890,1303 @@
       won: false,
       jamoStatusMap: {},
       updatedAt: 0,
-      stats: createEmptyStats()
+      stats: createWordStats()
     };
 
-    function resetInMemoryGameState() {
-      state.mode = DEFAULT_MODE;
-      state.targetLength = 6;
-      state.targetWord = '';
-      state.targetJamos = [];
-      state.guesses = [];
-      state.gameOver = false;
-      state.won = false;
-      state.jamoStatusMap = {};
-      state.updatedAt = 0;
-      state.stats = createEmptyStats();
-      wordInputEl.value = '';
+    const sudokuState = {
+      difficulty: 'medium',
+      puzzle: [],
+      solution: [],
+      board: [],
+      notes: [],
+      selected: { r: 0, c: 0 },
+      noteMode: false,
+      mistakes: 0,
+      maxMistakes: 3,
+      hintsLeft: 2,
+      elapsedSec: 0,
+      gameOver: false,
+      won: false,
+      hasUserInput: false,
+      updatedAt: 0,
+      stats: createSudokuStats()
+    };
+
+    let sudokuTimerId = null;
+
+    function getStorageKey(prefix, userId) {
+      return `hub_${prefix}_v1_${userId || 'guest'}`;
     }
 
-    function loadStatsForUser(userId) {
-      try {
-        const raw = localStorage.getItem(getUserStatsKey(userId));
-        if (!raw) return createEmptyStats();
-        const parsed = JSON.parse(raw);
-        const base = createEmptyStats();
-        return {
-          ...base,
-          ...parsed,
-          distribution: { ...base.distribution, ...(parsed.distribution || {}) },
-          byLength: {
-            5: { ...createEmptyLengthStat(), ...(parsed.byLength?.[5] || {}) },
-            6: { ...createEmptyLengthStat(), ...(parsed.byLength?.[6] || {}) },
-            7: { ...createEmptyLengthStat(), ...(parsed.byLength?.[7] || {}) }
-          }
-        };
-      } catch (e) {
-        return createEmptyStats();
+    function getUserDisplayName(user) {
+      if (!user) return '게스트';
+      return (
+        user.user_metadata?.full_name ||
+        user.user_metadata?.name ||
+        user.user_metadata?.user_name ||
+        user.email ||
+        '카카오 유저'
+      );
+    }
+
+    function getWinRate(wins, played) {
+      return played > 0 ? Math.round((wins / played) * 100) : 0;
+    }
+
+    function formatSec(sec) {
+      if (sec === null || sec === undefined || Number.isNaN(Number(sec))) return '--:--';
+      const total = Math.max(0, Math.floor(Number(sec)));
+      return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+    }
+
+    function parseTs(v) {
+      if (typeof v === 'number') return v;
+      if (typeof v === 'string') {
+        const d = Date.parse(v);
+        return Number.isNaN(d) ? 0 : d;
       }
+      return 0;
     }
 
-    function saveStatsForUser(userId) {
-      try {
-        localStorage.setItem(getUserStatsKey(userId), JSON.stringify(state.stats));
-      } catch (e) {
-        console.warn('전적 저장 실패:', e);
-      }
+    function showToast(msg, duration = 2000) {
+      const wrap = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'bg-zinc-100 text-zinc-950 font-bold text-xs sm:text-sm px-4 py-2 rounded-xl shadow-xl transition-all duration-200 text-center';
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => {
+        el.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => el.remove(), 200);
+      }, duration);
     }
 
-    function computeStatsFromRecords(rows) {
-      const built = createEmptyStats();
-      for (const row of rows) {
-        const lenKey = [5, 6, 7].includes(Number(row.mode))
-          ? Number(row.mode)
-          : decomposeHangulWord(row.target_word || '', true)?.length;
-        const att = Number(row.attempts) || 6;
-        const won = Boolean(row.is_win);
+    function rebuildLocalStatsFromRows(rows, userId) {
+      const wStats = createWordStats();
+      const sStats = createSudokuStats();
 
-        built.played += 1;
-        built.totalAttempts += att;
+      for (const r of rows) {
+        if (r.user_id !== userId) continue;
+        const gType = r.game_type || 'word';
+        const won = Boolean(r.is_win);
 
-        if (lenKey && built.byLength[lenKey]) {
-          built.byLength[lenKey].played += 1;
-          built.byLength[lenKey].totalAttempts += att;
-          if (won) built.byLength[lenKey].wins += 1;
-        }
-
-        if (won) {
-          built.wins += 1;
-          built.currentStreak += 1;
-          if (built.currentStreak > built.maxStreak) {
-            built.maxStreak = built.currentStreak;
-          }
-          if (att >= 1 && att <= 6) {
-            built.distribution[att] = (built.distribution[att] || 0) + 1;
+        if (gType === 'sudoku') {
+          const d = ['easy', 'medium', 'hard'].includes(r.mode) ? r.mode : 'medium';
+          sStats[d].played += 1;
+          if (won) {
+            sStats[d].wins += 1;
+            const sec = Number(r.clear_seconds);
+            if (!Number.isNaN(sec) && sec >= 0) {
+              if (sStats[d].bestSec === null || sec < sStats[d].bestSec) {
+                sStats[d].bestSec = sec;
+              }
+            }
           }
         } else {
-          built.currentStreak = 0;
+          const lenKey = [5, 6, 7].includes(Number(r.mode))
+            ? Number(r.mode)
+            : decomposeHangulWord(r.target_word || '', true)?.length;
+          const att = Number(r.attempts) || 6;
+          wStats.played += 1;
+          wStats.totalAttempts += att;
+          if (lenKey && wStats.byLength[lenKey]) {
+            wStats.byLength[lenKey].played += 1;
+            wStats.byLength[lenKey].totalAttempts += att;
+            if (won) wStats.byLength[lenKey].wins += 1;
+          }
+          if (won) {
+            wStats.wins += 1;
+            wStats.currentStreak += 1;
+            if (wStats.currentStreak > wStats.maxStreak) wStats.maxStreak = wStats.currentStreak;
+            if (att >= 1 && att <= 6) wStats.distribution[att] = (wStats.distribution[att] || 0) + 1;
+          } else {
+            wStats.currentStreak = 0;
+          }
         }
       }
-      return built;
+
+      wordState.stats = wStats;
+      sudokuState.stats = sStats;
+      try {
+        localStorage.setItem(getStorageKey('word_stats', userId), JSON.stringify(wStats));
+        localStorage.setItem(getStorageKey('sudoku_stats', userId), JSON.stringify(sStats));
+      } catch (_) {}
     }
 
-    async function loadUserCloudStats(userId) {
-      if (!sb || !userId) return;
-      const { data, error } = await sb
-        .from('game_records')
-        .select('mode, target_word, attempts, is_win, created_at')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: true });
+    async function loadCloudDataForUser(userId) {
+      try {
+        const wRaw = localStorage.getItem(getStorageKey('word_stats', userId));
+        if (wRaw) wordState.stats = { ...createWordStats(), ...JSON.parse(wRaw) };
+        const sRaw = localStorage.getItem(getStorageKey('sudoku_stats', userId));
+        if (sRaw) sudokuState.stats = { ...createSudokuStats(), ...JSON.parse(sRaw) };
+      } catch (_) {}
 
+      if (sb) {
+        const { data: recData } = await sb
+          .from('game_records')
+          .select('user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, created_at')
+          .order('created_at', { ascending: true });
+
+        if (Array.isArray(recData)) {
+          cachedAllRecords = recData;
+          if (recData.some((r) => r.user_id === userId)) {
+            rebuildLocalStatsFromRows(recData, userId);
+          }
+        }
+      }
+
+      // 진행 중 게임 복원 (단어추리 + 스도쿠)
+      let localBundle = null;
+      try {
+        const raw = localStorage.getItem(getStorageKey('active_bundle', userId));
+        if (raw) localBundle = JSON.parse(raw);
+      } catch (_) {}
+
+      let cloudBundle = null;
+      let cloudTs = 0;
+      if (sb) {
+        const { data: ag } = await sb
+          .from('active_games')
+          .select('game_state, updated_at')
+          .eq('user_id', userId)
+          .maybeSingle();
+        if (ag?.game_state) {
+          cloudBundle = ag.game_state;
+          cloudTs = parseTs(ag.updated_at);
+        }
+      }
+
+      const bLocalTs = localBundle ? parseTs(localBundle.updatedAt) : 0;
+      const bCloudTs = cloudBundle ? Math.max(parseTs(cloudBundle.updatedAt), cloudTs) : 0;
+      const chosen = (cloudBundle && (!localBundle || bCloudTs >= bLocalTs)) ? cloudBundle : localBundle;
+
+      if (chosen?.word?.targetWord) {
+        Object.assign(wordState, {
+          mode: chosen.word.mode || 'random',
+          targetLength: chosen.word.targetLength || chosen.word.targetJamos.length,
+          targetWord: chosen.word.targetWord,
+          targetJamos: chosen.word.targetJamos || [],
+          guesses: Array.isArray(chosen.word.guesses) ? chosen.word.guesses : [],
+          gameOver: Boolean(chosen.word.gameOver),
+          won: Boolean(chosen.word.won),
+          jamoStatusMap: chosen.word.jamoStatusMap || {},
+          updatedAt: parseTs(chosen.word.updatedAt) || Date.now()
+        });
+      } else {
+        createFreshWordGame('random', false);
+      }
+
+      if (chosen?.sudoku?.puzzle?.length === 9) {
+        Object.assign(sudokuState, {
+          difficulty: chosen.sudoku.difficulty || 'medium',
+          puzzle: chosen.sudoku.puzzle,
+          solution: chosen.sudoku.solution,
+          board: chosen.sudoku.board,
+          notes: chosen.sudoku.notes || Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => [])),
+          selected: chosen.sudoku.selected || { r: 0, c: 0 },
+          mistakes: chosen.sudoku.mistakes || 0,
+          hintsLeft: chosen.sudoku.hintsLeft ?? 2,
+          elapsedSec: chosen.sudoku.elapsedSec || 0,
+          gameOver: Boolean(chosen.sudoku.gameOver),
+          won: Boolean(chosen.sudoku.won),
+          hasUserInput: Boolean(chosen.sudoku.hasUserInput),
+          updatedAt: parseTs(chosen.sudoku.updatedAt) || Date.now()
+        });
+      } else {
+        createFreshSudokuGame('medium', false);
+      }
+
+      updateLobbyBadges();
+      await persistActiveBundle();
+    }
+
+    async function persistActiveBundle() {
+      if (!currentUser) return;
+      const nowMs = Date.now();
+      wordState.updatedAt = wordState.updatedAt || nowMs;
+      sudokuState.updatedAt = sudokuState.updatedAt || nowMs;
+
+      const bundle = {
+        updatedAt: nowMs,
+        word: {
+          mode: wordState.mode,
+          targetLength: wordState.targetLength,
+          targetWord: wordState.targetWord,
+          targetJamos: wordState.targetJamos,
+          guesses: wordState.guesses,
+          gameOver: wordState.gameOver,
+          won: wordState.won,
+          jamoStatusMap: wordState.jamoStatusMap,
+          updatedAt: wordState.updatedAt
+        },
+        sudoku: {
+          difficulty: sudokuState.difficulty,
+          puzzle: sudokuState.puzzle,
+          solution: sudokuState.solution,
+          board: sudokuState.board,
+          notes: sudokuState.notes,
+          selected: sudokuState.selected,
+          mistakes: sudokuState.mistakes,
+          hintsLeft: sudokuState.hintsLeft,
+          elapsedSec: sudokuState.elapsedSec,
+          gameOver: sudokuState.gameOver,
+          won: sudokuState.won,
+          hasUserInput: sudokuState.hasUserInput,
+          updatedAt: sudokuState.updatedAt
+        }
+      };
+
+      try {
+        localStorage.setItem(getStorageKey('active_bundle', currentUser.id), JSON.stringify(bundle));
+      } catch (_) {}
+
+      if (sb) {
+        const { error } = await sb.from('active_games').upsert({
+          user_id: currentUser.id,
+          game_state: bundle,
+          updated_at: new Date(nowMs).toISOString()
+        }, { onConflict: 'user_id' });
+        if (error) {
+          console.warn('active_games 저장 실패:', error.message);
+          showToast('클라우드 진행 저장 실패: active_games 테이블 SQL을 확인해 주세요.', 3000);
+        }
+      }
+      updateLobbyBadges();
+    }
+
+    async function insertRecordToSupabase(payload) {
+      cachedAllRecords = [];
+      if (!sb || !currentUser) return;
+      const { error } = await sb.from('game_records').insert({
+        user_id: currentUser.id,
+        player_name: getUserDisplayName(currentUser),
+        ...payload
+      });
       if (error) {
-        console.warn('전적 조회 실패:', error.message);
+        console.warn('game_records 저장 실패:', error.message);
+        showToast('DB 기록 저장에 실패했습니다.');
+      }
+    }
+
+    function updateLobbyBadges() {
+      const wBadge = document.getElementById('lobby-word-status');
+      const sBadge = document.getElementById('lobby-sudoku-status');
+      if (!wordState.gameOver && wordState.guesses.length > 0) {
+        wBadge.textContent = `진행 중 (${wordState.targetLength}칸 · ${wordState.guesses.length}회)`;
+        wBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-600/25 text-emerald-300 font-bold';
+      } else {
+        wBadge.textContent = `새 판 (${wordState.targetLength}칸)`;
+        wBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300';
+      }
+
+      if (!sudokuState.gameOver && sudokuState.hasUserInput) {
+        sBadge.textContent = `진행 중 (${SUDOKU_DIFF[sudokuState.difficulty].label} · ${formatSec(sudokuState.elapsedSec)})`;
+        sBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-sky-600/25 text-sky-300 font-bold';
+      } else {
+        sBadge.textContent = `새 판 (${SUDOKU_DIFF[sudokuState.difficulty].label})`;
+        sBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300';
+      }
+    }
+
+    /*************************************************************************
+     * 4. 화면 전환 (첫 페이지 로비 / 단어추리 / 스도쿠)
+     *************************************************************************/
+    function switchView(viewName) {
+      activeView = viewName;
+      document.getElementById('view-lobby').classList.toggle('hidden', viewName !== 'lobby');
+      document.getElementById('view-word').classList.toggle('hidden', viewName !== 'word');
+      document.getElementById('view-sudoku').classList.toggle('hidden', viewName !== 'sudoku');
+
+      document.getElementById('subbar-lobby').classList.toggle('hidden', viewName !== 'lobby');
+      document.getElementById('subbar-word').classList.toggle('hidden', viewName !== 'word');
+      document.getElementById('subbar-sudoku').classList.toggle('hidden', viewName !== 'sudoku');
+      document.getElementById('btn-new-game').classList.toggle('hidden', viewName === 'lobby');
+
+      const mainTitle = document.getElementById('header-main-title');
+      if (viewName === 'lobby') {
+        mainTitle.textContent = '게임 선택';
+        stopSudokuTimer();
+        updateLobbyBadges();
+      } else if (viewName === 'word') {
+        mainTitle.textContent = '단어추리';
+        stopSudokuTimer();
+        renderWordBoard();
+        renderWordKeyboard();
+        updateWordLivePreview(document.getElementById('word-input').value);
+      } else if (viewName === 'sudoku') {
+        mainTitle.textContent = '스도쿠';
+        renderSudokuAll();
+        if (!sudokuState.gameOver) startSudokuTimer();
+      }
+    }
+
+    /*************************************************************************
+     * 5. 단어추리 게임 로직
+     *************************************************************************/
+    function evaluateWordGuess(guessJamos, targetJamos) {
+      const len = targetJamos.length;
+      const statuses = new Array(len).fill('absent');
+      const counts = {};
+      for (let i = 0; i < len; i++) {
+        if (guessJamos[i] === targetJamos[i]) statuses[i] = 'correct';
+        else counts[targetJamos[i]] = (counts[targetJamos[i]] || 0) + 1;
+      }
+      for (let i = 0; i < len; i++) {
+        if (statuses[i] === 'correct') continue;
+        const ch = guessJamos[i];
+        if (counts[ch] > 0) {
+          statuses[i] = 'present';
+          counts[ch]--;
+        }
+      }
+      return statuses;
+    }
+
+    function updateWordKeyStatus(guessJamos, statuses) {
+      const prio = { correct: 3, present: 2, absent: 1 };
+      for (let i = 0; i < guessJamos.length; i++) {
+        const ch = guessJamos[i];
+        const st = statuses[i];
+        if (!wordState.jamoStatusMap[ch] || prio[st] > prio[wordState.jamoStatusMap[ch]]) {
+          wordState.jamoStatusMap[ch] = st;
+        }
+      }
+    }
+
+    function createFreshWordGame(mode = wordState.mode, shouldPersist = true) {
+      wordState.mode = mode;
+      wordState.targetLength = mode === 'random'
+        ? [5, 6, 7][Math.floor(Math.random() * 3)]
+        : parseInt(mode, 10);
+
+      const pool = DICTIONARY_BY_LENGTH[wordState.targetLength];
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      wordState.targetWord = pick;
+      wordState.targetJamos = decomposeHangulWord(pick, true);
+      wordState.guesses = [];
+      wordState.gameOver = false;
+      wordState.won = false;
+      wordState.jamoStatusMap = {};
+      wordState.updatedAt = Date.now();
+
+      document.getElementById('word-badge-len').textContent = `${wordState.targetLength}칸`;
+      const input = document.getElementById('word-input');
+      input.value = '';
+      input.disabled = false;
+      document.getElementById('btn-word-submit').disabled = false;
+      document.getElementById('btn-clear-word-input').classList.add('hidden');
+
+      document.querySelectorAll('.mode-btn').forEach((b) => {
+        b.className = b.dataset.mode === wordState.mode
+          ? 'mode-btn px-2.5 py-1 rounded-lg font-bold transition bg-zinc-700 text-white'
+          : 'mode-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white';
+      });
+
+      renderWordBoard();
+      renderWordKeyboard();
+      updateWordLivePreview('');
+      if (shouldPersist) persistActiveBundle();
+    }
+
+    function renderWordBoard() {
+      document.getElementById('word-badge-len').textContent = `${wordState.targetLength}칸`;
+      document.querySelectorAll('.mode-btn').forEach((b) => {
+        b.className = b.dataset.mode === wordState.mode
+          ? 'mode-btn px-2.5 py-1 rounded-lg font-bold transition bg-zinc-700 text-white'
+          : 'mode-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white';
+      });
+
+      const cols = wordState.targetLength;
+      const boardEl = document.getElementById('word-board');
+      boardEl.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+      boardEl.innerHTML = '';
+      const fontCls = cols === 7 ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl';
+
+      for (let r = 0; r < wordState.maxRows; r++) {
+        const g = wordState.guesses[r];
+        for (let c = 0; c < cols; c++) {
+          const tile = document.createElement('div');
+          tile.id = `wtile-${r}-${c}`;
+          tile.className = `tile ${fontCls}`;
+          if (g) {
+            tile.textContent = g.jamos[c];
+            tile.classList.add(g.statuses[c]);
+          }
+          boardEl.appendChild(tile);
+        }
+      }
+
+      const input = document.getElementById('word-input');
+      input.disabled = wordState.gameOver;
+      document.getElementById('btn-word-submit').disabled = wordState.gameOver;
+    }
+
+    function updateWordLivePreview(raw) {
+      if (wordState.gameOver) return;
+      const trimmed = raw.trim();
+      document.getElementById('btn-clear-word-input').classList.toggle('hidden', trimmed.length === 0);
+      const activeRow = wordState.guesses.length;
+      const cols = wordState.targetLength;
+      const jamos = decomposeHangulWord(trimmed, false) || [];
+
+      if (activeRow < wordState.maxRows) {
+        for (let c = 0; c < cols; c++) {
+          const tile = document.getElementById(`wtile-${activeRow}-${c}`);
+          if (!tile) continue;
+          const ch = jamos[c] || '';
+          if (tile.textContent !== ch) {
+            tile.textContent = ch;
+            if (ch) {
+              tile.classList.add('filled', 'tile-pop');
+              setTimeout(() => tile.classList.remove('tile-pop'), 170);
+            } else {
+              tile.classList.remove('filled');
+            }
+          }
+        }
+      }
+
+      const tokensEl = document.getElementById('jamo-preview-tokens');
+      tokensEl.innerHTML = '';
+      if (jamos.length === 0) {
+        tokensEl.innerHTML = '<span class="text-xs text-zinc-500">두 글자 단어를 입력하면 자모로 자동 분해됩니다</span>';
+      } else {
+        jamos.forEach((jm, idx) => {
+          const chip = document.createElement('span');
+          chip.className = `inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-extrabold border ${
+            idx >= cols ? 'bg-rose-950/70 border-rose-500/60 text-rose-300' : 'bg-zinc-800 border-zinc-700 text-white'
+          }`;
+          chip.textContent = jm;
+          tokensEl.appendChild(chip);
+        });
+      }
+
+      const badge = document.getElementById('jamo-count-badge');
+      badge.textContent = `${jamos.length} / ${cols}`;
+      badge.className = jamos.length === cols
+        ? 'text-xs font-extrabold px-2 py-0.5 rounded-lg bg-emerald-600/25 text-emerald-400 border border-emerald-500/40 shrink-0'
+        : jamos.length > cols
+          ? 'text-xs font-extrabold px-2 py-0.5 rounded-lg bg-rose-600/25 text-rose-400 border border-rose-500/40 shrink-0'
+          : 'text-xs font-extrabold px-2 py-0.5 rounded-lg bg-zinc-800 text-zinc-400 shrink-0';
+    }
+
+    function renderWordKeyboard() {
+      const cWrap = document.getElementById('kb-consonants');
+      const vWrap = document.getElementById('kb-vowels');
+      cWrap.innerHTML = '';
+      vWrap.innerHTML = '';
+
+      BASIC_CONSONANTS.forEach((ch) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `jamo-key h-10 sm:h-11 text-sm sm:text-base ${wordState.jamoStatusMap[ch] || ''}`;
+        btn.textContent = ch;
+        btn.addEventListener('click', () => {
+          if (wordState.gameOver) return;
+          const input = document.getElementById('word-input');
+          const cur = decomposeHangulWord(input.value.trim(), false) || [];
+          if (cur.length >= wordState.targetLength) {
+            showToast(`최대 ${wordState.targetLength}자모까지 입력할 수 있습니다.`);
+            return;
+          }
+          cur.push(ch);
+          input.value = composeHangulFromJamos(cur);
+          updateWordLivePreview(input.value);
+        });
+        cWrap.appendChild(btn);
+      });
+
+      BASIC_VOWELS.forEach((ch) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `jamo-key h-10 sm:h-11 text-sm sm:text-base ${wordState.jamoStatusMap[ch] || ''}`;
+        btn.textContent = ch;
+        btn.addEventListener('click', () => {
+          if (wordState.gameOver) return;
+          const input = document.getElementById('word-input');
+          const cur = decomposeHangulWord(input.value.trim(), false) || [];
+          if (cur.length >= wordState.targetLength) {
+            showToast(`최대 ${wordState.targetLength}자모까지 입력할 수 있습니다.`);
+            return;
+          }
+          cur.push(ch);
+          input.value = composeHangulFromJamos(cur);
+          updateWordLivePreview(input.value);
+        });
+        vWrap.appendChild(btn);
+      });
+    }
+
+    function shakeWordRow() {
+      const r = wordState.guesses.length;
+      for (let c = 0; c < wordState.targetLength; c++) {
+        const tile = document.getElementById(`wtile-${r}-${c}`);
+        if (tile) {
+          tile.classList.remove('row-shake');
+          void tile.offsetWidth;
+          tile.classList.add('row-shake');
+        }
+      }
+    }
+
+    async function recordWordOutcome(won, attemptsCount) {
+      const att = won ? attemptsCount : Math.max(1, wordState.guesses.length || 6);
+      const lenKey = wordState.targetLength;
+      wordState.stats.played += 1;
+      wordState.stats.totalAttempts += att;
+      if (wordState.stats.byLength[lenKey]) {
+        wordState.stats.byLength[lenKey].played += 1;
+        wordState.stats.byLength[lenKey].totalAttempts += att;
+        if (won) wordState.stats.byLength[lenKey].wins += 1;
+      }
+      if (won) {
+        wordState.stats.wins += 1;
+        wordState.stats.currentStreak += 1;
+        if (wordState.stats.currentStreak > wordState.stats.maxStreak) {
+          wordState.stats.maxStreak = wordState.stats.currentStreak;
+        }
+        wordState.stats.distribution[attemptsCount] = (wordState.stats.distribution[attemptsCount] || 0) + 1;
+      } else {
+        wordState.stats.currentStreak = 0;
+      }
+      try {
+        localStorage.setItem(getStorageKey('word_stats', currentUser?.id), JSON.stringify(wordState.stats));
+      } catch (_) {}
+
+      await insertRecordToSupabase({
+        game_type: 'word',
+        mode: String(wordState.targetLength),
+        target_word: wordState.targetWord,
+        attempts: att,
+        is_win: won
+      });
+    }
+
+    function handleWordSubmit(e) {
+      e.preventDefault();
+      if (wordState.gameOver) return;
+      const input = document.getElementById('word-input');
+      const raw = input.value.trim();
+      if (!raw) {
+        shakeWordRow();
+        showToast('두 글자 한글 단어를 입력해 주세요.');
         return;
       }
-      if (data && data.length > 0) {
-        state.stats = computeStatsFromRecords(data);
-        saveStatsForUser(userId);
+      const jamos = decomposeHangulWord(raw, true);
+      if (!jamos || raw.length !== 2) {
+        shakeWordRow();
+        showToast('완성된 두 글자 한글 단어만 입력할 수 있습니다.');
+        return;
+      }
+      if (jamos.length !== wordState.targetLength) {
+        shakeWordRow();
+        showToast(`자모 개수가 맞지 않습니다. (${jamos.length}/${wordState.targetLength}자모)`);
+        return;
+      }
+      if (wordState.guesses.some((g) => g.jamos.join('') === jamos.join(''))) {
+        shakeWordRow();
+        showToast('이미 시도한 자모 배열입니다.');
+        return;
+      }
+
+      const rowIndex = wordState.guesses.length;
+      const statuses = evaluateWordGuess(jamos, wordState.targetJamos);
+      wordState.guesses.push({ word: raw, jamos, statuses });
+      updateWordKeyStatus(jamos, statuses);
+      wordState.updatedAt = Date.now();
+
+      input.value = '';
+      document.getElementById('btn-clear-word-input').classList.add('hidden');
+      updateWordLivePreview('');
+
+      const isWin = statuses.every((s) => s === 'correct');
+      const isLoss = !isWin && wordState.guesses.length >= wordState.maxRows;
+      if (isWin || isLoss) {
+        wordState.gameOver = true;
+        wordState.won = isWin;
+        input.disabled = true;
+        document.getElementById('btn-word-submit').disabled = true;
+      }
+
+      persistActiveBundle();
+
+      statuses.forEach((st, idx) => {
+        const tile = document.getElementById(`wtile-${rowIndex}-${idx}`);
+        setTimeout(() => {
+          tile.textContent = jamos[idx];
+          tile.classList.remove('filled');
+          tile.classList.add('tile-flip', st);
+          if (idx === statuses.length - 1) {
+            setTimeout(async () => {
+              renderWordKeyboard();
+              if (isWin) {
+                for (let c = 0; c < wordState.targetLength; c++) {
+                  const t = document.getElementById(`wtile-${rowIndex}-${c}`);
+                  if (t) setTimeout(() => t.classList.add('tile-bounce'), c * 60);
+                }
+                await recordWordOutcome(true, wordState.guesses.length);
+                await persistActiveBundle();
+                setTimeout(() => openWordResultModal(), 650);
+              } else if (isLoss) {
+                await recordWordOutcome(false, 0);
+                await persistActiveBundle();
+                setTimeout(() => openWordResultModal(), 450);
+              }
+            }, 260);
+          }
+        }, idx * 85);
+      });
+    }
+
+    /*************************************************************************
+     * 6. 스도쿠 게임 로직
+     *************************************************************************/
+    function startSudokuTimer() {
+      stopSudokuTimer();
+      sudokuTimerId = setInterval(() => {
+        if (sudokuState.gameOver || activeView !== 'sudoku' || document.hidden) return;
+        sudokuState.elapsedSec += 1;
+        document.getElementById('sudoku-timer-badge').textContent = formatSec(sudokuState.elapsedSec);
+        if (sudokuState.elapsedSec % 5 === 0) {
+          sudokuState.updatedAt = Date.now();
+          persistActiveBundle();
+        }
+      }, 1000);
+    }
+
+    function stopSudokuTimer() {
+      if (sudokuTimerId) {
+        clearInterval(sudokuTimerId);
+        sudokuTimerId = null;
       }
     }
 
-    async function saveGameRecord(won, attemptsCount) {
-      const att = won ? attemptsCount : Math.max(1, state.guesses.length || 6);
-      const lenKey = state.targetLength;
+    function createFreshSudokuGame(diff = sudokuState.difficulty, shouldPersist = true) {
+      sudokuState.difficulty = diff;
+      const { puzzle, solution } = generateSudokuPuzzle(diff);
+      sudokuState.puzzle = puzzle;
+      sudokuState.solution = solution;
+      sudokuState.board = puzzle.map((r) => [...r]);
+      sudokuState.notes = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => []));
+      sudokuState.selected = { r: 0, c: 0 };
+      sudokuState.mistakes = 0;
+      sudokuState.hintsLeft = 2;
+      sudokuState.elapsedSec = 0;
+      sudokuState.gameOver = false;
+      sudokuState.won = false;
+      sudokuState.hasUserInput = false;
+      sudokuState.updatedAt = Date.now();
 
-      state.stats.played += 1;
-      state.stats.totalAttempts += att;
-      if (state.stats.byLength[lenKey]) {
-        state.stats.byLength[lenKey].played += 1;
-        state.stats.byLength[lenKey].totalAttempts += att;
-        if (won) state.stats.byLength[lenKey].wins += 1;
+      renderSudokuAll();
+      if (shouldPersist) persistActiveBundle();
+      if (activeView === 'sudoku') startSudokuTimer();
+    }
+
+    function clearSudokuPeersNotes(r, c, num) {
+      for (let i = 0; i < 9; i++) {
+        sudokuState.notes[r][i] = sudokuState.notes[r][i].filter((n) => n !== num);
+        sudokuState.notes[i][c] = sudokuState.notes[i][c].filter((n) => n !== num);
       }
+      const br = Math.floor(r / 3) * 3;
+      const bc = Math.floor(c / 3) * 3;
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) {
+          sudokuState.notes[br + i][bc + j] = sudokuState.notes[br + i][bc + j].filter((n) => n !== num);
+        }
+      }
+    }
 
+    async function recordSudokuOutcome(won) {
+      const d = sudokuState.difficulty;
+      sudokuState.stats[d].played += 1;
       if (won) {
-        state.stats.wins += 1;
-        state.stats.currentStreak += 1;
-        if (state.stats.currentStreak > state.stats.maxStreak) {
-          state.stats.maxStreak = state.stats.currentStreak;
+        sudokuState.stats[d].wins += 1;
+        if (sudokuState.stats[d].bestSec === null || sudokuState.elapsedSec < sudokuState.stats[d].bestSec) {
+          sudokuState.stats[d].bestSec = sudokuState.elapsedSec;
         }
-        state.stats.distribution[attemptsCount] = (state.stats.distribution[attemptsCount] || 0) + 1;
+      }
+      try {
+        localStorage.setItem(getStorageKey('sudoku_stats', currentUser?.id), JSON.stringify(sudokuState.stats));
+      } catch (_) {}
+
+      await insertRecordToSupabase({
+        game_type: 'sudoku',
+        mode: d,
+        target_word: '스도쿠',
+        attempts: sudokuState.mistakes,
+        is_win: won,
+        clear_seconds: won ? sudokuState.elapsedSec : null
+      });
+    }
+
+    async function finishSudokuGame(won) {
+      sudokuState.gameOver = true;
+      sudokuState.won = won;
+      sudokuState.updatedAt = Date.now();
+      stopSudokuTimer();
+      await recordSudokuOutcome(won);
+      await persistActiveBundle();
+      setTimeout(() => openSudokuResultModal(), 280);
+    }
+
+    function checkSudokuSolved() {
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          if (sudokuState.board[r][c] !== sudokuState.solution[r][c]) return;
+        }
+      }
+      finishSudokuGame(true);
+    }
+
+    async function handleSudokuNumber(num) {
+      if (sudokuState.gameOver || activeView !== 'sudoku') return;
+      const { r, c } = sudokuState.selected;
+      if (sudokuState.puzzle[r][c] !== 0) {
+        showToast('초기 고정 숫자는 변경할 수 없습니다.');
+        return;
+      }
+      sudokuState.hasUserInput = true;
+      sudokuState.updatedAt = Date.now();
+
+      if (sudokuState.noteMode) {
+        if (sudokuState.board[r][c] !== 0) return;
+        const idx = sudokuState.notes[r][c].indexOf(num);
+        if (idx >= 0) sudokuState.notes[r][c].splice(idx, 1);
+        else {
+          sudokuState.notes[r][c].push(num);
+          sudokuState.notes[r][c].sort((a, b) => a - b);
+        }
+        renderSudokuBoard();
+        persistActiveBundle();
+        return;
+      }
+
+      if (sudokuState.solution[r][c] === num) {
+        sudokuState.board[r][c] = num;
+        sudokuState.notes[r][c] = [];
+        clearSudokuPeersNotes(r, c, num);
+        renderSudokuAll();
+        persistActiveBundle();
+        checkSudokuSolved();
       } else {
-        state.stats.currentStreak = 0;
-      }
-
-      saveStatsForUser(currentUser?.id);
-
-      if (sb && currentUser) {
-        const playerName = getUserDisplayName(currentUser);
-        const { error } = await sb.from('game_records').insert({
-          user_id: currentUser.id,
-          player_name: playerName,
-          mode: String(state.targetLength),
-          target_word: state.targetWord,
-          attempts: att,
-          is_win: won
-        });
-        if (error) {
-          console.warn('Supabase 기록 저장 오류:', error.message);
-          showToast('DB 기록 저장에 실패했습니다.');
+        sudokuState.mistakes += 1;
+        renderSudokuStatusBar();
+        const cell = document.getElementById(`scell-${r}-${c}`);
+        if (cell) {
+          cell.classList.remove('cell-shake');
+          void cell.offsetWidth;
+          cell.classList.add('cell-shake');
+        }
+        if (sudokuState.mistakes >= sudokuState.maxMistakes) {
+          await finishSudokuGame(false);
+        } else {
+          showToast(`틀렸습니다! (실수 ${sudokuState.mistakes}/${sudokuState.maxMistakes})`);
+          persistActiveBundle();
         }
       }
     }
 
-    function resolveRowLength(row) {
-      if ([5, 6, 7].includes(Number(row.mode))) return String(Number(row.mode));
-      const decomposed = decomposeHangulWord(row.target_word || '', true);
-      if (decomposed && [5, 6, 7].includes(decomposed.length)) return String(decomposed.length);
-      return null;
+    function handleSudokuErase() {
+      if (sudokuState.gameOver || activeView !== 'sudoku') return;
+      const { r, c } = sudokuState.selected;
+      if (sudokuState.puzzle[r][c] !== 0) return;
+      sudokuState.board[r][c] = 0;
+      sudokuState.notes[r][c] = [];
+      sudokuState.updatedAt = Date.now();
+      renderSudokuAll();
+      persistActiveBundle();
     }
 
-    function buildLeaderboardFromRows(rows, lenFilter, sortBy) {
-      const filteredRows = lenFilter === 'all'
-        ? rows
-        : rows.filter((r) => resolveRowLength(r) === lenFilter);
+    function handleSudokuHint() {
+      if (sudokuState.gameOver || activeView !== 'sudoku') return;
+      if (sudokuState.hintsLeft <= 0) {
+        showToast('남은 힌트가 없습니다.');
+        return;
+      }
+      const { r, c } = sudokuState.selected;
+      if (sudokuState.board[r][c] === sudokuState.solution[r][c]) {
+        showToast('빈 칸이나 오답 칸을 먼저 선택해 주세요.');
+        return;
+      }
+      sudokuState.hintsLeft -= 1;
+      sudokuState.hasUserInput = true;
+      sudokuState.updatedAt = Date.now();
+      const ans = sudokuState.solution[r][c];
+      sudokuState.board[r][c] = ans;
+      sudokuState.notes[r][c] = [];
+      clearSudokuPeersNotes(r, c, ans);
+      renderSudokuAll();
+      persistActiveBundle();
+      checkSudokuSolved();
+    }
+
+    function renderSudokuStatusBar() {
+      document.querySelectorAll('.diff-btn').forEach((b) => {
+        b.className = b.dataset.diff === sudokuState.difficulty
+          ? 'diff-btn px-2.5 py-1 rounded-lg font-bold transition bg-zinc-700 text-white'
+          : 'diff-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white';
+      });
+      document.getElementById('sudoku-mistakes-badge').textContent = `실수 ${sudokuState.mistakes}/${sudokuState.maxMistakes}`;
+      document.getElementById('sudoku-timer-badge').textContent = formatSec(sudokuState.elapsedSec);
+      document.getElementById('sudoku-hint-count').textContent = sudokuState.hintsLeft;
+
+      const noteBtn = document.getElementById('btn-sudoku-note');
+      const pill = document.getElementById('sudoku-note-pill');
+      if (sudokuState.noteMode) {
+        noteBtn.className = 'py-2.5 rounded-xl bg-emerald-600/25 text-emerald-300 border border-emerald-500/50 transition flex items-center justify-center gap-1.5';
+        pill.textContent = 'ON';
+        pill.className = 'text-[10px] px-1.5 py-0.5 rounded bg-emerald-600 text-white';
+      } else {
+        noteBtn.className = 'py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 border border-zinc-700 transition flex items-center justify-center gap-1.5';
+        pill.textContent = 'OFF';
+        pill.className = 'text-[10px] px-1.5 py-0.5 rounded bg-zinc-700 text-zinc-300';
+      }
+    }
+
+    function renderSudokuBoard() {
+      const boardEl = document.getElementById('sudoku-board');
+      boardEl.innerHTML = '';
+      const { r: sr, c: sc } = sudokuState.selected;
+      const selVal = sudokuState.board[sr]?.[sc] || 0;
+      const sBoxR = Math.floor(sr / 3);
+      const sBoxC = Math.floor(sc / 3);
+
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const cell = document.createElement('div');
+          cell.id = `scell-${r}-${c}`;
+          const isGiven = sudokuState.puzzle[r][c] !== 0;
+          const val = sudokuState.board[r][c];
+          const isSel = r === sr && c === sc;
+          const isPeer = r === sr || c === sc || (Math.floor(r / 3) === sBoxR && Math.floor(c / 3) === sBoxC);
+          const isSame = selVal !== 0 && val === selVal;
+
+          let bg = 'bg-zinc-900/90 hover:bg-zinc-800/80';
+          if (isSel) bg = 'bg-emerald-600/40 ring-2 ring-inset ring-emerald-400';
+          else if (isSame) bg = 'bg-emerald-500/25';
+          else if (isPeer) bg = 'bg-zinc-800/75';
+
+          const borders = [
+            (c === 2 || c === 5) ? 'box-right' : '',
+            (r === 2 || r === 5) ? 'box-bottom' : ''
+          ].join(' ');
+
+          cell.className = `sudoku-cell ${bg} ${borders} text-lg sm:text-2xl font-black`;
+
+          if (val !== 0) {
+            cell.textContent = val;
+            cell.classList.add(isGiven ? 'text-zinc-100' : 'text-emerald-400');
+          } else if (sudokuState.notes[r][c]?.length > 0) {
+            const nGrid = document.createElement('div');
+            nGrid.className = 'notes-grid';
+            for (let n = 1; n <= 9; n++) {
+              const s = document.createElement('span');
+              s.className = 'note-digit';
+              s.textContent = sudokuState.notes[r][c].includes(n) ? n : '';
+              nGrid.appendChild(s);
+            }
+            cell.appendChild(nGrid);
+          }
+
+          cell.addEventListener('click', () => {
+            sudokuState.selected = { r, c };
+            renderSudokuBoard();
+          });
+          boardEl.appendChild(cell);
+        }
+      }
+    }
+
+    function renderSudokuNumpad() {
+      const pad = document.getElementById('sudoku-numpad');
+      pad.innerHTML = '';
+      const counts = Array(10).fill(0);
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const v = sudokuState.board[r]?.[c] || 0;
+          if (v >= 1 && v <= 9) counts[v] += 1;
+        }
+      }
+      for (let n = 1; n <= 9; n++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const done = counts[n] >= 9;
+        btn.className = done
+          ? 'h-12 sm:h-13 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-600 font-black flex flex-col items-center justify-center'
+          : 'h-12 sm:h-13 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-white font-black flex flex-col items-center justify-center transition';
+        btn.innerHTML = `<span class="text-base sm:text-lg leading-none">${n}</span><span class="text-[10px] text-zinc-400 mt-0.5">${Math.max(0, 9 - counts[n])}</span>`;
+        btn.addEventListener('click', () => handleSudokuNumber(n));
+        pad.appendChild(btn);
+      }
+    }
+
+    function renderSudokuAll() {
+      renderSudokuStatusBar();
+      renderSudokuBoard();
+      renderSudokuNumpad();
+    }
+
+    /*************************************************************************
+     * 7. 패배 경고 & 새 게임 / 모드 전환
+     *************************************************************************/
+    function triggerNewGameOrModeChange(fn) {
+      if (activeView === 'word' && !wordState.gameOver && wordState.guesses.length >= 1) {
+        pendingAction = async () => {
+          wordState.gameOver = true;
+          wordState.won = false;
+          await recordWordOutcome(false, 0);
+          await fn();
+        };
+        document.getElementById('forfeit-desc').innerHTML =
+          `단어추리에서 <strong>${wordState.guesses.length}번</strong> 시도했습니다. 계속하면 현재 판은 <strong>패배</strong>로 기록됩니다.`;
+        document.getElementById('modal-forfeit').classList.remove('hidden');
+        return;
+      }
+      if (activeView === 'sudoku' && !sudokuState.gameOver && sudokuState.hasUserInput) {
+        pendingAction = async () => {
+          sudokuState.gameOver = true;
+          sudokuState.won = false;
+          stopSudokuTimer();
+          await recordSudokuOutcome(false);
+          await fn();
+        };
+        document.getElementById('forfeit-desc').innerHTML =
+          `스도쿠에서 숫자를 입력한 판이 있습니다. 계속하면 현재 판은 <strong>패배</strong>로 기록됩니다.`;
+        document.getElementById('modal-forfeit').classList.remove('hidden');
+        return;
+      }
+      fn();
+    }
+
+    /*************************************************************************
+     * 8. 결과 모달, 규칙 모달, 전적 & 사람들 랭킹 모달
+     *************************************************************************/
+    function closeAllModals() {
+      ['modal-forfeit', 'modal-result', 'modal-help', 'modal-stats'].forEach((id) => {
+        document.getElementById(id).classList.add('hidden');
+      });
+    }
+
+    function openWordResultModal() {
+      const st = wordState.stats;
+      const avg = st.played > 0 ? (st.totalAttempts / st.played).toFixed(1) : '0.0';
+      document.getElementById('result-emoji').textContent = wordState.won ? '🎉' : '😢';
+      document.getElementById('result-title').textContent = wordState.won ? '정답입니다!' : '아쉽네요! 다음 기회에';
+      document.getElementById('result-subtitle').textContent = wordState.won
+        ? `${wordState.guesses.length}번 만에 성공했습니다.`
+        : '6번의 기회를 모두 사용했습니다.';
+
+      const box = document.getElementById('result-extra-box');
+      box.classList.remove('hidden');
+      box.innerHTML = `<div class="text-xs text-zinc-400 mb-1">정답 단어</div><div class="text-2xl font-black text-emerald-400">${wordState.targetWord}</div>`;
+
+      document.getElementById('res-lbl1').textContent = '승수';
+      document.getElementById('res-col1').textContent = `${st.wins}승`;
+      document.getElementById('res-lbl2').textContent = '승률';
+      document.getElementById('res-col2').textContent = `${getWinRate(st.wins, st.played)}%`;
+      document.getElementById('res-lbl3').textContent = '평균 시도';
+      document.getElementById('res-col3').textContent = avg;
+
+      const nextBtn = document.getElementById('btn-modal-next');
+      nextBtn.textContent = '다음 문제';
+      nextBtn.onclick = () => {
+        closeAllModals();
+        createFreshWordGame(wordState.mode, true);
+      };
+      document.getElementById('modal-result').classList.remove('hidden');
+    }
+
+    function openSudokuResultModal() {
+      const st = sudokuState.stats[sudokuState.difficulty];
+      document.getElementById('result-emoji').textContent = sudokuState.won ? '🎉' : '💥';
+      document.getElementById('result-title').textContent = sudokuState.won ? '스도쿠 완성!' : '실수 3회 초과';
+      document.getElementById('result-subtitle').textContent = sudokuState.won
+        ? `${SUDOKU_DIFF[sudokuState.difficulty].label} 난이도를 ${formatSec(sudokuState.elapsedSec)} 만에 클리어했습니다.`
+        : '3번의 실수로 이번 판이 종료되었습니다.';
+
+      document.getElementById('result-extra-box').classList.add('hidden');
+      document.getElementById('res-lbl1').textContent = '승수';
+      document.getElementById('res-col1').textContent = `${st.wins}승`;
+      document.getElementById('res-lbl2').textContent = '승률';
+      document.getElementById('res-col2').textContent = `${getWinRate(st.wins, st.played)}%`;
+      document.getElementById('res-lbl3').textContent = '최단 기록';
+      document.getElementById('res-col3').textContent = formatSec(st.bestSec);
+
+      const nextBtn = document.getElementById('btn-modal-next');
+      nextBtn.textContent = '다음 퍼즐';
+      nextBtn.onclick = () => {
+        closeAllModals();
+        createFreshSudokuGame(sudokuState.difficulty, true);
+      };
+      document.getElementById('modal-result').classList.remove('hidden');
+    }
+
+    function openHelpModal() {
+      const title = document.getElementById('help-title');
+      const body = document.getElementById('help-body');
+      if (activeView === 'sudoku') {
+        title.textContent = '스도쿠 규칙';
+        body.innerHTML = `
+          <p>가로 9줄, 세로 9줄, <strong>3×3 박스</strong> 안에 <strong>1~9 숫자</strong>를 중복 없이 채웁니다.</p>
+          <p><strong>메모(N키):</strong> 후보 숫자를 메모하며, 확정 숫자가 들어가면 같은 줄·박스의 메모가 자동 정리됩니다.</p>
+          <p><strong>실수 제한:</strong> 3번 틀리면 패배 처리되며, 힌트는 판당 2번 사용할 수 있습니다.</p>
+        `;
+      } else {
+        title.textContent = '단어추리 규칙';
+        body.innerHTML = `
+          <p><strong>6번의 기회</strong> 안에 숨겨진 <strong>두 글자 한국어 표준 명사</strong>의 <strong>자음과 모음 배열</strong>을 맞춥니다.</p>
+          <p>복합모음·쌍자음·겹받침은 기본 자모로 풀어쓰며, 초록(위치+자모 일치)·노랑(포함·위치 다름)·회색(미포함)으로 힌트를 줍니다.</p>
+        `;
+      }
+      document.getElementById('modal-help').classList.remove('hidden');
+    }
+
+    function getTargetGameTypeForStats() {
+      return activeView === 'sudoku' ? 'sudoku' : 'word';
+    }
+
+    function renderMyStatsPanel(gType) {
+      const nickname = getUserDisplayName(currentUser);
+      const subCards = document.getElementById('stats-sub-cards');
+      const distWrap = document.getElementById('word-dist-wrap');
+
+      if (gType === 'sudoku') {
+        document.getElementById('stats-modal-title').textContent = '스도쿠 전적 및 랭킹';
+        const allD = ['easy', 'medium', 'hard'];
+        const totalWins = allD.reduce((a, k) => a + sudokuState.stats[k].wins, 0);
+        const totalPlayed = allD.reduce((a, k) => a + sudokuState.stats[k].played, 0);
+        const bests = allD.map((k) => sudokuState.stats[k].bestSec).filter((v) => v !== null);
+        const bestOverall = bests.length > 0 ? Math.min(...bests) : null;
+
+        document.getElementById('stats-user-label').textContent = `${nickname} · 총 ${totalPlayed}전 ${totalWins}승`;
+        document.getElementById('st-wins').textContent = `${totalWins}승`;
+        document.getElementById('st-winrate').textContent = `${getWinRate(totalWins, totalPlayed)}%`;
+        document.getElementById('st-metric3-lbl').textContent = '최단 기록';
+        document.getElementById('st-metric3').textContent = formatSec(bestOverall);
+        document.getElementById('st-metric4-lbl').textContent = '총 판수';
+        document.getElementById('st-metric4').textContent = `${totalPlayed}전`;
+
+        subCards.innerHTML = '';
+        allD.forEach((d) => {
+          const s = sudokuState.stats[d];
+          const el = document.createElement('div');
+          el.className = 'bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-center';
+          el.innerHTML = `
+            <div class="font-black text-sky-400 mb-1">${SUDOKU_DIFF[d].label}</div>
+            <div class="text-white font-bold">${s.wins}승 / ${s.played}전</div>
+            <div class="text-[11px] text-zinc-400 mt-0.5">승률 ${getWinRate(s.wins, s.played)}% · ${formatSec(s.bestSec)}</div>
+          `;
+          subCards.appendChild(el);
+        });
+        distWrap.classList.add('hidden');
+      } else {
+        document.getElementById('stats-modal-title').textContent = '단어추리 전적 및 랭킹';
+        const st = wordState.stats;
+        const avg = st.played > 0 ? (st.totalAttempts / st.played).toFixed(1) : '0.0';
+        document.getElementById('stats-user-label').textContent = `${nickname} · 총 ${st.played}전 ${st.wins}승`;
+        document.getElementById('st-wins').textContent = `${st.wins}승`;
+        document.getElementById('st-winrate').textContent = `${getWinRate(st.wins, st.played)}%`;
+        document.getElementById('st-metric3-lbl').textContent = '평균 시도';
+        document.getElementById('st-metric3').textContent = avg;
+        document.getElementById('st-metric4-lbl').textContent = '최대 연승';
+        document.getElementById('st-metric4').textContent = st.maxStreak;
+
+        subCards.innerHTML = '';
+        [5, 6, 7].forEach((len) => {
+          const s = st.byLength[len] || { played: 0, wins: 0, totalAttempts: 0 };
+          const lAvg = s.played > 0 ? (s.totalAttempts / s.played).toFixed(1) : '0.0';
+          const el = document.createElement('div');
+          el.className = 'bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-center';
+          el.innerHTML = `
+            <div class="font-black text-emerald-400 mb-1">${len}칸</div>
+            <div class="text-white font-bold">${s.wins}승 / ${s.played}전</div>
+            <div class="text-[11px] text-zinc-400 mt-0.5">승률 ${getWinRate(s.wins, s.played)}% · 평균 ${lAvg}회</div>
+          `;
+          subCards.appendChild(el);
+        });
+
+        distWrap.classList.remove('hidden');
+        const distEl = document.getElementById('guess-distribution');
+        distEl.innerHTML = '';
+        const maxVal = Math.max(1, ...Object.values(st.distribution));
+        for (let i = 1; i <= 6; i++) {
+          const cnt = st.distribution[i] || 0;
+          const pct = Math.max(8, Math.round((cnt / maxVal) * 100));
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-2';
+          row.innerHTML = `
+            <span class="w-4 font-bold text-zinc-400">${i}</span>
+            <div class="flex-1 bg-zinc-950 rounded-md overflow-hidden h-5 flex items-center">
+              <div style="width: ${pct}%" class="h-full ${cnt > 0 ? 'bg-emerald-600' : 'bg-zinc-800'} flex items-center justify-end pr-2 font-bold text-white text-[11px]">${cnt}</div>
+            </div>
+          `;
+          distEl.appendChild(row);
+        }
+      }
+    }
+
+    function renderRankingControls(gType) {
+      const filterBar = document.getElementById('rank-filter-bar');
+      const sortBar = document.getElementById('rank-sort-bar');
+
+      const filters = gType === 'sudoku'
+        ? [
+            { id: 'all', label: '종합' },
+            { id: 'easy', label: '쉬움' },
+            { id: 'medium', label: '보통' },
+            { id: 'hard', label: '어려움' }
+          ]
+        : [
+            { id: 'all', label: '종합' },
+            { id: '5', label: '5칸' },
+            { id: '6', label: '6칸' },
+            { id: '7', label: '7칸' }
+          ];
+
+      if (!filters.some((f) => f.id === rankFilter)) rankFilter = 'all';
+
+      filterBar.innerHTML = '';
+      filters.forEach((f) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = f.id === rankFilter
+          ? 'py-1.5 rounded-lg bg-zinc-700 text-white transition'
+          : 'py-1.5 rounded-lg text-zinc-400 hover:text-white transition';
+        btn.textContent = f.label;
+        btn.addEventListener('click', () => {
+          rankFilter = f.id;
+          drawRankingForType(gType);
+        });
+        filterBar.appendChild(btn);
+      });
+
+      const sorts = gType === 'sudoku'
+        ? [
+            { id: 'fastest', label: '최단시간 순' },
+            { id: 'winrate', label: '승률 순' },
+            { id: 'wins', label: '승수 순' }
+          ]
+        : [
+            { id: 'wins', label: '승수 순' },
+            { id: 'winrate', label: '승률 순' },
+            { id: 'avg', label: '평균시도 순' }
+          ];
+
+      if (!sorts.some((s) => s.id === rankSort)) rankSort = sorts[0].id;
+
+      sortBar.innerHTML = '';
+      sorts.forEach((s) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = s.id === rankSort
+          ? 'px-2.5 py-1 rounded-lg bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 transition'
+          : 'px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white border border-transparent transition';
+        btn.textContent = s.label;
+        btn.addEventListener('click', () => {
+          rankSort = s.id;
+          drawRankingForType(gType);
+        });
+        sortBar.appendChild(btn);
+      });
+    }
+
+    function drawRankingForType(gType) {
+      renderRankingControls(gType);
+      const listEl = document.getElementById('ranking-list');
+
+      const filtered = cachedAllRecords.filter((r) => {
+        const rType = r.game_type || 'word';
+        if (rType !== gType) return false;
+        if (rankFilter === 'all') return true;
+        return String(r.mode) === rankFilter;
+      });
 
       const map = new Map();
-      for (const row of filteredRows) {
-        const uid = row.user_id || 'unknown';
+      for (const r of filtered) {
+        const uid = r.user_id || 'unknown';
         if (!map.has(uid)) {
           map.set(uid, {
             userId: uid,
-            name: row.player_name || (uid === currentUser?.id ? getUserDisplayName(currentUser) : `플레이어 ${uid.slice(0, 5)}`),
+            name: r.player_name || (uid === currentUser?.id ? getUserDisplayName(currentUser) : `플레이어 ${uid.slice(0, 5)}`),
             played: 0,
             wins: 0,
-            totalAttempts: 0
+            totalAttempts: 0,
+            bestSec: null
           });
         }
         const entry = map.get(uid);
-        if (row.player_name) entry.name = row.player_name;
+        if (r.player_name) entry.name = r.player_name;
         entry.played += 1;
-        if (row.is_win) entry.wins += 1;
-        entry.totalAttempts += Number(row.attempts) || 6;
+        if (r.is_win) {
+          entry.wins += 1;
+          const sec = Number(r.clear_seconds);
+          if (!Number.isNaN(sec) && sec >= 0) {
+            if (entry.bestSec === null || sec < entry.bestSec) entry.bestSec = sec;
+          }
+        }
+        entry.totalAttempts += Number(r.attempts) || 6;
       }
 
-      return Array.from(map.values())
-        .map((item) => ({
-          ...item,
-          winRate: getWinRate(item.wins, item.played),
-          avgAttempts: item.played > 0 ? Number((item.totalAttempts / item.played).toFixed(1)) : null
-        }))
-        .sort((a, b) => {
-          if (sortBy === 'winrate') {
+      const items = Array.from(map.values()).map((it) => ({
+        ...it,
+        winRate: getWinRate(it.wins, it.played),
+        avgAttempts: it.played > 0 ? Number((it.totalAttempts / it.played).toFixed(1)) : 99.9
+      }));
+
+      items.sort((a, b) => {
+        if (gType === 'sudoku') {
+          if (rankSort === 'fastest') {
+            const aSec = a.bestSec ?? 999999;
+            const bSec = b.bestSec ?? 999999;
+            if (aSec !== bSec) return aSec - bSec;
+            if (b.winRate !== a.winRate) return b.winRate - a.winRate;
+            return b.wins - a.wins;
+          }
+          if (rankSort === 'winrate') {
             if (b.winRate !== a.winRate) return b.winRate - a.winRate;
             if (b.wins !== a.wins) return b.wins - a.wins;
-            const aAvg = a.avgAttempts ?? 99.9;
-            const bAvg = b.avgAttempts ?? 99.9;
-            return aAvg - bAvg;
+            return (a.bestSec ?? 999999) - (b.bestSec ?? 999999);
           }
-          if (sortBy === 'avg') {
-            const aAvg = a.avgAttempts ?? 99.9;
-            const bAvg = b.avgAttempts ?? 99.9;
-            if (aAvg !== bAvg) return aAvg - bAvg;
-            if (b.wins !== a.wins) return b.wins - a.wins;
-            return b.winRate - a.winRate;
-          }
-          // 기본: 'wins' (승수 순)
           if (b.wins !== a.wins) return b.wins - a.wins;
           if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-          const aAvg = a.avgAttempts ?? 99.9;
-          const bAvg = b.avgAttempts ?? 99.9;
-          return aAvg - bAvg;
-        });
-    }
+          return (a.bestSec ?? 999999) - (b.bestSec ?? 999999);
+        }
 
-    function updateRankingControlsUI() {
-      document.querySelectorAll('.rank-len-btn').forEach((btn) => {
-        const active = btn.dataset.rankLen === rankingLengthFilter;
-        btn.className = active
-          ? 'rank-len-btn py-1.5 rounded-lg bg-zinc-700 text-white transition'
-          : 'rank-len-btn py-1.5 rounded-lg text-zinc-400 hover:text-white transition';
+        if (rankSort === 'winrate') {
+          if (b.winRate !== a.winRate) return b.winRate - a.winRate;
+          if (b.wins !== a.wins) return b.wins - a.wins;
+          return a.avgAttempts - b.avgAttempts;
+        }
+        if (rankSort === 'avg') {
+          if (a.avgAttempts !== b.avgAttempts) return a.avgAttempts - b.avgAttempts;
+          if (b.wins !== a.wins) return b.wins - a.wins;
+          return b.winRate - a.winRate;
+        }
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        if (b.winRate !== a.winRate) return b.winRate - a.winRate;
+        return a.avgAttempts - b.avgAttempts;
       });
 
-      document.querySelectorAll('.rank-sort-btn').forEach((btn) => {
-        const active = btn.dataset.rankSort === rankingSortBy;
-        btn.className = active
-          ? 'rank-sort-btn px-2.5 py-1 rounded-lg bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 transition'
-          : 'rank-sort-btn px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white border border-transparent transition';
-      });
-    }
-
-    function drawRankingList() {
-      updateRankingControlsUI();
-      const listEl = document.getElementById('ranking-list');
-      const ranked = buildLeaderboardFromRows(cachedRankingRows, rankingLengthFilter, rankingSortBy);
-
-      if (ranked.length === 0) {
-        const scopeLabel = rankingLengthFilter === 'all' ? '전체' : `${rankingLengthFilter}칸`;
-        listEl.innerHTML = `<div class="text-center text-zinc-500 py-6">${scopeLabel} 랭킹 기록이 아직 없습니다.</div>`;
+      if (items.length === 0) {
+        listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">기록된 랭킹 데이터가 없습니다.</div>';
         return;
       }
 
       listEl.innerHTML = '';
-      ranked.forEach((p, idx) => {
+      items.forEach((p, idx) => {
         const isMe = p.userId === currentUser?.id;
         const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}위`;
-        const avgText = p.avgAttempts !== null ? `${p.avgAttempts.toFixed(1)}회` : '-';
+        let rightMain = `${p.wins}승`;
+        let rightColor = 'text-white';
+        let subInfo = `${p.played}전 ${p.wins}승 · 승률 ${p.winRate}%`;
 
-        let primaryMetric = `${p.wins}승`;
-        let primaryColor = 'text-white';
-        if (rankingSortBy === 'winrate') {
-          primaryMetric = `${p.winRate}%`;
-          primaryColor = 'text-emerald-400';
-        } else if (rankingSortBy === 'avg') {
-          primaryMetric = avgText;
-          primaryColor = 'text-amber-400';
+        if (gType === 'sudoku') {
+          subInfo += ` · 최고 ${formatSec(p.bestSec)}`;
+          if (rankSort === 'fastest') { rightMain = formatSec(p.bestSec); rightColor = 'text-amber-400'; }
+          else if (rankSort === 'winrate') { rightMain = `${p.winRate}%`; rightColor = 'text-emerald-400'; }
+        } else {
+          subInfo += ` · 평균 ${p.avgAttempts.toFixed(1)}회`;
+          if (rankSort === 'winrate') { rightMain = `${p.winRate}%`; rightColor = 'text-emerald-400'; }
+          else if (rankSort === 'avg') { rightMain = `${p.avgAttempts.toFixed(1)}회`; rightColor = 'text-amber-400'; }
         }
 
         const row = document.createElement('div');
@@ -1071,11 +2201,11 @@
                 <span>${p.name}</span>
                 ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ''}
               </div>
-              <div class="text-[11px] text-zinc-400">${p.played}전 ${p.wins}승 · 승률 ${p.winRate}% · 평균 ${avgText}</div>
+              <div class="text-[11px] text-zinc-400">${subInfo}</div>
             </div>
           </div>
           <div class="text-right shrink-0">
-            <div class="font-black ${primaryColor} text-sm">${primaryMetric}</div>
+            <div class="font-black ${rightColor} text-sm">${rightMain}</div>
             <div class="text-[11px] text-zinc-400">${p.wins}승 / ${p.winRate}%</div>
           </div>
         `;
@@ -1083,831 +2213,223 @@
       });
     }
 
-    async function fetchAndRenderLeaderboard(forceFetch = true) {
+    async function fetchAndDrawRanking(force = true) {
+      const gType = getTargetGameTypeForStats();
       const listEl = document.getElementById('ranking-list');
       if (!sb || !currentUser) {
         listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">로그인 후 랭킹을 볼 수 있습니다.</div>';
         return;
       }
-
-      if (forceFetch || cachedRankingRows.length === 0) {
-        listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">사람들 랭킹 집계 중...</div>';
-        const { data, error } = await sb
+      if (force || cachedAllRecords.length === 0) {
+        listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">랭킹 불러오는 중...</div>';
+        const { data } = await sb
           .from('game_records')
-          .select('user_id, player_name, mode, target_word, attempts, is_win');
-
-        let rows = data || [];
-        if (error || rows.length === 0) {
-          const selfRes = await sb
-            .from('game_records')
-            .select('user_id, player_name, mode, target_word, attempts, is_win')
-            .eq('user_id', currentUser.id);
-          rows = selfRes.data || [];
-        }
-        cachedRankingRows = rows;
+          .select('user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds');
+        cachedAllRecords = data || [];
       }
-
-      drawRankingList();
-    }
-
-    function serializeActiveGame() {
-      const nowMs = Date.now();
-      state.updatedAt = nowMs;
-      return {
-        mode: state.mode,
-        targetLength: state.targetLength,
-        targetWord: state.targetWord,
-        targetJamos: state.targetJamos,
-        guesses: state.guesses,
-        gameOver: state.gameOver,
-        won: state.won,
-        jamoStatusMap: state.jamoStatusMap,
-        updatedAt: nowMs
-      };
-    }
-
-    async function persistActiveGame() {
-      if (!currentUser) return;
-      const payload = serializeActiveGame();
-      try {
-        localStorage.setItem(getUserActiveGameKey(currentUser.id), JSON.stringify(payload));
-      } catch (e) {
-        console.warn('진행 중 게임 로컬 저장 실패:', e);
-      }
-
-      if (sb) {
-        const { error } = await sb.from('active_games').upsert({
-          user_id: currentUser.id,
-          game_state: payload,
-          updated_at: new Date(payload.updatedAt).toISOString()
-        }, { onConflict: 'user_id' });
-        if (error) {
-          console.warn('진행 중 게임 클라우드 저장 실패:', error.message);
-          if (!warnedActiveGamesTableMissing) {
-            warnedActiveGamesTableMissing = true;
-            showToast('클라우드 진행 저장 실패: active_games 테이블 SQL을 확인해 주세요.', 3200);
-          }
-        }
-      }
-    }
-
-    function parseTimestamp(val) {
-      if (typeof val === 'number') return val;
-      if (typeof val === 'string') {
-        const t = Date.parse(val);
-        return Number.isNaN(t) ? 0 : t;
-      }
-      return 0;
-    }
-
-    function applyRestoredGameState(saved, sourceLabel) {
-      state.mode = saved.mode || DEFAULT_MODE;
-      state.targetLength = saved.targetJamos.length;
-      state.targetWord = saved.targetWord;
-      state.targetJamos = saved.targetJamos;
-      state.guesses = Array.isArray(saved.guesses) ? saved.guesses : [];
-      state.gameOver = Boolean(saved.gameOver);
-      state.won = Boolean(saved.won);
-      state.jamoStatusMap = saved.jamoStatusMap || {};
-      state.updatedAt = parseTimestamp(saved.updatedAt) || Date.now();
-
-      badgeLengthEl.textContent = `${state.targetLength}칸`;
-      wordInputEl.value = '';
-      wordInputEl.disabled = state.gameOver;
-      document.getElementById('btn-submit').disabled = state.gameOver;
-      btnClearInputEl.classList.add('hidden');
-
-      updateModeButtonsUI();
-      renderBoard();
-      renderKeyboard();
-      updateLivePreview('');
-
-      if (state.gameOver) {
-        openResultModal();
-      } else if (state.guesses.length > 0) {
-        showToast(`${sourceLabel}에서 진행 중이던 ${state.targetLength}칸 게임(${state.guesses.length}회 시도)을 불러왔습니다.`);
-      }
-    }
-
-    async function restoreOrInitUserGame(userId) {
-      let localSaved = null;
-      try {
-        const localRaw = localStorage.getItem(getUserActiveGameKey(userId));
-        if (localRaw) localSaved = JSON.parse(localRaw);
-      } catch (e) {
-        localSaved = null;
-      }
-
-      let cloudSaved = null;
-      let cloudRowUpdatedAt = 0;
-      if (sb) {
-        const { data, error } = await sb
-          .from('active_games')
-          .select('game_state, updated_at')
-          .eq('user_id', userId)
-          .maybeSingle();
-
-        if (!error && data?.game_state) {
-          cloudSaved = data.game_state;
-          cloudRowUpdatedAt = parseTimestamp(data.updated_at);
-        } else if (error && !warnedActiveGamesTableMissing) {
-          console.warn('진행 중 게임 클라우드 조회 실패:', error.message);
-        }
-      }
-
-      const localTime = localSaved ? (parseTimestamp(localSaved.updatedAt) || 0) : 0;
-      const cloudTime = cloudSaved ? Math.max(parseTimestamp(cloudSaved.updatedAt) || 0, cloudRowUpdatedAt) : 0;
-
-      const validLocal = localSaved && localSaved.targetWord && Array.isArray(localSaved.targetJamos) && localSaved.targetJamos.length > 0;
-      const validCloud = cloudSaved && cloudSaved.targetWord && Array.isArray(cloudSaved.targetJamos) && cloudSaved.targetJamos.length > 0;
-
-      if (validCloud && (!validLocal || cloudTime >= localTime)) {
-        try {
-          localStorage.setItem(getUserActiveGameKey(userId), JSON.stringify({ ...cloudSaved, updatedAt: cloudTime || Date.now() }));
-        } catch (_) {}
-        applyRestoredGameState(cloudSaved, '클라우드');
-      } else if (validLocal) {
-        applyRestoredGameState(localSaved, '로컬');
-        if (sb) {
-          await persistActiveGame();
-        }
-      } else {
-        createFreshGame(DEFAULT_MODE, true);
-      }
-    }
-
-    /*************************************************************************
-     * 4. 2-Pass Wordle 판정 알고리즘
-     *************************************************************************/
-    function evaluateGuess(guessJamos, targetJamos) {
-      const len = targetJamos.length;
-      const statuses = new Array(len).fill('absent');
-      const targetCounts = {};
-
-      for (let i = 0; i < len; i++) {
-        if (guessJamos[i] === targetJamos[i]) {
-          statuses[i] = 'correct';
-        } else {
-          const ch = targetJamos[i];
-          targetCounts[ch] = (targetCounts[ch] || 0) + 1;
-        }
-      }
-
-      for (let i = 0; i < len; i++) {
-        if (statuses[i] === 'correct') continue;
-        const ch = guessJamos[i];
-        if (targetCounts[ch] && targetCounts[ch] > 0) {
-          statuses[i] = 'present';
-          targetCounts[ch]--;
-        }
-      }
-
-      return statuses;
-    }
-
-    function updateJamoKeyboardStatuses(guessJamos, statuses) {
-      const priority = { correct: 3, present: 2, absent: 1 };
-      for (let i = 0; i < guessJamos.length; i++) {
-        const ch = guessJamos[i];
-        const st = statuses[i];
-        const prev = state.jamoStatusMap[ch];
-        if (!prev || priority[st] > priority[prev]) {
-          state.jamoStatusMap[ch] = st;
-        }
-      }
-    }
-
-    /*************************************************************************
-     * 5. UI 렌더링 및 게임 흐름
-     *************************************************************************/
-    const boardEl = document.getElementById('board');
-    const wordInputEl = document.getElementById('word-input');
-    const btnClearInputEl = document.getElementById('btn-clear-input');
-    const jamoPreviewTokensEl = document.getElementById('jamo-preview-tokens');
-    const jamoCountBadgeEl = document.getElementById('jamo-count-badge');
-    const badgeLengthEl = document.getElementById('badge-length');
-
-    function showToast(message, duration = 2200) {
-      const container = document.getElementById('toast-container');
-      const toast = document.createElement('div');
-      toast.className = 'bg-zinc-100 text-zinc-950 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-xl transition-all duration-200 transform translate-y-0 opacity-100 text-center';
-      toast.textContent = message;
-      container.appendChild(toast);
-
-      setTimeout(() => {
-        toast.classList.add('opacity-0', '-translate-y-2');
-        setTimeout(() => toast.remove(), 220);
-      }, duration);
-    }
-
-    function createFreshGame(selectedMode = state.mode, shouldPersist = true) {
-      state.mode = selectedMode;
-      if (selectedMode === 'random') {
-        const lengths = [5, 6, 7];
-        state.targetLength = lengths[Math.floor(Math.random() * lengths.length)];
-      } else {
-        state.targetLength = parseInt(selectedMode, 10);
-      }
-
-      const pool = DICTIONARY_BY_LENGTH[state.targetLength];
-      const randomWord = pool[Math.floor(Math.random() * pool.length)];
-
-      state.targetWord = randomWord;
-      state.targetJamos = decomposeHangulWord(randomWord, true);
-      state.guesses = [];
-      state.gameOver = false;
-      state.won = false;
-      state.jamoStatusMap = {};
-
-      badgeLengthEl.textContent = `${state.targetLength}칸`;
-      wordInputEl.value = '';
-      wordInputEl.disabled = false;
-      document.getElementById('btn-submit').disabled = false;
-      btnClearInputEl.classList.add('hidden');
-
-      updateModeButtonsUI();
-      renderBoard();
-      renderKeyboard();
-      updateLivePreview('');
-      closeAllModals();
-      wordInputEl.focus();
-
-      if (shouldPersist) {
-        persistActiveGame();
-      }
-    }
-
-    async function requestNewGame(selectedMode = state.mode) {
-      const hasTriedOnce = !state.gameOver && state.guesses.length >= 1;
-      if (hasTriedOnce) {
-        pendingNewGameMode = selectedMode;
-        document.getElementById('forfeit-warning-desc').innerHTML =
-          `현재 판에서 <strong>${state.guesses.length}번</strong> 시도했습니다. 지금 새 게임을 시작하면 이번 판은 <strong>패배 처리</strong>되고 연승이 초기화됩니다.`;
-        document.getElementById('modal-forfeit-warning').classList.remove('hidden');
-        return;
-      }
-      createFreshGame(selectedMode, true);
-    }
-
-    async function confirmForfeitAndStartNewGame() {
-      const nextMode = pendingNewGameMode || state.mode;
-      pendingNewGameMode = null;
-      document.getElementById('modal-forfeit-warning').classList.add('hidden');
-
-      state.gameOver = true;
-      state.won = false;
-      await saveGameRecord(false, state.guesses.length);
-      cachedRankingRows = [];
-      showToast('이전 판이 패배로 기록되었습니다.');
-      createFreshGame(nextMode, true);
-    }
-
-    function updateModeButtonsUI() {
-      document.querySelectorAll('.mode-btn').forEach((btn) => {
-        const isSelected = btn.dataset.mode === state.mode;
-        btn.className = isSelected
-          ? 'mode-btn px-2.5 py-1 rounded-lg font-bold transition bg-zinc-700 text-white shadow-xs'
-          : 'mode-btn px-2.5 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white';
-      });
-    }
-
-    function renderBoard() {
-      const cols = state.targetLength;
-      boardEl.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-      boardEl.innerHTML = '';
-
-      const fontSizeClass = cols === 7 ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl';
-
-      for (let r = 0; r < state.maxRows; r++) {
-        const guess = state.guesses[r];
-        for (let c = 0; c < cols; c++) {
-          const tile = document.createElement('div');
-          tile.id = `tile-${r}-${c}`;
-          tile.className = `tile ${fontSizeClass}`;
-
-          if (guess) {
-            tile.textContent = guess.jamos[c];
-            tile.classList.add(guess.statuses[c]);
-          }
-          boardEl.appendChild(tile);
-        }
-      }
-    }
-
-    function updateLivePreview(rawValue) {
-      if (state.gameOver) return;
-
-      const trimmed = rawValue.trim();
-      btnClearInputEl.classList.toggle('hidden', trimmed.length === 0);
-
-      const activeRow = state.guesses.length;
-      const cols = state.targetLength;
-      const decomposed = decomposeHangulWord(trimmed, false) || [];
-
-      if (activeRow < state.maxRows) {
-        for (let c = 0; c < cols; c++) {
-          const tile = document.getElementById(`tile-${activeRow}-${c}`);
-          if (!tile) continue;
-          const char = decomposed[c] || '';
-          if (tile.textContent !== char) {
-            tile.textContent = char;
-            if (char) {
-              tile.classList.add('filled', 'tile-pop');
-              setTimeout(() => tile.classList.remove('tile-pop'), 170);
-            } else {
-              tile.classList.remove('filled');
-            }
-          }
-        }
-      }
-
-      jamoPreviewTokensEl.innerHTML = '';
-      if (decomposed.length === 0) {
-        jamoPreviewTokensEl.innerHTML = '<span class="text-xs text-zinc-500">두 글자 단어를 입력하면 자모로 자동 분해됩니다</span>';
-      } else {
-        decomposed.forEach((jamo, idx) => {
-          const chip = document.createElement('span');
-          const isOverflow = idx >= cols;
-          chip.className = `inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-extrabold border ${
-            isOverflow
-              ? 'bg-rose-950/70 border-rose-500/60 text-rose-300'
-              : 'bg-zinc-800 border-zinc-700 text-white'
-          }`;
-          chip.textContent = jamo;
-          jamoPreviewTokensEl.appendChild(chip);
-        });
-      }
-
-      const count = decomposed.length;
-      jamoCountBadgeEl.textContent = `${count} / ${cols}`;
-      if (count === cols) {
-        jamoCountBadgeEl.className = 'text-xs font-extrabold px-2 py-0.5 rounded-lg bg-emerald-600/25 text-emerald-400 border border-emerald-500/40 shrink-0';
-      } else if (count > cols) {
-        jamoCountBadgeEl.className = 'text-xs font-extrabold px-2 py-0.5 rounded-lg bg-rose-600/25 text-rose-400 border border-rose-500/40 shrink-0';
-      } else {
-        jamoCountBadgeEl.className = 'text-xs font-extrabold px-2 py-0.5 rounded-lg bg-zinc-800 text-zinc-400 shrink-0';
-      }
-    }
-
-    function renderKeyboard() {
-      const consContainer = document.getElementById('kb-consonants');
-      const vowelContainer = document.getElementById('kb-vowels');
-      consContainer.innerHTML = '';
-      vowelContainer.innerHTML = '';
-
-      BASIC_CONSONANTS.forEach((ch) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `jamo-key h-10 sm:h-11 text-sm sm:text-base ${state.jamoStatusMap[ch] || ''}`;
-        btn.textContent = ch;
-        btn.addEventListener('click', () => handleVirtualJamoClick(ch));
-        consContainer.appendChild(btn);
-      });
-
-      BASIC_VOWELS.forEach((ch) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `jamo-key h-10 sm:h-11 text-sm sm:text-base ${state.jamoStatusMap[ch] || ''}`;
-        btn.textContent = ch;
-        btn.addEventListener('click', () => handleVirtualJamoClick(ch));
-        vowelContainer.appendChild(btn);
-      });
-    }
-
-    function handleVirtualJamoClick(jamo) {
-      if (state.gameOver) return;
-      const currentRaw = wordInputEl.value.trim();
-      const currentJamos = decomposeHangulWord(currentRaw, false) || [];
-      if (currentJamos.length >= state.targetLength) {
-        showToast(`최대 ${state.targetLength}자모까지 입력할 수 있습니다.`);
-        return;
-      }
-      currentJamos.push(jamo);
-      const composed = composeHangulFromJamos(currentJamos);
-      wordInputEl.value = composed;
-      updateLivePreview(composed);
-      wordInputEl.focus();
-    }
-
-    function handleVirtualBackspace() {
-      if (state.gameOver) return;
-      const currentRaw = wordInputEl.value.trim();
-      if (!currentRaw) return;
-      const currentJamos = decomposeHangulWord(currentRaw, false) || [];
-      if (currentJamos.length > 0) {
-        currentJamos.pop();
-        const composed = composeHangulFromJamos(currentJamos);
-        wordInputEl.value = composed;
-        updateLivePreview(composed);
-      } else {
-        wordInputEl.value = currentRaw.slice(0, -1);
-        updateLivePreview(wordInputEl.value);
-      }
-      wordInputEl.focus();
-    }
-
-    function shakeCurrentRow() {
-      const r = state.guesses.length;
-      for (let c = 0; c < state.targetLength; c++) {
-        const tile = document.getElementById(`tile-${r}-${c}`);
-        if (tile) {
-          tile.classList.remove('row-shake');
-          void tile.offsetWidth;
-          tile.classList.add('row-shake');
-        }
-      }
-    }
-
-    function handleSubmitGuess(e) {
-      e.preventDefault();
-      if (state.gameOver) return;
-
-      const rawWord = wordInputEl.value.trim();
-      if (!rawWord) {
-        shakeCurrentRow();
-        showToast('두 글자 한글 단어를 입력해 주세요.');
-        return;
-      }
-
-      const jamos = decomposeHangulWord(rawWord, true);
-      if (!jamos) {
-        shakeCurrentRow();
-        showToast('완성된 한글 음절만 입력할 수 있습니다.');
-        return;
-      }
-
-      if (rawWord.length !== 2) {
-        shakeCurrentRow();
-        showToast(`두 글자 단어만 입력할 수 있습니다. (현재: ${rawWord.length}글자)`);
-        return;
-      }
-
-      if (jamos.length !== state.targetLength) {
-        shakeCurrentRow();
-        showToast(`자모 개수가 맞지 않습니다. (${jamos.length}자모 / 필요: ${state.targetLength}자모)`);
-        return;
-      }
-
-      if (state.guesses.some((g) => g.jamos.join('') === jamos.join(''))) {
-        shakeCurrentRow();
-        showToast('이미 시도한 자모 배열입니다.');
-        return;
-      }
-
-      const rowIndex = state.guesses.length;
-      const statuses = evaluateGuess(jamos, state.targetJamos);
-
-      state.guesses.push({
-        word: rawWord,
-        jamos,
-        statuses
-      });
-
-      updateJamoKeyboardStatuses(jamos, statuses);
-
-      wordInputEl.value = '';
-      btnClearInputEl.classList.add('hidden');
-      updateLivePreview('');
-
-      const isWin = statuses.every((s) => s === 'correct');
-      const isLoss = !isWin && state.guesses.length >= state.maxRows;
-
-      if (isWin || isLoss) {
-        state.gameOver = true;
-        state.won = isWin;
-        wordInputEl.disabled = true;
-        document.getElementById('btn-submit').disabled = true;
-      }
-
-      persistActiveGame();
-
-      statuses.forEach((status, colIndex) => {
-        const tile = document.getElementById(`tile-${rowIndex}-${colIndex}`);
-        setTimeout(() => {
-          tile.textContent = jamos[colIndex];
-          tile.classList.remove('filled');
-          tile.classList.add('tile-flip', status);
-
-          if (colIndex === statuses.length - 1) {
-            setTimeout(async () => {
-              renderKeyboard();
-              if (isWin) {
-                triggerWinBounce(rowIndex);
-                await saveGameRecord(true, state.guesses.length);
-                cachedRankingRows = [];
-                await persistActiveGame();
-                setTimeout(() => openResultModal(), 650);
-              } else if (isLoss) {
-                await saveGameRecord(false, 0);
-                cachedRankingRows = [];
-                await persistActiveGame();
-                setTimeout(() => openResultModal(), 450);
-              }
-            }, 260);
-          }
-        }, colIndex * 85);
-      });
-    }
-
-    function triggerWinBounce(rowIndex) {
-      for (let c = 0; c < state.targetLength; c++) {
-        const tile = document.getElementById(`tile-${rowIndex}-${c}`);
-        if (tile) {
-          setTimeout(() => {
-            tile.classList.add('tile-bounce');
-          }, c * 60);
-        }
-      }
-    }
-
-    /*************************************************************************
-     * 6. 모달 & 결과 공유 & 카카오 인증
-     *************************************************************************/
-    function closeAllModals() {
-      document.getElementById('modal-result').classList.add('hidden');
-      document.getElementById('modal-help').classList.add('hidden');
-      document.getElementById('modal-stats').classList.add('hidden');
-      document.getElementById('modal-forfeit-warning').classList.add('hidden');
-    }
-
-    function getWinRate(wins, played) {
-      return played > 0 ? Math.round((wins / played) * 100) : 0;
-    }
-
-    function getAvgAttempts(totalAttempts, played) {
-      return played > 0 ? (totalAttempts / played).toFixed(1) : '0.0';
-    }
-
-    function openResultModal() {
-      const modal = document.getElementById('modal-result');
-      document.getElementById('result-emoji').textContent = state.won ? '🎉' : '😢';
-      document.getElementById('result-title').textContent = state.won ? '정답을 맞췄습니다!' : '아쉽네요! 다음 기회에';
-      document.getElementById('result-subtitle').textContent = state.won
-        ? `${state.guesses.length}번 만에 성공했습니다.`
-        : '6번의 기회를 모두 사용했습니다.';
-
-      document.getElementById('result-word').textContent = state.targetWord;
-      const jamosWrap = document.getElementById('result-jamos');
-      jamosWrap.innerHTML = '';
-      state.targetJamos.forEach((j) => {
-        const span = document.createElement('span');
-        span.className = 'w-7 h-7 rounded-lg bg-[#538d4e] text-white font-black text-sm flex items-center justify-center';
-        span.textContent = j;
-        jamosWrap.appendChild(span);
-      });
-
-      document.getElementById('stat-mini-wins').textContent = `${state.stats.wins}승`;
-      document.getElementById('stat-mini-winrate').textContent = `${getWinRate(state.stats.wins, state.stats.played)}%`;
-      document.getElementById('stat-mini-avg').textContent = getAvgAttempts(state.stats.totalAttempts, state.stats.played);
-
-      modal.classList.remove('hidden');
-    }
-
-    function switchStatsTab(tabName) {
-      const myTab = document.getElementById('tab-my-stats');
-      const rankTab = document.getElementById('tab-ranking');
-      const myPanel = document.getElementById('panel-my-stats');
-      const rankPanel = document.getElementById('panel-ranking');
-
-      if (tabName === 'ranking') {
-        rankTab.className = 'py-2 rounded-lg bg-zinc-700 text-white transition';
-        myTab.className = 'py-2 rounded-lg text-zinc-400 hover:text-white transition';
-        myPanel.classList.add('hidden');
-        rankPanel.classList.remove('hidden');
-        fetchAndRenderLeaderboard(true);
-      } else {
-        myTab.className = 'py-2 rounded-lg bg-zinc-700 text-white transition';
-        rankTab.className = 'py-2 rounded-lg text-zinc-400 hover:text-white transition';
-        rankPanel.classList.add('hidden');
-        myPanel.classList.remove('hidden');
-      }
+      drawRankingForType(gType);
     }
 
     function openStatsModal() {
-      const nickname = getUserDisplayName(currentUser);
-      document.getElementById('stats-user-label').textContent = `${nickname} · 총 ${state.stats.played}전 ${state.stats.wins}승`;
-      document.getElementById('st-wins').textContent = `${state.stats.wins}승`;
-      document.getElementById('st-winrate').textContent = `${getWinRate(state.stats.wins, state.stats.played)}%`;
-      document.getElementById('st-avg-attempts').textContent = getAvgAttempts(state.stats.totalAttempts, state.stats.played);
-      document.getElementById('st-max-streak').textContent = state.stats.maxStreak;
-
-      const breakdownEl = document.getElementById('length-breakdown');
-      breakdownEl.innerHTML = '';
-      [5, 6, 7].forEach((len) => {
-        const s = state.stats.byLength[len] || createEmptyLengthStat();
-        const rate = getWinRate(s.wins, s.played);
-        const avg = getAvgAttempts(s.totalAttempts, s.played);
-        const card = document.createElement('div');
-        card.className = 'bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-center';
-        card.innerHTML = `
-          <div class="font-black text-emerald-400 mb-1">${len}칸</div>
-          <div class="text-white font-bold">${s.wins}승 / ${s.played}전</div>
-          <div class="text-[11px] text-zinc-400 mt-0.5">승률 ${rate}% · 평균 ${avg}회</div>
-        `;
-        breakdownEl.appendChild(card);
-      });
-
-      const distContainer = document.getElementById('guess-distribution');
-      distContainer.innerHTML = '';
-      const maxVal = Math.max(1, ...Object.values(state.stats.distribution));
-
-      for (let i = 1; i <= 6; i++) {
-        const count = state.stats.distribution[i] || 0;
-        const pct = Math.max(8, Math.round((count / maxVal) * 100));
-        const row = document.createElement('div');
-        row.className = 'flex items-center gap-2';
-        row.innerHTML = `
-          <span class="w-4 font-bold text-zinc-400">${i}</span>
-          <div class="flex-1 bg-zinc-950 rounded-md overflow-hidden h-5 flex items-center">
-            <div style="width: ${pct}%" class="h-full ${count > 0 ? 'bg-emerald-600' : 'bg-zinc-800'} flex items-center justify-end pr-2 font-bold text-white text-[11px]">
-              ${count}
-            </div>
-          </div>
-        `;
-        distContainer.appendChild(row);
-      }
-
-      switchStatsTab('my');
+      const gType = getTargetGameTypeForStats();
+      renderMyStatsPanel(gType);
+      document.getElementById('tab-my-stats').className = 'py-2 rounded-lg bg-zinc-700 text-white transition';
+      document.getElementById('tab-ranking').className = 'py-2 rounded-lg text-zinc-400 hover:text-white transition';
+      document.getElementById('panel-my-stats').classList.remove('hidden');
+      document.getElementById('panel-ranking').classList.add('hidden');
       document.getElementById('modal-stats').classList.remove('hidden');
     }
 
-    function copyResultToClipboard() {
-      const emojiMap = { correct: '🟩', present: '🟨', absent: '⬛' };
-      const lines = state.guesses.map((g) => g.statuses.map((s) => emojiMap[s]).join(''));
-      const scoreText = state.won ? `${state.guesses.length}/6` : 'X/6';
-      const shareText = `단어 2글자 (${state.targetLength}칸) ${scoreText}\n\n${lines.join('\n')}`;
-
-      const textarea = document.createElement('textarea');
-      textarea.value = shareText;
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-      try {
-        document.execCommand('copy');
-        showToast('게임 결과가 클립보드에 복사되었습니다!');
-      } catch (err) {
-        showToast('복사에 실패했습니다.');
-      }
-      document.body.removeChild(textarea);
-    }
-
-    function getUserDisplayName(user) {
-      if (!user) return '게스트';
-      return (
-        user.user_metadata?.full_name ||
-        user.user_metadata?.name ||
-        user.user_metadata?.user_name ||
-        user.email ||
-        '카카오 유저'
-      );
-    }
-
-    function applyAuthGateUI(user) {
-      const gate = document.getElementById('auth-gate');
-      const shell = document.getElementById('app-shell');
-      const badge = document.getElementById('user-sync-badge');
-
-      if (user) {
-        gate.classList.add('hidden');
-        shell.classList.remove('hidden');
-        badge.textContent = `${getUserDisplayName(user)} 님`;
-      } else {
-        gate.classList.remove('hidden');
-        shell.classList.add('hidden');
-      }
-    }
-
+    /*************************************************************************
+     * 9. 카카오 인증 & 이벤트 바인딩
+     *************************************************************************/
     async function startKakaoSignIn() {
-      const statusEl = document.getElementById('auth-gate-status');
-      if (!sb) {
-        statusEl.textContent = 'Supabase 클라이언트가 초기화되지 않았습니다.';
-        return;
-      }
-      statusEl.textContent = '카카오 로그인 페이지로 이동 중...';
+      const st = document.getElementById('auth-gate-status');
+      if (!sb) { st.textContent = 'Supabase 초기화 실패'; return; }
+      st.textContent = '카카오 로그인으로 이동 중...';
       const { error } = await sb.auth.signInWithOAuth({
         provider: 'kakao',
-        options: {
-          redirectTo: window.location.origin,
-          scopes: 'profile_nickname profile_image'
-        }
+        options: { redirectTo: window.location.origin, scopes: 'profile_nickname profile_image' }
       });
-      if (error) {
-        statusEl.textContent = '로그인 오류: ' + error.message;
-      }
+      if (error) st.textContent = '로그인 오류: ' + error.message;
     }
 
     async function signOutKakao() {
       if (!sb) return;
+      stopSudokuTimer();
       await sb.auth.signOut();
       currentUser = null;
-      pendingNewGameMode = null;
-      cachedRankingRows = [];
-      resetInMemoryGameState();
+      cachedAllRecords = [];
       closeAllModals();
-      applyAuthGateUI(null);
-      document.getElementById('auth-gate-status').textContent = '로그아웃되었습니다. 다시 로그인해 주세요.';
+      document.getElementById('auth-gate').classList.remove('hidden');
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('auth-gate-status').textContent = '로그아웃되었습니다.';
     }
 
-    /*************************************************************************
-     * 7. 이벤트 바인딩 & 인증 초기화
-     *************************************************************************/
     document.getElementById('btn-gate-kakao-login').addEventListener('click', startKakaoSignIn);
     document.getElementById('btn-kakao-logout').addEventListener('click', signOutKakao);
+    document.getElementById('btn-lobby').addEventListener('click', () => switchView('lobby'));
+    document.getElementById('card-select-word').addEventListener('click', () => switchView('word'));
+    document.getElementById('card-select-sudoku').addEventListener('click', () => switchView('sudoku'));
 
-    document.getElementById('guess-form').addEventListener('submit', handleSubmitGuess);
-    wordInputEl.addEventListener('input', (e) => updateLivePreview(e.target.value));
-
-    btnClearInputEl.addEventListener('click', () => {
-      wordInputEl.value = '';
-      updateLivePreview('');
-      wordInputEl.focus();
-    });
-
-    document.getElementById('btn-backspace').addEventListener('click', handleVirtualBackspace);
-
-    document.querySelectorAll('.mode-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (btn.dataset.mode === state.mode && !state.gameOver && state.guesses.length === 0) return;
-        requestNewGame(btn.dataset.mode);
+    document.getElementById('btn-new-game').addEventListener('click', () => {
+      triggerNewGameOrModeChange(async () => {
+        if (activeView === 'word') createFreshWordGame(wordState.mode, true);
+        else if (activeView === 'sudoku') createFreshSudokuGame(sudokuState.difficulty, true);
       });
     });
 
-    document.getElementById('btn-new-game').addEventListener('click', () => requestNewGame(state.mode));
-    document.getElementById('btn-modal-new-game').addEventListener('click', () => createFreshGame(state.mode, true));
-    document.getElementById('btn-share-result').addEventListener('click', copyResultToClipboard);
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextM = btn.dataset.mode;
+        if (nextM === wordState.mode && !wordState.gameOver && wordState.guesses.length === 0) return;
+        triggerNewGameOrModeChange(async () => {
+          createFreshWordGame(nextM, true);
+        });
+      });
+    });
+
+    document.querySelectorAll('.diff-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextD = btn.dataset.diff;
+        if (nextD === sudokuState.difficulty && !sudokuState.gameOver && !sudokuState.hasUserInput) return;
+        triggerNewGameOrModeChange(async () => {
+          createFreshSudokuGame(nextD, true);
+        });
+      });
+    });
 
     document.getElementById('btn-cancel-forfeit').addEventListener('click', () => {
-      pendingNewGameMode = null;
-      document.getElementById('modal-forfeit-warning').classList.add('hidden');
-      wordInputEl.focus();
+      pendingAction = null;
+      document.getElementById('modal-forfeit').classList.add('hidden');
     });
-    document.getElementById('btn-confirm-forfeit').addEventListener('click', confirmForfeitAndStartNewGame);
 
-    document.getElementById('btn-help').addEventListener('click', () => document.getElementById('modal-help').classList.remove('hidden'));
+    document.getElementById('btn-confirm-forfeit').addEventListener('click', async () => {
+      const act = pendingAction;
+      pendingAction = null;
+      document.getElementById('modal-forfeit').classList.add('hidden');
+      if (act) await act();
+    });
+
+    document.getElementById('word-guess-form').addEventListener('submit', handleWordSubmit);
+    document.getElementById('word-input').addEventListener('input', (e) => updateWordLivePreview(e.target.value));
+    document.getElementById('btn-clear-word-input').addEventListener('click', () => {
+      document.getElementById('word-input').value = '';
+      updateWordLivePreview('');
+    });
+    document.getElementById('btn-word-backspace').addEventListener('click', () => {
+      if (wordState.gameOver) return;
+      const input = document.getElementById('word-input');
+      const cur = decomposeHangulWord(input.value.trim(), false) || [];
+      if (cur.length > 0) {
+        cur.pop();
+        input.value = composeHangulFromJamos(cur);
+      } else {
+        input.value = input.value.trim().slice(0, -1);
+      }
+      updateWordLivePreview(input.value);
+    });
+
+    document.getElementById('btn-sudoku-erase').addEventListener('click', handleSudokuErase);
+    document.getElementById('btn-sudoku-hint').addEventListener('click', handleSudokuHint);
+    document.getElementById('btn-sudoku-note').addEventListener('click', () => {
+      sudokuState.noteMode = !sudokuState.noteMode;
+      renderSudokuStatusBar();
+    });
+
+    document.getElementById('btn-help').addEventListener('click', openHelpModal);
     document.getElementById('btn-close-help').addEventListener('click', closeAllModals);
     document.getElementById('btn-confirm-help').addEventListener('click', closeAllModals);
 
     document.getElementById('btn-stats').addEventListener('click', openStatsModal);
     document.getElementById('btn-close-stats').addEventListener('click', closeAllModals);
-    document.getElementById('tab-my-stats').addEventListener('click', () => switchStatsTab('my'));
-    document.getElementById('tab-ranking').addEventListener('click', () => switchStatsTab('ranking'));
-    document.getElementById('btn-refresh-ranking').addEventListener('click', () => fetchAndRenderLeaderboard(true));
-
-    document.querySelectorAll('.rank-len-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        rankingLengthFilter = btn.dataset.rankLen;
-        drawRankingList();
-      });
+    document.getElementById('tab-my-stats').addEventListener('click', () => {
+      document.getElementById('tab-my-stats').className = 'py-2 rounded-lg bg-zinc-700 text-white transition';
+      document.getElementById('tab-ranking').className = 'py-2 rounded-lg text-zinc-400 hover:text-white transition';
+      document.getElementById('panel-my-stats').classList.remove('hidden');
+      document.getElementById('panel-ranking').classList.add('hidden');
     });
-
-    document.querySelectorAll('.rank-sort-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        rankingSortBy = btn.dataset.rankSort;
-        drawRankingList();
-      });
+    document.getElementById('tab-ranking').addEventListener('click', async () => {
+      document.getElementById('tab-ranking').className = 'py-2 rounded-lg bg-zinc-700 text-white transition';
+      document.getElementById('tab-my-stats').className = 'py-2 rounded-lg text-zinc-400 hover:text-white transition';
+      document.getElementById('panel-ranking').classList.remove('hidden');
+      document.getElementById('panel-my-stats').classList.add('hidden');
+      await fetchAndDrawRanking(true);
     });
+    document.getElementById('btn-refresh-ranking').addEventListener('click', () => fetchAndDrawRanking(true));
 
-    ['modal-result', 'modal-help', 'modal-stats', 'modal-forfeit-warning'].forEach((id) => {
+    ['modal-forfeit', 'modal-result', 'modal-help', 'modal-stats'].forEach((id) => {
       document.getElementById(id).addEventListener('click', (e) => {
         if (e.target.id === id) {
-          if (id === 'modal-forfeit-warning') pendingNewGameMode = null;
+          if (id === 'modal-forfeit') pendingAction = null;
           closeAllModals();
         }
       });
     });
 
-    (async function bootApp() {
+    document.addEventListener('keydown', (e) => {
+      if (activeView !== 'sudoku') return;
+      if (!document.getElementById('modal-forfeit').classList.contains('hidden')) return;
+      if (!document.getElementById('modal-result').classList.contains('hidden')) return;
+
+      if (e.key >= '1' && e.key <= '9') {
+        e.preventDefault();
+        handleSudokuNumber(Number(e.key));
+      } else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
+        e.preventDefault();
+        handleSudokuErase();
+      } else if (e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        sudokuState.noteMode = !sudokuState.noteMode;
+        renderSudokuStatusBar();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        sudokuState.selected.r = (sudokuState.selected.r + 8) % 9;
+        renderSudokuBoard();
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        sudokuState.selected.r = (sudokuState.selected.r + 1) % 9;
+        renderSudokuBoard();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        sudokuState.selected.c = (sudokuState.selected.c + 8) % 9;
+        renderSudokuBoard();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        sudokuState.selected.c = (sudokuState.selected.c + 1) % 9;
+        renderSudokuBoard();
+      }
+    });
+
+    (async function init() {
       if (!sb) {
-        document.getElementById('auth-gate-status').textContent = 'Supabase 설정이 필요합니다.';
+        document.getElementById('auth-gate-status').textContent = 'Supabase 클라이언트가 초기화되지 않았습니다.';
         return;
       }
 
+      const handleAuthenticated = async (user) => {
+        currentUser = user;
+        document.getElementById('auth-gate').classList.add('hidden');
+        document.getElementById('app-shell').classList.remove('hidden');
+        document.getElementById('user-badge-lobby').textContent = `${getUserDisplayName(user)} 님`;
+        await loadCloudDataForUser(user.id);
+        switchView('lobby');
+      };
+
       const { data: { session } } = await sb.auth.getSession();
       if (session?.user) {
-        currentUser = session.user;
-        state.stats = loadStatsForUser(currentUser.id);
-        await loadUserCloudStats(currentUser.id);
-        applyAuthGateUI(currentUser);
-        await restoreOrInitUserGame(currentUser.id);
+        await handleAuthenticated(session.user);
       } else {
-        applyAuthGateUI(null);
         document.getElementById('auth-gate-status').textContent = '카카오 계정으로 로그인 후 게임을 시작할 수 있습니다.';
       }
 
-      sb.auth.onAuthStateChange(async (_event, sessionState) => {
-        const nextUser = sessionState?.user || null;
-        if (nextUser && (!currentUser || currentUser.id !== nextUser.id)) {
-          currentUser = nextUser;
-          state.stats = loadStatsForUser(currentUser.id);
-          await loadUserCloudStats(currentUser.id);
-          applyAuthGateUI(currentUser);
-          await restoreOrInitUserGame(currentUser.id);
-        } else if (!nextUser) {
+      sb.auth.onAuthStateChange(async (_ev, sess) => {
+        if (sess?.user && (!currentUser || currentUser.id !== sess.user.id)) {
+          await handleAuthenticated(sess.user);
+        } else if (!sess?.user) {
           currentUser = null;
-          cachedRankingRows = [];
-          resetInMemoryGameState();
-          applyAuthGateUI(null);
+          document.getElementById('auth-gate').classList.remove('hidden');
+          document.getElementById('app-shell').classList.add('hidden');
         }
       });
     })();
