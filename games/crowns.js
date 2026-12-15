@@ -21,11 +21,15 @@
     "#5eead4"
   ];
 
+  function createEmptyDiffStat() {
+    return { played: 0, wins: 0, bestSec: null, winSecSum: 0, winSecCount: 0 };
+  }
+
   function createEmptyStats() {
     return {
-      easy:   { played: 0, wins: 0, bestSec: null, winSecSum: 0 },
-      medium: { played: 0, wins: 0, bestSec: null, winSecSum: 0 },
-      hard:   { played: 0, wins: 0, bestSec: null, winSecSum: 0 }
+      easy: createEmptyDiffStat(),
+      medium: createEmptyDiffStat(),
+      hard: createEmptyDiffStat()
     };
   }
 
@@ -404,23 +408,26 @@
     return true;
   }
 
-  function recomputeStatsFromRecords(records) {
-    const next = createEmptyStats();
-    const list = Array.isArray(records) ? records : [];
-    const sorted = [...list].sort((a, b) => HUB.parseTs(a.created_at) - HUB.parseTs(b.created_at));
-    for (const r of sorted) {
-      const d = CR_DIFF[r.mode] ? r.mode : "easy";
-      next[d].played += 1;
-      if (Boolean(r.is_win)) {
-        next[d].wins += 1;
-        const sec = Number(r.clear_seconds);
-        if (!Number.isNaN(sec) && sec >= 0) {
-          next[d].winSecSum += sec;
-          if (next[d].bestSec === null || sec < next[d].bestSec) next[d].bestSec = sec;
-        }
-      }
-    }
-    crState.stats = next;
+  function normalizeStats(rawStats) {
+    const base = createEmptyStats();
+    if (!rawStats || typeof rawStats !== "object") return base;
+    ["easy", "medium", "hard"].forEach((d) => {
+      const s = rawStats[d];
+      if (!s || typeof s !== "object") return;
+      const best = (s.bestSec !== null && s.bestSec !== undefined && Number(s.bestSec) > 0)
+        ? Math.floor(Number(s.bestSec))
+        : null;
+      const sum = Number(s.winSecSum) || 0;
+      const cnt = Number(s.winSecCount) || (Number(s.wins) > 0 && sum > 0 ? Number(s.wins) : 0);
+      base[d] = {
+        played: Math.max(0, Number(s.played) || 0),
+        wins: Math.max(0, Number(s.wins) || 0),
+        bestSec: best,
+        winSecSum: Math.max(0, sum),
+        winSecCount: Math.max(0, cnt)
+      };
+    });
+    return base;
   }
 
   function persistState(syncBundle = true) {
@@ -559,12 +566,17 @@
     const crownCount = crState.cells.filter((v) => v === 2).length;
     const secVal = Math.max(0, Math.floor(Number(crState.elapsedSec) || 0));
 
-    crState.stats[d].played += 1;
+    crState.stats = normalizeStats(crState.stats);
+    const st = crState.stats[d];
+    st.played += 1;
     if (won) {
-      crState.stats[d].wins += 1;
-      crState.stats[d].winSecSum = (crState.stats[d].winSecSum || 0) + secVal;
-      if (crState.stats[d].bestSec === null || secVal < crState.stats[d].bestSec) {
-        crState.stats[d].bestSec = secVal;
+      st.wins += 1;
+      if (secVal > 0) {
+        st.winSecSum += secVal;
+        st.winSecCount += 1;
+        if (st.bestSec === null || secVal < st.bestSec) {
+          st.bestSec = secVal;
+        }
       }
     }
     persistState(true);
@@ -580,14 +592,16 @@
   }
 
   function openResultModal() {
-    const st = crState.stats[crState.difficulty];
-    const avgSec = st.wins > 0 ? Math.round((st.winSecSum || 0) / st.wins) : null;
+    const st = normalizeStats(crState.stats)[crState.difficulty];
+    const wins = st.wins;
+    const played = st.played;
+    const avgSec = st.winSecCount > 0 ? Math.round(st.winSecSum / st.winSecCount) : null;
 
     document.getElementById("result-emoji").textContent = "👑";
     document.getElementById("result-title").textContent = "크라운즈 완성!";
     document.getElementById("result-subtitle").textContent =
       `${CR_DIFF[crState.difficulty].label} 퍼즐을 ${HUB.formatSec(crState.elapsedSec)} 만에 클리어했습니다.`;
-    document.getElementById("res-col1").textContent = `${st.wins}승 (${HUB.getWinRate(st.wins, st.played)}%)`;
+    document.getElementById("res-col1").textContent = `${wins}승 (${HUB.getWinRate(wins, played)}%)`;
     document.getElementById("res-col2").textContent = HUB.formatSec(st.bestSec);
     document.getElementById("res-col3").textContent = HUB.formatSec(avgSec);
     document.getElementById("modal-result")?.classList.remove("hidden");
@@ -653,6 +667,7 @@
         : "cr-diff-btn px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white whitespace-nowrap";
     });
 
+    const st = normalizeStats(crState.stats)[crState.difficulty];
     const crownCount = crState.cells.filter((v) => v === 2).length;
     const cntEl = document.getElementById("cr-count-badge");
     const tmrEl = document.getElementById("cr-timer-badge");
@@ -662,7 +677,7 @@
     if (cntEl) cntEl.textContent = `👑 ${crownCount}/${crState.size}`;
     if (tmrEl) tmrEl.textContent = HUB.formatSec(crState.elapsedSec);
     if (specEl) specEl.textContent = `${crState.size}×${crState.size} · 구역 ${crState.size}개 · 유일해 검증`;
-    if (bestEl) bestEl.textContent = `최단 기록 ${HUB.formatSec(crState.stats[crState.difficulty]?.bestSec)}`;
+    if (bestEl) bestEl.textContent = `최단 기록 ${HUB.formatSec(st.bestSec)}`;
 
     const autoBtn = document.getElementById("btn-cr-autox");
     const autoPill = document.getElementById("cr-autox-pill");
@@ -826,13 +841,12 @@
     },
     getSnapshot,
     applySavedState,
-    onUserDataLoaded: ({ userId, records, savedGame }) => {
-      recomputeStatsFromRecords(records);
+    onUserDataLoaded: ({ userId, savedGame }) => {
       try {
         const raw = localStorage.getItem(HUB.getStorageKey("crowns_local", userId));
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (!records?.length && parsed?.stats) crState.stats = parsed.stats;
+          if (parsed?.stats) crState.stats = normalizeStats(parsed.stats);
         }
       } catch (_) {}
 
