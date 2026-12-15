@@ -690,14 +690,14 @@
         filterBar.className = "hidden";
         filterBar.innerHTML = "";
       } else {
-        filterBar.className = "flex flex-wrap gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-[11px] sm:text-xs font-extrabold";
+        filterBar.className = "flex items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-[10px] sm:text-xs font-extrabold overflow-x-auto";
         filterBar.innerHTML = "";
         filters.forEach((f) => {
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = f.id === hubState.rankFilter
-            ? "flex-1 min-w-[56px] py-1.5 px-2 rounded-lg bg-zinc-700 text-white transition whitespace-nowrap"
-            : "flex-1 min-w-[56px] py-1.5 px-2 rounded-lg text-zinc-400 hover:text-white transition whitespace-nowrap";
+            ? "flex-1 py-1.5 px-1.5 rounded-lg bg-zinc-700 text-white transition whitespace-nowrap text-center"
+            : "flex-1 py-1.5 px-1.5 rounded-lg text-zinc-400 hover:text-white transition whitespace-nowrap text-center";
           btn.textContent = f.label;
           btn.addEventListener("click", () => {
             hubState.rankFilter = f.id;
@@ -719,14 +719,14 @@
       hubState.rankSort = sorts[0]?.id || "wins";
     }
 
-    sortBar.className = "flex flex-wrap gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 font-extrabold";
+    sortBar.className = "flex items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 font-extrabold overflow-x-auto";
     sortBar.innerHTML = "";
     sorts.forEach((s) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = s.id === hubState.rankSort
-        ? "px-2 py-1 rounded-lg bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 transition whitespace-nowrap"
-        : "px-2 py-1 rounded-lg text-zinc-400 hover:text-white border border-transparent transition whitespace-nowrap";
+        ? "flex-1 py-1 px-1.5 rounded-lg bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 transition whitespace-nowrap text-[10px] sm:text-xs text-center"
+        : "flex-1 py-1 px-1.5 rounded-lg text-zinc-400 hover:text-white border border-transparent transition whitespace-nowrap text-[10px] sm:text-xs text-center";
       btn.textContent = s.label;
       btn.addEventListener("click", () => {
         hubState.rankSort = s.id;
