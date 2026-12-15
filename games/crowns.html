@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>크라운즈 (CROWNS) - 게임허브</title>
+  <link rel="icon" href="data:," />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../shared/hub.css" />
+  <style>
+    .crowns-grid {
+      display: grid;
+      aspect-ratio: 1 / 1;
+      border: 2.5px solid #e4e4e7;
+      border-radius: 12px;
+      overflow: hidden;
+      background-color: #18181b;
+      touch-action: none;
+    }
+
+    .crown-cell {
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      border-right: 1px solid rgba(24, 24, 27, 0.35);
+      border-bottom: 1px solid rgba(24, 24, 27, 0.35);
+      transition: filter 0.08s ease;
+    }
+
+    .crown-cell:hover {
+      filter: brightness(1.06);
+    }
+
+    .crown-cell.reg-top { border-top: 2.5px solid #18181b; }
+    .crown-cell.reg-bottom { border-bottom: 2.5px solid #18181b; }
+    .crown-cell.reg-left { border-left: 2.5px solid #18181b; }
+    .crown-cell.reg-right { border-right: 2.5px solid #18181b; }
+
+    .crown-cell.conflict-cell::after {
+      content: "";
+      position: absolute;
+      inset: 3px;
+      border-radius: 6px;
+      border: 2px solid #dc2626;
+      background: rgba(220, 38, 38, 0.28);
+      pointer-events: none;
+    }
+
+    .crown-cell.hint-pulse {
+      box-shadow: inset 0 0 0 3px #ffffff;
+      animation: hintBlink 0.9s ease-in-out 2;
+    }
+
+    @keyframes hintBlink {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.32); }
+    }
+  </style>
+</head>
+<body data-page="crowns" class="bg-[#121213] text-white min-h-dvh flex flex-col overflow-x-hidden">
+  <header class="w-full border-b border-zinc-800 bg-[#121213]/95 sticky top-0 z-30">
+    <div class="max-w-xl mx-auto px-3 py-2 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <a href="../index.html" data-hub-home class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold whitespace-nowrap">
+          홈
+        </a>
+        <button id="btn-help" type="button" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold whitespace-nowrap">
+          규칙
+        </button>
+        <button id="btn-stats" type="button" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold whitespace-nowrap">
+          전적
+        </button>
+      </div>
+
+      <h1 class="text-base sm:text-xl font-black tracking-tight text-white truncate">크라운즈</h1>
+
+      <button id="btn-new-game" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-bold whitespace-nowrap shrink-0">
+        새 게임
+      </button>
+    </div>
+
+    <div class="max-w-xl mx-auto px-3 pb-2 flex items-center justify-between gap-1.5 text-xs font-bold">
+      <div class="inline-flex rounded-xl bg-zinc-900 p-0.5 border border-zinc-800 shrink-0" role="group">
+        <button type="button" data-diff="easy" class="cr-diff-btn px-2.5 py-1 rounded-lg bg-zinc-700 text-white whitespace-nowrap">6×6</button>
+        <button type="button" data-diff="medium" class="cr-diff-btn px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white whitespace-nowrap">8×8</button>
+        <button type="button" data-diff="hard" class="cr-diff-btn px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white whitespace-nowrap">10×10</button>
+      </div>
+
+      <div class="flex items-center gap-1 tabular-nums shrink-0">
+        <span id="cr-count-badge" class="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-amber-300 text-[11px] whitespace-nowrap">
+          👑 0/6
+        </span>
+        <span id="cr-timer-badge" class="px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-emerald-400 text-[11px] whitespace-nowrap">
+          00:00
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast-container" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-xs px-4"></div>
+
+  <main class="flex-1 w-full max-w-xl mx-auto px-3 py-3 flex flex-col items-center justify-between gap-3">
+    <div class="w-full max-w-[420px] flex items-center justify-between px-1 text-xs">
+      <span id="cr-spec-label" class="font-bold text-zinc-400">6×6 · 구역 6개 · 유일해·논리 검증</span>
+      <span id="cr-best-badge" class="font-extrabold text-amber-300">최단 기록 --:--</span>
+    </div>
+
+    <div class="w-full max-w-[420px] flex items-center justify-center my-auto">
+      <div id="cr-board" class="crowns-grid w-full shadow-2xl"></div>
+    </div>
+
+    <section class="w-full max-w-[420px] pb-1 space-y-2">
+      <div class="grid grid-cols-3 gap-2 text-xs font-extrabold">
+        <button type="button" id="btn-cr-undo" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 border border-zinc-700 transition">
+          ↩️ 되돌리기
+        </button>
+        <button type="button" id="btn-cr-autox" class="py-2.5 rounded-xl bg-sky-600 text-white border border-sky-400/50 transition flex items-center justify-center gap-1">
+          <span>자동 ×</span>
+          <span id="cr-autox-pill" class="text-[10px] px-1.5 py-0.5 rounded bg-white text-sky-700 font-black">ON</span>
+        </button>
+        <button type="button" id="btn-cr-hint" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-amber-300 border border-zinc-700 transition">
+          💡 힌트 (<span id="cr-hint-count">2</span>)
+        </button>
+      </div>
+      <div class="flex items-center justify-between text-[11px] text-zinc-400 px-1">
+        <span>1회 탭: × · 2회 탭: 👑 · 3회 탭: 빈칸 · 드래그: ×</span>
+        <button type="button" id="btn-cr-clear" class="text-zinc-400 hover:text-white underline">보드 비우기</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="../shared/core.js"></script>
+  <script src="./crowns.js"></script>
+</body>
+</html>
