@@ -84,14 +84,27 @@
   function getDisplayNickname(user = hub.currentUser) {
     if (!user) return "게스트";
     const meta = user.user_metadata || {};
-    return (
+    const kakaoNick =
+      meta.kakao_account?.profile?.nickname ||
+      meta.properties?.nickname ||
       meta.name ||
       meta.full_name ||
       meta.nickname ||
       meta.user_name ||
-      meta.preferred_username ||
-      (user.email ? user.email.split("@")[0] : `카카오_${String(user.id).slice(0, 6)}`)
-    );
+      meta.preferred_username;
+    if (kakaoNick && String(kakaoNick).trim()) return String(kakaoNick).trim();
+    if (user.email) return user.email.split("@")[0];
+    return `카카오_${String(user.id || "").slice(0, 6)}`;
+  }
+
+  function syncUserNicknameLabels() {
+    const nick = getDisplayNickname(hub.currentUser);
+    const lobbyBadge = document.getElementById("user-badge-lobby");
+    if (lobbyBadge) lobbyBadge.textContent = `${nick}님`;
+    const statsUserLabel = document.getElementById("stats-user-label");
+    if (statsUserLabel && !statsUserLabel.textContent.trim()) {
+      statsUserLabel.textContent = nick;
+    }
   }
 
   function closeAllModals() {
@@ -247,9 +260,7 @@
 
   async function loadUserWorkspace(user) {
     hub.currentUser = user;
-    const nick = getDisplayNickname(user);
-    const userBadge = document.getElementById("user-badge-lobby");
-    if (userBadge) userBadge.textContent = `${nick}님`;
+    syncUserNicknameLabels();
 
     const localBundle = readLocalActiveBundle(user.id) || {};
     const records = await fetchMyRecordsFromSupabase(user.id);
@@ -391,10 +402,12 @@
         hub.activeRankFilter = "all";
         hub.activeRankSort = "wins";
         renderStatsGameTabs();
+        const labelEl = document.getElementById("stats-user-label");
+        if (labelEl) labelEl.textContent = getDisplayNickname(hub.currentUser);
         if (hub.activeStatsTab === "my") {
           renderMyStatsPanel();
         } else {
-          await renderRankingPanel();
+          await renderRankingPanel(true);
         }
       });
       tabsEl.appendChild(btn);
@@ -404,6 +417,9 @@
   function renderMyStatsPanel() {
     const gKey = hub.activeStatsGame;
     const nick = getDisplayNickname(hub.currentUser);
+    const labelEl = document.getElementById("stats-user-label");
+    if (labelEl) labelEl.textContent = nick;
+
     if (hub.games[gKey]?.renderMyStats) {
       hub.games[gKey].renderMyStats({
         nickname: nick,
@@ -411,6 +427,10 @@
         getWinRate,
         formatSec
       });
+    } else {
+      document.getElementById("stats-modal-title").textContent = `${GAME_META[gKey]?.title || "게임"} 전적`;
+      document.getElementById("st-wins").textContent = "0승";
+      document.getElementById("st-winrate").textContent = "0%";
     }
   }
 
@@ -418,9 +438,9 @@
     const gameImpl = hub.games[gKey] || {};
     const matcher = typeof gameImpl.matchRankingFilter === "function"
       ? gameImpl.matchRankingFilter
-      : (rec, fid) => fid === "all" || rec.mode === fid;
+      : (rec, fid) => !fid || fid === "all" || rec.mode === fid;
 
-    const filtered = rows.filter((r) => {
+    const filtered = (rows || []).filter((r) => {
       if (r.game_type !== gKey) return false;
       return matcher(r, filterId);
     });
@@ -447,7 +467,7 @@
         item.wins += 1;
         item.winAttemptsSum += Number(r.attempts) || 0;
         const sec = Number(r.clear_seconds);
-        if (!Number.isNaN(sec) && sec >= 0) {
+        if (Number.isFinite(sec) && sec >= 0) {
           item.winSecSum += sec;
           item.winSecCount += 1;
           if (item.bestSec === null || sec < item.bestSec) item.bestSec = sec;
@@ -507,18 +527,18 @@
 
     const fBar = document.getElementById("rank-filter-bar");
     if (fBar) {
-      fBar.className = `grid grid-cols-${Math.min(4, Math.max(1, filters.length))} gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-xs font-extrabold`;
+      fBar.className = "flex flex-wrap gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-xs font-extrabold";
       fBar.innerHTML = "";
       filters.forEach((f) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.textContent = f.label;
         btn.className = f.id === hub.activeRankFilter
-          ? "py-1.5 rounded-lg bg-emerald-600 text-white transition"
-          : "py-1.5 rounded-lg text-zinc-400 hover:text-white transition";
+          ? "flex-1 min-w-[60px] py-1.5 px-2 rounded-lg bg-emerald-600 text-white transition whitespace-nowrap"
+          : "flex-1 min-w-[60px] py-1.5 px-2 rounded-lg text-zinc-400 hover:text-white transition whitespace-nowrap";
         btn.addEventListener("click", async () => {
           hub.activeRankFilter = f.id;
-          await renderRankingPanel();
+          await renderRankingPanel(false);
         });
         fBar.appendChild(btn);
       });
@@ -526,51 +546,26 @@
 
     const sBar = document.getElementById("rank-sort-bar");
     if (sBar) {
+      sBar.className = "flex flex-wrap gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 font-extrabold";
       sBar.innerHTML = "";
       sorts.forEach((s) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.textContent = s.label;
         btn.className = s.id === hub.activeRankSort
-          ? "px-2.5 py-1 rounded-lg bg-zinc-700 text-white transition"
-          : "px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white transition";
+          ? "px-2 py-1 rounded-lg bg-zinc-700 text-white transition whitespace-nowrap"
+          : "px-2 py-1 rounded-lg text-zinc-400 hover:text-white transition whitespace-nowrap";
         btn.addEventListener("click", async () => {
           hub.activeRankSort = s.id;
-          await renderRankingPanel();
+          await renderRankingPanel(false);
         });
         sBar.appendChild(btn);
       });
     }
   }
 
-  async function renderRankingPanel(forceRefresh = false) {
-    const gKey = hub.activeStatsGame;
-    renderRankingBars(gKey);
-    const listEl = document.getElementById("ranking-list");
-    if (!listEl) return;
-    listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">랭킹 데이터를 불러오는 중...</div>';
-
-    if (!supabaseClient) {
-      listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">Supabase 설정이 필요합니다.</div>';
-      return;
-    }
-
-    if (forceRefresh || hub.cachedAllRecords.length === 0) {
-      const { data, error } = await supabaseClient
-        .from("game_records")
-        .select("user_id, nickname, game_type, mode, attempts, is_win, clear_seconds, created_at")
-        .eq("game_type", gKey)
-        .limit(1000);
-      if (error) {
-        listEl.innerHTML = '<div class="text-center text-rose-400 py-6">랭킹 조회에 실패했습니다.</div>';
-        return;
-      }
-      const others = hub.cachedAllRecords.filter((r) => r.game_type !== gKey);
-      hub.cachedAllRecords = [...(data || []), ...others];
-    }
-
-    const ranked = buildRankingRows(hub.cachedAllRecords, gKey, hub.activeRankFilter, hub.activeRankSort);
-    if (ranked.length === 0) {
+  function paintRankingList(ranked, gKey, listEl) {
+    if (!ranked || ranked.length === 0) {
       listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">아직 집계된 전적이 없습니다.</div>';
       return;
     }
@@ -607,7 +602,52 @@
     });
   }
 
-  function switchStatsTab(tabName) {
+  async function renderRankingPanel(forceRefresh = false) {
+    const gKey = hub.activeStatsGame;
+    renderRankingBars(gKey);
+    const listEl = document.getElementById("ranking-list");
+    if (!listEl) return;
+
+    const existingForGame = (hub.cachedAllRecords || []).filter((r) => r.game_type === gKey);
+    if (existingForGame.length > 0) {
+      paintRankingList(
+        buildRankingRows(existingForGame, gKey, hub.activeRankFilter, hub.activeRankSort),
+        gKey,
+        listEl
+      );
+    } else {
+      listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">랭킹 데이터를 불러오는 중...</div>';
+    }
+
+    if (!supabaseClient) {
+      if (existingForGame.length === 0) {
+        listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">Supabase 설정이 필요합니다.</div>';
+      }
+      return;
+    }
+
+    if (forceRefresh || existingForGame.length === 0) {
+      const { data, error } = await supabaseClient
+        .from("game_records")
+        .select("user_id, nickname, game_type, mode, attempts, is_win, clear_seconds, created_at")
+        .eq("game_type", gKey)
+        .limit(1000);
+
+      if (!error && Array.isArray(data)) {
+        const others = (hub.cachedAllRecords || []).filter((r) => r.game_type !== gKey);
+        hub.cachedAllRecords = [...data, ...others];
+        paintRankingList(
+          buildRankingRows(data, gKey, hub.activeRankFilter, hub.activeRankSort),
+          gKey,
+          listEl
+        );
+      } else if (existingForGame.length === 0) {
+        listEl.innerHTML = '<div class="text-center text-rose-400 py-6">랭킹 조회에 실패했습니다.</div>';
+      }
+    }
+  }
+
+  async function switchStatsTab(tabName) {
     hub.activeStatsTab = tabName;
     const myTab = document.getElementById("tab-my-stats");
     const rankTab = document.getElementById("tab-ranking");
@@ -629,7 +669,7 @@
       myTab?.classList.add("text-zinc-400");
       myPanel?.classList.add("hidden");
       rankPanel?.classList.remove("hidden");
-      renderRankingPanel();
+      await renderRankingPanel(true);
     }
   }
 
@@ -639,12 +679,15 @@
       return;
     }
     hub.activeStatsGame = defaultGame || (GAME_ORDER.includes(pageType) ? pageType : "word");
+    hub.activeRankFilter = "all";
+    hub.activeRankSort = "wins";
+
+    const labelEl = document.getElementById("stats-user-label");
+    if (labelEl) labelEl.textContent = getDisplayNickname(hub.currentUser);
+
     renderStatsGameTabs();
     document.getElementById("modal-stats")?.classList.remove("hidden");
-    switchStatsTab(defaultTab);
-    if (defaultTab === "ranking") {
-      await renderRankingPanel(true);
-    }
+    await switchStatsTab(defaultTab);
   }
 
   function bindCommonEvents() {
