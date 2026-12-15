@@ -99,7 +99,8 @@
     }
 
     let unassigned = total - n;
-    const maxPerRegion = Math.ceil((total / n) * 1.45);
+    const avgSize = total / n;
+    const maxPerRegion = Math.max(4, Math.ceil(avgSize * 1.25));
 
     while (unassigned > 0) {
       const order = Array.from({ length: n }, (_, i) => i)
@@ -136,6 +137,7 @@
       }
 
       if (!grewAny) {
+        let attachedAny = false;
         for (let i = 0; i < total; i++) {
           if (reg[i] !== -1) continue;
           const r = Math.floor(i / n);
@@ -151,8 +153,10 @@
             reg[i] = targetReg;
             sizes[targetReg]++;
             unassigned--;
+            attachedAny = true;
           }
         }
+        if (!attachedAny) return null;
       }
     }
 
@@ -160,6 +164,12 @@
     if (usedIds.size !== n || reg.some((v) => v < 0 || v >= n)) {
       return null;
     }
+
+    // 너무 작은 1칸 구역이 여러 개 생겨 자유도가 높아지는 경우 억제
+    const singletonCount = sizes.filter((sz) => sz <= 1).length;
+    if (n >= 8 && singletonCount > 1) return null;
+    if (n === 6 && singletonCount > 1) return null;
+
     return reg;
   }
 
@@ -329,17 +339,13 @@
 
   function generateUniqueCrownsPuzzle(n) {
     const startTime = performance.now();
-    const maxTimeMs = n >= 10 ? 1200 : 700;
+    const maxTimeMs = n >= 10 ? 1500 : n >= 8 ? 1000 : 700;
     let uniqueFallback = null;
 
     while (performance.now() - startTime < maxTimeMs) {
       const solution = generateValidQueenPlacement(n);
       const regions = generateRegionsFromPlacement(n, solution);
       if (!regions) continue;
-
-      const counts = new Array(n).fill(0);
-      regions.forEach((rg) => counts[rg]++);
-      if (n >= 8 && counts.filter((c) => c === 1).length > 1) continue;
 
       if (countSolutions(n, regions, 2) !== 1) continue;
       if (!uniqueFallback) uniqueFallback = { regions, solution };
@@ -352,9 +358,7 @@
     if (uniqueFallback) return uniqueFallback;
 
     // 유일해가 나올 때까지 탐색 (무조건 countSolutions === 1인 보드만 반환)
-    let guard = 0;
-    while (guard < 10000) {
-      guard++;
+    while (true) {
       const solution = generateValidQueenPlacement(n);
       const regions = generateRegionsFromPlacement(n, solution);
       if (!regions) continue;
@@ -362,10 +366,6 @@
         return { regions, solution };
       }
     }
-
-    const fallbackSolution = generateValidQueenPlacement(n);
-    const fallbackRegions = generateRegionsFromPlacement(n, fallbackSolution) || new Array(n * n).fill(0);
-    return { regions: fallbackRegions, solution: fallbackSolution };
   }
 
   function stopTimer() {
