@@ -1,931 +1,557 @@
 (function () {
-  const SUPABASE_URL = "https://eshajwvszczcttumhpil.supabase.co";
-  const SUPABASE_ANON_KEY = "sb_publishable_8n5oTL7o-yxmtOP8CRbgrw_UzuLPNvO";
+  const hub = window.GameHub;
+  if (!hub) return;
 
-  const sb = (window.supabase && SUPABASE_URL.startsWith("http") && SUPABASE_ANON_KEY.length > 10)
-    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-    : null;
+  const BASEBALL_MODES = {
+    "3_nodup": { label: "3자리",       digits: 3, dup: false, maxTries: 8 },
+    "3_dup":   { label: "3자리(중복)", digits: 3, dup: true,  maxTries: 8 },
+    "4_nodup": { label: "4자리",       digits: 4, dup: false, maxTries: 10 },
+    "4_dup":   { label: "4자리(중복)", digits: 4, dup: true,  maxTries: 10 }
+  };
 
-  const PAGE_TYPE = document.body?.dataset?.page || "lobby";
-  const gameModules = {};
+  function shuffleArr(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
 
-  const RANKING_DEFAULTS = {
-    word: {
-      filters: [
-        { id: "all", label: "종합" },
-        { id: "5", label: "5칸" },
-        { id: "6", label: "6칸" },
-        { id: "7", label: "7칸" }
-      ],
-      sorts: [
-        { id: "wins", label: "승수 순" },
-        { id: "winrate", label: "승률 순" },
-        { id: "avg", label: "평균시도 순" }
-      ],
-      matchFilter: (r, fid) => String(r.mode) === fid
+  function createBaseballStats() {
+    return {
+      "3_nodup": { played: 0, wins: 0, winAttempts: 0, bestTries: null },
+      "3_dup":   { played: 0, wins: 0, winAttempts: 0, bestTries: null },
+      "4_nodup": { played: 0, wins: 0, winAttempts: 0, bestTries: null },
+      "4_dup":   { played: 0, wins: 0, winAttempts: 0, bestTries: null }
+    };
+  }
+
+  const baseballState = {
+    digitsCount: 3,
+    allowDuplicates: false,
+    secret: [],
+    currentInput: [],
+    history: [],
+    gameOver: false,
+    won: false,
+    updatedAt: 0,
+    stats: createBaseballStats()
+  };
+
+  function getBaseballModeKey(digits = baseballState.digitsCount, dup = baseballState.allowDuplicates) {
+    return `${digits}_${dup ? "dup" : "nodup"}`;
+  }
+
+  function rebuildStatsFromRecords(rows) {
+    const nextStats = createBaseballStats();
+    for (const r of rows) {
+      if (r.game_type !== "baseball") continue;
+      const mKey = BASEBALL_MODES[r.mode] ? r.mode : "3_nodup";
+      const att = Number(r.attempts) || BASEBALL_MODES[mKey].maxTries;
+      nextStats[mKey].played += 1;
+      if (Boolean(r.is_win)) {
+        nextStats[mKey].wins += 1;
+        nextStats[mKey].winAttempts += att;
+        if (nextStats[mKey].bestTries === null || att < nextStats[mKey].bestTries) {
+          nextStats[mKey].bestTries = att;
+        }
+      }
+    }
+    baseballState.stats = nextStats;
+    try {
+      const uid = hub.getCurrentUser()?.id;
+      if (uid) localStorage.setItem(hub.getStorageKey("baseball_stats", uid), JSON.stringify(nextStats));
+    } catch (_) {}
+  }
+
+  function generateBaseballSecret(digitsCount, allowDup) {
+    const pool = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+    if (!allowDup) return shuffleArr(pool).slice(0, digitsCount);
+    return Array.from({ length: digitsCount }, () => pool[Math.floor(Math.random() * pool.length)]);
+  }
+
+  function evaluateBaseballGuess(guessArr, secretArr) {
+    let strikes = 0;
+    const secretRem = [];
+    const guessRem = [];
+
+    for (let i = 0; i < secretArr.length; i++) {
+      if (guessArr[i] === secretArr[i]) strikes++;
+      else {
+        secretRem.push(secretArr[i]);
+        guessRem.push(guessArr[i]);
+      }
+    }
+
+    let balls = 0;
+    const freq = {};
+    for (const ch of secretRem) freq[ch] = (freq[ch] || 0) + 1;
+    for (const ch of guessRem) {
+      if (freq[ch] > 0) {
+        balls++;
+        freq[ch]--;
+      }
+    }
+    return { strikes, balls };
+  }
+
+  function createFreshBaseballGame(
+    digitsCount = baseballState.digitsCount,
+    allowDup = baseballState.allowDuplicates,
+    shouldPersist = true,
+    shouldRender = true
+  ) {
+    baseballState.digitsCount = digitsCount;
+    baseballState.allowDuplicates = allowDup;
+    baseballState.secret = generateBaseballSecret(digitsCount, allowDup);
+    baseballState.currentInput = [];
+    baseballState.history = [];
+    baseballState.gameOver = false;
+    baseballState.won = false;
+    baseballState.updatedAt = Date.now();
+
+    if (shouldRender && hub.pageType === "baseball") renderBaseballAll();
+    if (shouldPersist) hub.persistActiveBundle();
+  }
+
+  function shakeBaseballSlots() {
+    const slots = document.getElementById("bb-current-slots");
+    if (!slots) return;
+    slots.classList.remove("row-shake");
+    void slots.offsetWidth;
+    slots.classList.add("row-shake");
+  }
+
+  function appendBaseballDigit(digit) {
+    if (baseballState.gameOver || hub.pageType !== "baseball") return;
+    if (baseballState.currentInput.length >= baseballState.digitsCount) {
+      shakeBaseballSlots();
+      hub.showToast(`${baseballState.digitsCount}자리 모두 입력되었습니다.`);
+      return;
+    }
+    if (!baseballState.allowDuplicates && baseballState.currentInput.includes(digit)) {
+      shakeBaseballSlots();
+      hub.showToast("중복 불가 모드에서는 같은 숫자를 두 번 쓸 수 없습니다.");
+      return;
+    }
+    baseballState.currentInput.push(digit);
+    renderBaseballSlots();
+    renderBaseballKeypad();
+  }
+
+  function deleteBaseballDigit() {
+    if (baseballState.gameOver || baseballState.currentInput.length === 0) return;
+    baseballState.currentInput.pop();
+    renderBaseballSlots();
+    renderBaseballKeypad();
+  }
+
+  async function recordBaseballOutcome(won) {
+    const mKey = getBaseballModeKey();
+    const maxTries = BASEBALL_MODES[mKey].maxTries;
+    const att = won ? baseballState.history.length : maxTries;
+
+    baseballState.stats[mKey].played += 1;
+    if (won) {
+      baseballState.stats[mKey].wins += 1;
+      baseballState.stats[mKey].winAttempts += att;
+      if (baseballState.stats[mKey].bestTries === null || att < baseballState.stats[mKey].bestTries) {
+        baseballState.stats[mKey].bestTries = att;
+      }
+    }
+
+    try {
+      const uid = hub.getCurrentUser()?.id;
+      if (uid) localStorage.setItem(hub.getStorageKey("baseball_stats", uid), JSON.stringify(baseballState.stats));
+    } catch (_) {}
+
+    await hub.insertRecordToSupabase({
+      game_type: "baseball",
+      mode: mKey,
+      target_word: baseballState.secret.join(""),
+      attempts: att,
+      is_win: won
+    });
+  }
+
+  function openBaseballResultModal() {
+    const mKey = getBaseballModeKey();
+    const st = baseballState.stats[mKey];
+    const maxTries = BASEBALL_MODES[mKey].maxTries;
+
+    document.getElementById("result-emoji").textContent = baseballState.won ? "🏆" : "⚾";
+    document.getElementById("result-title").textContent = baseballState.won
+      ? `${baseballState.history.length}회 만에 홈런!`
+      : "기회를 모두 소진했습니다";
+    document.getElementById("result-subtitle").textContent = baseballState.won
+      ? `${BASEBALL_MODES[mKey].label} 숫자야구를 클리어했습니다.`
+      : `총 ${maxTries}번의 시도가 끝났습니다.`;
+
+    const box = document.getElementById("result-extra-box");
+    if (box) {
+      box.classList.remove("hidden");
+      box.innerHTML = `<div class="text-xs text-zinc-400 mb-1">정답 숫자</div><div class="text-2xl font-black tracking-widest text-emerald-400">${baseballState.secret.join(" ")}</div>`;
+    }
+
+    document.getElementById("res-lbl1").textContent = "승수";
+    document.getElementById("res-col1").textContent = `${st.wins}승`;
+    document.getElementById("res-lbl2").textContent = "승률";
+    document.getElementById("res-col2").textContent = `${hub.getWinRate(st.wins, st.played)}%`;
+    document.getElementById("res-lbl3").textContent = "최소 시도";
+    document.getElementById("res-col3").textContent = st.bestTries !== null ? `${st.bestTries}회` : "-회";
+
+    const nextBtn = document.getElementById("btn-modal-next");
+    if (nextBtn) {
+      nextBtn.textContent = "다음 게임";
+      nextBtn.onclick = () => {
+        hub.closeAllModals();
+        createFreshBaseballGame(baseballState.digitsCount, baseballState.allowDuplicates, true, true);
+      };
+    }
+    document.getElementById("modal-result")?.classList.remove("hidden");
+  }
+
+  async function submitBaseballGuess() {
+    if (baseballState.gameOver || hub.pageType !== "baseball") return;
+    if (baseballState.currentInput.length !== baseballState.digitsCount) {
+      shakeBaseballSlots();
+      hub.showToast(`${baseballState.digitsCount}자리 숫자를 모두 입력해 주세요.`);
+      return;
+    }
+
+    const guessArr = [...baseballState.currentInput];
+    const { strikes, balls } = evaluateBaseballGuess(guessArr, baseballState.secret);
+    baseballState.history.push({ guess: guessArr, s: strikes, b: balls });
+    baseballState.currentInput = [];
+    baseballState.updatedAt = Date.now();
+
+    const maxTries = BASEBALL_MODES[getBaseballModeKey()].maxTries;
+    const isWin = strikes === baseballState.digitsCount;
+    const isLoss = !isWin && baseballState.history.length >= maxTries;
+
+    if (isWin || isLoss) {
+      baseballState.gameOver = true;
+      baseballState.won = isWin;
+      renderBaseballAll();
+      await recordBaseballOutcome(isWin);
+      await hub.persistActiveBundle();
+      setTimeout(() => openBaseballResultModal(), 240);
+      return;
+    }
+
+    renderBaseballAll();
+    hub.persistActiveBundle();
+  }
+
+  function renderBaseballStatusBar() {
+    if (hub.pageType !== "baseball") return;
+    document.querySelectorAll(".digits-btn").forEach((btn) => {
+      const active = Number(btn.dataset.digits) === baseballState.digitsCount;
+      btn.className = active
+        ? "digits-btn px-2 py-1 rounded-lg font-bold transition bg-zinc-700 text-white whitespace-nowrap"
+        : "digits-btn px-2 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white whitespace-nowrap";
+    });
+
+    const dupBtn = document.getElementById("btn-bb-dup-toggle");
+    if (dupBtn) {
+      dupBtn.textContent = baseballState.allowDuplicates ? "중복 허용" : "중복 불가";
+      dupBtn.className = baseballState.allowDuplicates
+        ? "px-2 py-1 rounded-xl bg-amber-500/20 border border-amber-500/50 text-amber-300 font-bold whitespace-nowrap"
+        : "px-2 py-1 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white font-bold whitespace-nowrap";
+    }
+
+    const mKey = getBaseballModeKey();
+    const maxTries = BASEBALL_MODES[mKey].maxTries;
+    const left = Math.max(0, maxTries - baseballState.history.length);
+    const badge = document.getElementById("bb-tries-badge");
+    if (badge) {
+      badge.textContent = `기회 ${left}/${maxTries}`;
+      badge.className = left <= 2
+        ? "px-2 py-1 rounded-lg bg-rose-950/80 border border-rose-500/50 text-rose-300 text-[11px] font-bold tabular-nums whitespace-nowrap shrink-0"
+        : "px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-emerald-400 text-[11px] font-bold tabular-nums whitespace-nowrap shrink-0";
+    }
+
+    const st = baseballState.stats[mKey];
+    const hintEl = document.getElementById("bb-input-hint");
+    if (hintEl) {
+      hintEl.textContent = `0~9 숫자 ${baseballState.digitsCount}개 (${baseballState.allowDuplicates ? "중복 가능" : "서로 다른 숫자"})`;
+    }
+    const miniEl = document.getElementById("bb-record-mini");
+    if (miniEl) {
+      miniEl.textContent = `${st.wins}승 · ${st.played}전`;
+    }
+  }
+
+  function renderBaseballSlots() {
+    const wrap = document.getElementById("bb-current-slots");
+    if (!wrap) return;
+    wrap.className = baseballState.digitsCount === 4
+      ? "grid grid-cols-4 gap-2 max-w-[300px] mx-auto"
+      : "grid grid-cols-3 gap-2 max-w-[240px] mx-auto";
+    wrap.innerHTML = "";
+
+    for (let i = 0; i < baseballState.digitsCount; i++) {
+      const ch = baseballState.currentInput[i] || "";
+      const box = document.createElement("div");
+      box.className = ch
+        ? "h-12 sm:h-14 rounded-xl bg-zinc-800 border-2 border-emerald-500/80 flex items-center justify-center text-2xl font-black text-white"
+        : "h-12 sm:h-14 rounded-xl bg-zinc-950 border-2 border-zinc-800 flex items-center justify-center text-2xl font-black text-zinc-600";
+      box.textContent = ch || "·";
+      wrap.appendChild(box);
+    }
+  }
+
+  function renderBaseballHistory() {
+    const list = document.getElementById("bb-history-list");
+    if (!list) return;
+    if (baseballState.history.length === 0) {
+      list.innerHTML = `
+        <div class="h-full flex items-center justify-center text-xs text-zinc-600 py-6">
+          첫 숫자를 조합해 입력 확인을 눌러 보세요.
+        </div>
+      `;
+      return;
+    }
+
+    list.innerHTML = "";
+    baseballState.history.forEach((item, idx) => {
+      const row = document.createElement("div");
+      row.className = "flex items-center justify-between gap-2 bg-zinc-900 border border-zinc-800/90 rounded-xl px-3 py-2";
+      const isOut = item.s === 0 && item.b === 0;
+      const isHomerun = item.s === baseballState.digitsCount;
+
+      let badgeHtml = "";
+      if (isHomerun) {
+        badgeHtml = `<span class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-black text-xs">${item.s}S 홈런!</span>`;
+      } else if (isOut) {
+        badgeHtml = `<span class="px-2.5 py-1 rounded-lg bg-zinc-800 text-zinc-400 font-black text-xs">OUT</span>`;
+      } else {
+        badgeHtml = `
+          <div class="flex items-center gap-1.5 font-black text-xs">
+            ${item.s > 0 ? `<span class="px-2 py-1 rounded-lg bg-emerald-600/25 text-emerald-300 border border-emerald-500/40">${item.s}S</span>` : ""}
+            ${item.b > 0 ? `<span class="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40">${item.b}B</span>` : ""}
+          </div>
+        `;
+      }
+
+      row.innerHTML = `
+        <div class="flex items-center gap-2.5">
+          <span class="text-[11px] font-bold text-zinc-500 w-6 tabular-nums">#${idx + 1}</span>
+          <span class="text-base sm:text-lg font-black tracking-[0.25em] text-white">${item.guess.join("")}</span>
+        </div>
+        ${badgeHtml}
+      `;
+      list.appendChild(row);
+    });
+    list.scrollTop = list.scrollHeight;
+  }
+
+  function renderBaseballKeypad() {
+    const full = baseballState.currentInput.length >= baseballState.digitsCount;
+    document.querySelectorAll(".bb-num-key").forEach((btn) => {
+      const d = btn.dataset.num;
+      const usedInNonDup = !baseballState.allowDuplicates && baseballState.currentInput.includes(d);
+      const disabled = baseballState.gameOver || full || usedInNonDup;
+      btn.disabled = disabled;
+      btn.className = disabled
+        ? "bb-num-key h-11 rounded-xl bg-zinc-900 font-black text-base text-zinc-600 border border-zinc-800/70 opacity-45 cursor-not-allowed"
+        : "bb-num-key h-11 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 font-black text-base text-white border border-zinc-700";
+    });
+  }
+
+  function renderBaseballAll() {
+    renderBaseballStatusBar();
+    renderBaseballSlots();
+    renderBaseballHistory();
+    renderBaseballKeypad();
+  }
+
+  function applySavedBaseballState(saved) {
+    if (saved?.secret?.length >= 3) {
+      Object.assign(baseballState, {
+        digitsCount: saved.digitsCount || 3,
+        allowDuplicates: Boolean(saved.allowDuplicates),
+        secret: saved.secret,
+        currentInput: [],
+        history: Array.isArray(saved.history) ? saved.history : [],
+        gameOver: Boolean(saved.gameOver),
+        won: Boolean(saved.won),
+        updatedAt: hub.parseTs(saved.updatedAt) || Date.now()
+      });
+    } else {
+      createFreshBaseballGame(3, false, false, false);
+    }
+  }
+
+  function bindBaseballPageEvents() {
+    if (hub.pageType !== "baseball") return;
+    document.querySelectorAll(".digits-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextDigits = Number(btn.dataset.digits);
+        if (nextDigits === baseballState.digitsCount && !baseballState.gameOver && baseballState.history.length === 0) return;
+        hub.runWithForfeitGuard(
+          async () => createFreshBaseballGame(nextDigits, baseballState.allowDuplicates, true, true),
+          `숫자야구에서 <strong>${baseballState.history.length}번</strong> 투구한 판이 있습니다. 계속하면 현재 판은 <strong>패배</strong>로 기록됩니다.`
+        );
+      });
+    });
+
+    document.getElementById("btn-bb-dup-toggle")?.addEventListener("click", () => {
+      const nextDup = !baseballState.allowDuplicates;
+      hub.runWithForfeitGuard(
+        async () => {
+          createFreshBaseballGame(baseballState.digitsCount, nextDup, true, true);
+          hub.showToast(nextDup ? "중복 허용 모드로 시작합니다." : "중복 불가 모드로 시작합니다.");
+        },
+        `숫자야구에서 <strong>${baseballState.history.length}번</strong> 투구한 판이 있습니다. 계속하면 현재 판은 <strong>패배</strong>로 기록됩니다.`
+      );
+    });
+
+    document.querySelectorAll(".bb-num-key").forEach((btn) => {
+      btn.addEventListener("click", () => appendBaseballDigit(btn.dataset.num));
+    });
+    document.getElementById("btn-bb-backspace")?.addEventListener("click", deleteBaseballDigit);
+    document.getElementById("btn-bb-submit")?.addEventListener("click", submitBaseballGuess);
+
+    document.addEventListener("keydown", (e) => {
+      if (hub.pageType !== "baseball") return;
+      if (!document.getElementById("modal-forfeit")?.classList.contains("hidden")) return;
+      if (!document.getElementById("modal-result")?.classList.contains("hidden")) return;
+      if (!document.getElementById("modal-help")?.classList.contains("hidden")) return;
+      if (!document.getElementById("modal-stats")?.classList.contains("hidden")) return;
+
+      if (e.key >= "0" && e.key <= "9") {
+        e.preventDefault();
+        appendBaseballDigit(e.key);
+      } else if (e.key === "Backspace" || e.key === "Delete") {
+        e.preventDefault();
+        deleteBaseballDigit();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        submitBaseballGuess();
+      }
+    });
+  }
+
+  bindBaseballPageEvents();
+
+  hub.registerGame("baseball", {
+    onUserDataLoaded({ userId, records, savedGame }) {
+      try {
+        const raw = localStorage.getItem(hub.getStorageKey("baseball_stats", userId));
+        if (raw) baseballState.stats = { ...createBaseballStats(), ...JSON.parse(raw) };
+      } catch (_) {}
+      const bRecs = (records || []).filter((r) => r.game_type === "baseball");
+      if (bRecs.length > 0) rebuildStatsFromRecords(bRecs);
+      applySavedBaseballState(savedGame);
     },
-    sudoku: {
-      filters: [
-        { id: "all", label: "종합" },
-        { id: "easy", label: "쉬움" },
-        { id: "medium", label: "보통" },
-        { id: "hard", label: "어려움" }
-      ],
-      sorts: [
-        { id: "wins", label: "승수 순" },
-        { id: "winrate", label: "승률 순" },
-        { id: "fastest", label: "최단시간 순" },
-        { id: "avg_time", label: "평균시간 순" }
-      ],
-      matchFilter: (r, fid) => String(r.mode) === fid
+    applySavedState: applySavedBaseballState,
+    getSnapshot() {
+      return {
+        digitsCount: baseballState.digitsCount,
+        allowDuplicates: baseballState.allowDuplicates,
+        secret: baseballState.secret,
+        history: baseballState.history,
+        gameOver: baseballState.gameOver,
+        won: baseballState.won,
+        updatedAt: baseballState.updatedAt
+      };
     },
-    baseball: {
-      filters: [
+    updateLobbyBadge(saved) {
+      const badge = document.getElementById("lobby-baseball-status");
+      if (!badge) return;
+      const st = saved || baseballState;
+      const mKey = `${st.digitsCount || 3}_${st.allowDuplicates ? "dup" : "nodup"}`;
+      const bbLabel = BASEBALL_MODES[mKey]?.label || "3자리";
+      if (!st.gameOver && Array.isArray(st.history) && st.history.length > 0) {
+        badge.textContent = `진행 중 (${bbLabel} · ${st.history.length}회)`;
+        badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-amber-500/25 text-amber-300 font-bold mb-1.5";
+      } else {
+        badge.textContent = `새 판 (${bbLabel})`;
+        badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5";
+      }
+    },
+    renderAll: renderBaseballAll,
+    needsForfeit() {
+      return !baseballState.gameOver && baseballState.history.length >= 1;
+    },
+    getForfeitMessage(actionLabel) {
+      return `숫자야구에서 <strong>${baseballState.history.length}번</strong> 투구한 판이 있습니다. ${actionLabel}하면 현재 판은 <strong>패배</strong>로 기록됩니다.`;
+    },
+    async onForfeitConfirmed() {
+      baseballState.gameOver = true;
+      baseballState.won = false;
+      await recordBaseballOutcome(false);
+    },
+    async startNewGame() {
+      createFreshBaseballGame(baseballState.digitsCount, baseballState.allowDuplicates, true, true);
+    },
+    getHelpContent() {
+      return {
+        title: "숫자야구 규칙",
+        html: `
+          <p>숨겨진 <strong>3자리(8회)</strong> 또는 <strong>4자리(10회)</strong> 숫자를 맞히는 추리 게임입니다.</p>
+          <p><strong>스트라이크(S):</strong> 숫자와 자릿수가 모두 일치 · <strong>볼(B):</strong> 숫자는 포함되지만 자릿수가 다름 · <strong>OUT:</strong> 일치하는 숫자 없음</p>
+          <p><strong>중복 불가</strong> 모드에서는 같은 숫자를 한 조합에 두 번 넣을 수 없습니다.</p>
+        `
+      };
+    },
+    renderMyStats({ nickname, records, getWinRate }) {
+      const bRecs = (records || []).filter((r) => r.game_type === "baseball");
+      if (bRecs.length > 0) rebuildStatsFromRecords(bRecs);
+      const keys = ["3_nodup", "3_dup", "4_nodup", "4_dup"];
+      const totalWins = keys.reduce((a, k) => a + (baseballState.stats[k]?.wins || 0), 0);
+      const totalPlayed = keys.reduce((a, k) => a + (baseballState.stats[k]?.played || 0), 0);
+      const totalWinAtt = keys.reduce((a, k) => a + (baseballState.stats[k]?.winAttempts || 0), 0);
+      const avgWinAtt = totalWins > 0 ? (totalWinAtt / totalWins).toFixed(1) : "0.0";
+
+      document.getElementById("stats-modal-title").textContent = "숫자야구 전적 및 랭킹";
+      document.getElementById("stats-user-label").textContent = `${nickname} · 총 ${totalPlayed}전 ${totalWins}승`;
+      document.getElementById("st-wins").textContent = `${totalWins}승`;
+      document.getElementById("st-winrate").textContent = `${getWinRate(totalWins, totalPlayed)}%`;
+      document.getElementById("st-metric3-lbl").textContent = "승리 평균";
+      document.getElementById("st-metric3").textContent = `${avgWinAtt}회`;
+      document.getElementById("st-metric4-lbl").textContent = "총 판수";
+      document.getElementById("st-metric4").textContent = `${totalPlayed}전`;
+
+      const subCards = document.getElementById("stats-sub-cards");
+      if (subCards) {
+        subCards.className = "grid grid-cols-2 gap-2 mb-3 text-xs";
+        subCards.innerHTML = "";
+        keys.forEach((k) => {
+          const s = baseballState.stats[k] || { played: 0, wins: 0, winAttempts: 0, bestTries: null };
+          const mAvg = s.wins > 0 ? (s.winAttempts / s.wins).toFixed(1) : "-";
+          const el = document.createElement("div");
+          el.className = "bg-zinc-950 border border-zinc-800 rounded-xl p-2.5 text-center";
+          el.innerHTML = `
+            <div class="font-black text-amber-400 mb-1">${BASEBALL_MODES[k].label}</div>
+            <div class="text-white font-bold">${s.wins}승 / ${s.played}전 (${getWinRate(s.wins, s.played)}%)</div>
+            <div class="text-[11px] text-zinc-400 mt-0.5">평균 ${mAvg}회 · 최소 ${s.bestTries !== null ? s.bestTries + "회" : "-"}</div>
+          `;
+          subCards.appendChild(el);
+        });
+      }
+      document.getElementById("word-dist-wrap")?.classList.add("hidden");
+    },
+    getRankingFilters() {
+      return [
         { id: "all", label: "종합" },
         { id: "3_nodup", label: "3자리" },
         { id: "4_nodup", label: "4자리" },
         { id: "dup_all", label: "중복전용" }
-      ],
-      sorts: [
+      ];
+    },
+    matchRankingFilter(record, filterId) {
+      if (filterId === "dup_all") return String(record.mode).endsWith("_dup");
+      return String(record.mode) === filterId;
+    },
+    getRankingSorts() {
+      return [
         { id: "wins", label: "승수 순" },
         { id: "winrate", label: "승률 순" },
         { id: "avg", label: "평균시도 순" }
-      ],
-      matchFilter: (r, fid) => {
-        if (fid === "dup_all") return String(r.mode).endsWith("_dup");
-        return String(r.mode) === fid;
-      }
-    },
-    nonogram: {
-      filters: [
-        { id: "all", label: "종합" },
-        { id: "easy", label: "5×5" },
-        { id: "medium", label: "10×10" },
-        { id: "hard", label: "15×15" }
-      ],
-      sorts: [
-        { id: "wins", label: "승수 순" },
-        { id: "winrate", label: "승률 순" },
-        { id: "fastest", label: "최단시간 순" },
-        { id: "avg_time", label: "평균시간 순" }
-      ],
-      matchFilter: (r, fid) => String(r.mode) === fid
+      ];
     }
-  };
-
-  const hubState = {
-    currentUser: null,
-    pendingAction: null,
-    cachedAllRecords: [],
-    activeBundle: {
-      updatedAt: 0,
-      word: null,
-      sudoku: null,
-      baseball: null,
-      nonogram: null
-    },
-    selectedStatsGame: PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE,
-    activeStatsSubTab: "my",
-    rankFilter: "all",
-    rankSort: "wins"
-  };
-
-  function getStorageKey(prefix, userId) {
-    return `hub_${prefix}_v2_${userId || "guest"}`;
-  }
-
-  function getUserDisplayName(user) {
-    if (!user) return "게스트";
-    const meta = user.user_metadata || {};
-    return (
-      meta.full_name ||
-      meta.name ||
-      meta.nickname ||
-      meta.kakao_account?.profile?.nickname ||
-      meta.properties?.nickname ||
-      meta.user_name ||
-      user.email ||
-      "카카오 유저"
-    );
-  }
-
-  function syncUserNameLabels() {
-    const name = getUserDisplayName(hubState.currentUser);
-    const badge = document.getElementById("user-badge-lobby");
-    if (badge) badge.textContent = `${name} 님`;
-    const statsUserLabel = document.getElementById("stats-user-label");
-    if (statsUserLabel && !statsUserLabel.textContent.trim()) {
-      statsUserLabel.textContent = name;
-    }
-  }
-
-  function getWinRate(wins, played) {
-    return played > 0 ? Math.round((wins / played) * 100) : 0;
-  }
-
-  function formatSec(sec) {
-    if (sec === null || sec === undefined || Number.isNaN(Number(sec))) return "--:--";
-    const total = Math.max(0, Math.floor(Number(sec)));
-    return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
-  }
-
-  function parseTs(v) {
-    if (typeof v === "number") return v;
-    if (typeof v === "string") {
-      const d = Date.parse(v);
-      return Number.isNaN(d) ? 0 : d;
-    }
-    return 0;
-  }
-
-  function showToast(msg, duration = 2000) {
-    const wrap = document.getElementById("toast-container");
-    if (!wrap) return;
-    const el = document.createElement("div");
-    el.className = "bg-zinc-100 text-zinc-950 font-bold text-xs sm:text-sm px-4 py-2 rounded-xl shadow-xl transition-all duration-200 text-center";
-    el.textContent = msg;
-    wrap.appendChild(el);
-    setTimeout(() => {
-      el.classList.add("opacity-0", "-translate-y-2");
-      setTimeout(() => el.remove(), 200);
-    }, duration);
-  }
-
-  function registerGame(gameType, hooks) {
-    gameModules[gameType] = hooks || {};
-    if (hubState.currentUser && hubState.activeBundle[gameType] && typeof hooks.applySavedState === "function") {
-      hooks.applySavedState(hubState.activeBundle[gameType]);
-      if (PAGE_TYPE === gameType && typeof hooks.renderAll === "function") {
-        hooks.renderAll();
-      }
-    }
-  }
-
-  async function persistActiveBundle() {
-    if (!hubState.currentUser) return;
-    const nowMs = Date.now();
-    const nextBundle = {
-      updatedAt: nowMs,
-      word: gameModules.word?.getSnapshot ? gameModules.word.getSnapshot() : hubState.activeBundle.word,
-      sudoku: gameModules.sudoku?.getSnapshot ? gameModules.sudoku.getSnapshot() : hubState.activeBundle.sudoku,
-      baseball: gameModules.baseball?.getSnapshot ? gameModules.baseball.getSnapshot() : hubState.activeBundle.baseball,
-      nonogram: gameModules.nonogram?.getSnapshot ? gameModules.nonogram.getSnapshot() : hubState.activeBundle.nonogram
-    };
-
-    ["word", "sudoku", "baseball", "nonogram"].forEach((k) => {
-      if (nextBundle[k] && !nextBundle[k].updatedAt) nextBundle[k].updatedAt = nowMs;
-    });
-
-    hubState.activeBundle = nextBundle;
-
-    try {
-      localStorage.setItem(getStorageKey("active_bundle", hubState.currentUser.id), JSON.stringify(nextBundle));
-    } catch (_) {}
-
-    if (sb) {
-      const { error } = await sb.from("active_games").upsert({
-        user_id: hubState.currentUser.id,
-        game_state: nextBundle,
-        updated_at: new Date(nowMs).toISOString()
-      }, { onConflict: "user_id" });
-      if (error) console.warn("active_games 저장 실패:", error.message);
-    }
-
-    refreshLobbyBadges();
-  }
-
-  async function insertRecordToSupabase(payload) {
-    if (!sb || !hubState.currentUser) return;
-    const { error } = await sb.from("game_records").insert({
-      user_id: hubState.currentUser.id,
-      player_name: getUserDisplayName(hubState.currentUser),
-      ...payload
-    });
-    if (error) {
-      console.warn("game_records 저장 실패:", error.message);
-      showToast("DB 기록 저장에 실패했습니다.");
-      return;
-    }
-    const { data: recData } = await sb
-      .from("game_records")
-      .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, created_at")
-      .order("created_at", { ascending: true });
-    if (Array.isArray(recData)) {
-      hubState.cachedAllRecords = recData;
-    }
-  }
-
-  function refreshLobbyBadges() {
-    if (PAGE_TYPE !== "lobby") return;
-    Object.entries(gameModules).forEach(([gType, mod]) => {
-      if (typeof mod.updateLobbyBadge === "function") {
-        mod.updateLobbyBadge(hubState.activeBundle[gType]);
-      }
-    });
-  }
-
-  async function loadCloudDataForUser(userId) {
-    if (sb) {
-      const { data: recData } = await sb
-        .from("game_records")
-        .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, created_at")
-        .order("created_at", { ascending: true });
-
-      if (Array.isArray(recData)) {
-        hubState.cachedAllRecords = recData;
-      }
-    }
-
-    let localBundle = null;
-    try {
-      const raw = localStorage.getItem(getStorageKey("active_bundle", userId));
-      if (raw) localBundle = JSON.parse(raw);
-    } catch (_) {}
-
-    let cloudBundle = null;
-    let cloudTs = 0;
-    if (sb) {
-      const { data: ag } = await sb
-        .from("active_games")
-        .select("game_state, updated_at")
-        .eq("user_id", userId)
-        .maybeSingle();
-      if (ag?.game_state) {
-        cloudBundle = ag.game_state;
-        cloudTs = parseTs(ag.updated_at);
-      }
-    }
-
-    const bLocalTs = localBundle ? parseTs(localBundle.updatedAt) : 0;
-    const bCloudTs = cloudBundle ? Math.max(parseTs(cloudBundle.updatedAt), cloudTs) : 0;
-    const chosen = (cloudBundle && (!localBundle || bCloudTs >= bLocalTs)) ? cloudBundle : localBundle;
-
-    hubState.activeBundle = {
-      updatedAt: parseTs(chosen?.updatedAt) || Date.now(),
-      word: chosen?.word || null,
-      sudoku: chosen?.sudoku || null,
-      baseball: chosen?.baseball || null,
-      nonogram: chosen?.nonogram || null
-    };
-
-    Object.entries(gameModules).forEach(([gType, mod]) => {
-      if (typeof mod.onUserDataLoaded === "function") {
-        mod.onUserDataLoaded({
-          userId,
-          records: hubState.cachedAllRecords.filter((r) => r.user_id === userId),
-          savedGame: hubState.activeBundle[gType] || null
-        });
-      } else if (typeof mod.applySavedState === "function" && hubState.activeBundle[gType]) {
-        mod.applySavedState(hubState.activeBundle[gType]);
-      }
-    });
-
-    refreshLobbyBadges();
-    await persistActiveBundle();
-  }
-
-  function closeAllModals() {
-    ["modal-forfeit", "modal-result", "modal-help", "modal-stats"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.classList.add("hidden");
-    });
-  }
-
-  function runWithForfeitGuard(actionFn, messageHtml) {
-    const mod = gameModules[PAGE_TYPE];
-    if (mod && typeof mod.needsForfeit === "function" && mod.needsForfeit()) {
-      hubState.pendingAction = async () => {
-        if (typeof mod.onForfeitConfirmed === "function") {
-          await mod.onForfeitConfirmed();
-        }
-        await actionFn();
-      };
-      const descEl = document.getElementById("forfeit-desc");
-      if (descEl && messageHtml) descEl.innerHTML = messageHtml;
-      document.getElementById("modal-forfeit")?.classList.remove("hidden");
-      return;
-    }
-    actionFn();
-  }
-
-  function navigateToPage(targetUrl) {
-    const mod = gameModules[PAGE_TYPE];
-    const msg = typeof mod?.getForfeitMessage === "function"
-      ? mod.getForfeitMessage("이동")
-      : "진행 중인 판이 있습니다. 이동하면 현재 판은 <strong>패배</strong>로 기록됩니다.";
-    runWithForfeitGuard(async () => {
-      location.href = targetUrl;
-    }, msg);
-  }
-
-  function renderHelpModalContent(gameKey) {
-    const tabsWrap = document.getElementById("help-game-tabs");
-    const title = document.getElementById("help-title");
-    const body = document.getElementById("help-body");
-    if (!tabsWrap || !title || !body) return;
-
-    const tabItems = [
-      { id: "lobby", label: "전체 안내" },
-      { id: "word", label: "단어추리" },
-      { id: "sudoku", label: "스도쿠" },
-      { id: "baseball", label: "숫자야구" },
-      { id: "nonogram", label: "노노그램" }
-    ];
-
-    tabsWrap.className = "grid grid-cols-5 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[10px] sm:text-xs font-extrabold";
-    tabsWrap.innerHTML = "";
-    tabItems.forEach((t) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = t.id === gameKey
-        ? "py-1.5 rounded-lg bg-zinc-700 text-white transition whitespace-nowrap"
-        : "py-1.5 rounded-lg text-zinc-400 hover:text-white transition whitespace-nowrap";
-      btn.textContent = t.label;
-      btn.addEventListener("click", () => renderHelpModalContent(t.id));
-      tabsWrap.appendChild(btn);
-    });
-
-    if (gameKey === "lobby") {
-      title.textContent = "미니게임 허브 안내";
-      body.innerHTML = `
-        <p><strong>단어추리:</strong> 6번 안에 두 글자 한국어 명사의 자모 배열을 맞히는 추리 게임입니다.</p>
-        <p><strong>스도쿠:</strong> 9×9 보드에 1~9 숫자를 채우는 퍼즐로, 실수 3회 제한과 난이도별 기록 경쟁을 지원합니다.</p>
-        <p><strong>숫자야구:</strong> 3자리·4자리 숫자의 스트라이크(S)·볼(B) 단서로 정답을 추리합니다.</p>
-        <p><strong>노노그램:</strong> 가로·세로 숫자 힌트로 칸을 칠하거나 X 표시해 그림을 완성하는 논리 퍼즐입니다.</p>
-        <p>진행 중인 판은 자동 저장되며, 1회 이상 진행한 판을 중간에 이동·초기화하면 패배로 기록됩니다.</p>
-      `;
-    } else if (typeof gameModules[gameKey]?.getHelpContent === "function") {
-      const helpData = gameModules[gameKey].getHelpContent();
-      title.textContent = helpData.title;
-      body.innerHTML = helpData.html;
-    }
-  }
-
-  function openHelpModal() {
-    renderHelpModalContent(PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE);
-    document.getElementById("modal-help")?.classList.remove("hidden");
-  }
-
-  function getUserRecordsByType(gType) {
-    const uid = hubState.currentUser?.id;
-    if (!uid) return [];
-    return hubState.cachedAllRecords.filter((r) => {
-      if (r.user_id !== uid) return false;
-      if (gType === "lobby") return true;
-      return (r.game_type || "word") === gType;
-    });
-  }
-
-  function renderMyStatsPanel(gType) {
-    const nickname = getUserDisplayName(hubState.currentUser);
-    const subCards = document.getElementById("stats-sub-cards");
-    const distWrap = document.getElementById("word-dist-wrap");
-    const userLabelEl = document.getElementById("stats-user-label");
-    if (userLabelEl) userLabelEl.textContent = nickname;
-    if (!subCards || !distWrap) return;
-
-    const records = getUserRecordsByType(gType);
-
-    if (typeof gameModules[gType]?.renderMyStats === "function") {
-      gameModules[gType].renderMyStats({
-        nickname,
-        records,
-        getWinRate,
-        formatSec,
-        onJumpGame: (targetGame) => selectStatsGameTab(targetGame)
-      });
-      return;
-    }
-
-    const totalPlayed = records.length;
-    const totalWins = records.filter((r) => Boolean(r.is_win)).length;
-    const wRecs = records.filter((r) => (r.game_type || "word") === "word");
-    const sRecs = records.filter((r) => r.game_type === "sudoku");
-    const bRecs = records.filter((r) => r.game_type === "baseball");
-    const nRecs = records.filter((r) => r.game_type === "nonogram");
-
-    const wWins = wRecs.filter((r) => Boolean(r.is_win)).length;
-    const sWins = sRecs.filter((r) => Boolean(r.is_win)).length;
-    const bWins = bRecs.filter((r) => Boolean(r.is_win)).length;
-    const nWins = nRecs.filter((r) => Boolean(r.is_win)).length;
-
-    document.getElementById("stats-modal-title").textContent = "전체 게임 전적 및 랭킹";
-    if (userLabelEl) userLabelEl.textContent = `${nickname} · 전체 ${totalPlayed}전 ${totalWins}승`;
-    document.getElementById("st-wins").textContent = `${totalWins}승`;
-    document.getElementById("st-winrate").textContent = `${getWinRate(totalWins, totalPlayed)}%`;
-    document.getElementById("st-metric3-lbl").textContent = "총 판수";
-    document.getElementById("st-metric3").textContent = `${totalPlayed}전`;
-    document.getElementById("st-metric4-lbl").textContent = "총 패배";
-    document.getElementById("st-metric4").textContent = `${Math.max(0, totalPlayed - totalWins)}패`;
-
-    subCards.className = "grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 text-xs";
-    subCards.innerHTML = `
-      <button type="button" data-jump-game="word" class="jump-stat-card bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/50 rounded-xl p-2 text-center transition">
-        <div class="font-black text-emerald-400 mb-1">단어추리</div>
-        <div class="text-white font-bold">${wWins}승 / ${wRecs.length}전</div>
-        <div class="text-[11px] text-zinc-400 mt-0.5">승률 ${getWinRate(wWins, wRecs.length)}%</div>
-      </button>
-      <button type="button" data-jump-game="sudoku" class="jump-stat-card bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-sky-500/50 rounded-xl p-2 text-center transition">
-        <div class="font-black text-sky-400 mb-1">스도쿠</div>
-        <div class="text-white font-bold">${sWins}승 / ${sRecs.length}전</div>
-        <div class="text-[11px] text-zinc-400 mt-0.5">승률 ${getWinRate(sWins, sRecs.length)}%</div>
-      </button>
-      <button type="button" data-jump-game="baseball" class="jump-stat-card bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-amber-500/50 rounded-xl p-2 text-center transition">
-        <div class="font-black text-amber-400 mb-1">숫자야구</div>
-        <div class="text-white font-bold">${bWins}승 / ${bRecs.length}전</div>
-        <div class="text-[11px] text-zinc-400 mt-0.5">승률 ${getWinRate(bWins, bRecs.length)}%</div>
-      </button>
-      <button type="button" data-jump-game="nonogram" class="jump-stat-card bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-purple-500/50 rounded-xl p-2 text-center transition">
-        <div class="font-black text-purple-400 mb-1">노노그램</div>
-        <div class="text-white font-bold">${nWins}승 / ${nRecs.length}전</div>
-        <div class="text-[11px] text-zinc-400 mt-0.5">승률 ${getWinRate(nWins, nRecs.length)}%</div>
-      </button>
-    `;
-    subCards.querySelectorAll(".jump-stat-card").forEach((btn) => {
-      btn.addEventListener("click", () => selectStatsGameTab(btn.dataset.jumpGame));
-    });
-    distWrap.classList.add("hidden");
-  }
-
-  function getGameRankingFilters(gType) {
-    if (typeof gameModules[gType]?.getRankingFilters === "function") {
-      return gameModules[gType].getRankingFilters();
-    }
-    return RANKING_DEFAULTS[gType]?.filters || [{ id: "all", label: "종합" }];
-  }
-
-  function getGameRankingSorts(gType) {
-    if (typeof gameModules[gType]?.getRankingSorts === "function") {
-      return gameModules[gType].getRankingSorts();
-    }
-    return RANKING_DEFAULTS[gType]?.sorts || [
-      { id: "wins", label: "승수 순" },
-      { id: "winrate", label: "승률 순" }
-    ];
-  }
-
-  function matchesGameRankingFilter(r, gType, filterId) {
-    if (filterId === "all") return true;
-    if (typeof gameModules[gType]?.matchRankingFilter === "function") {
-      return gameModules[gType].matchRankingFilter(r, filterId);
-    }
-    if (typeof RANKING_DEFAULTS[gType]?.matchFilter === "function") {
-      return RANKING_DEFAULTS[gType].matchFilter(r, filterId);
-    }
-    return String(r.mode) === filterId;
-  }
-
-  function renderRankingControls(gType) {
-    const filterBar = document.getElementById("rank-filter-bar");
-    const sortBar = document.getElementById("rank-sort-bar");
-    if (!filterBar || !sortBar) return;
-
-    if (gType === "lobby") {
-      filterBar.className = "grid grid-cols-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-xs font-extrabold";
-      hubState.rankFilter = "all";
-      filterBar.innerHTML = '<div class="py-1.5 rounded-lg bg-zinc-700 text-white text-center">전체 게임 합산</div>';
-    } else {
-      const filters = getGameRankingFilters(gType);
-      filterBar.className = "flex flex-wrap gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-[11px] sm:text-xs font-extrabold";
-      if (!filters.some((f) => f.id === hubState.rankFilter)) hubState.rankFilter = "all";
-
-      filterBar.innerHTML = "";
-      filters.forEach((f) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = f.id === hubState.rankFilter
-          ? "flex-1 min-w-[56px] py-1.5 px-2 rounded-lg bg-zinc-700 text-white transition whitespace-nowrap"
-          : "flex-1 min-w-[56px] py-1.5 px-2 rounded-lg text-zinc-400 hover:text-white transition whitespace-nowrap";
-        btn.textContent = f.label;
-        btn.addEventListener("click", () => {
-          hubState.rankFilter = f.id;
-          drawRankingForType(gType);
-        });
-        filterBar.appendChild(btn);
-      });
-    }
-
-    const sorts = gType === "lobby"
-      ? [
-          { id: "wins", label: "승수 순" },
-          { id: "winrate", label: "승률 순" }
-        ]
-      : getGameRankingSorts(gType);
-
-    if (!sorts.some((s) => s.id === hubState.rankSort)) hubState.rankSort = "wins";
-
-    sortBar.className = "flex flex-wrap gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 font-extrabold";
-    sortBar.innerHTML = "";
-    sorts.forEach((s) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = s.id === hubState.rankSort
-        ? "px-2 py-1 rounded-lg bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 transition whitespace-nowrap"
-        : "px-2 py-1 rounded-lg text-zinc-400 hover:text-white border border-transparent transition whitespace-nowrap";
-      btn.textContent = s.label;
-      btn.addEventListener("click", () => {
-        hubState.rankSort = s.id;
-        drawRankingForType(gType);
-      });
-      sortBar.appendChild(btn);
-    });
-  }
-
-  function drawRankingForType(gType) {
-    renderRankingControls(gType);
-    const listEl = document.getElementById("ranking-list");
-    if (!listEl) return;
-
-    const filtered = hubState.cachedAllRecords.filter((r) => {
-      const rType = r.game_type || "word";
-      if (gType === "lobby") return true;
-      if (rType !== gType) return false;
-      return matchesGameRankingFilter(r, gType, hubState.rankFilter);
-    });
-
-    const map = new Map();
-    for (const r of filtered) {
-      const uid = r.user_id || "unknown";
-      if (!map.has(uid)) {
-        map.set(uid, {
-          userId: uid,
-          name: r.player_name || (uid === hubState.currentUser?.id ? getUserDisplayName(hubState.currentUser) : `플레이어 ${uid.slice(0, 5)}`),
-          played: 0,
-          wins: 0,
-          totalAttempts: 0,
-          winAttempts: 0,
-          winSecSum: 0,
-          winSecCount: 0,
-          bestSec: null
-        });
-      }
-      const entry = map.get(uid);
-      if (r.player_name) entry.name = r.player_name;
-      entry.played += 1;
-      const att = Number(r.attempts) || 6;
-      entry.totalAttempts += att;
-      if (r.is_win) {
-        entry.wins += 1;
-        entry.winAttempts += att;
-        const sec = Number(r.clear_seconds);
-        if (!Number.isNaN(sec) && sec >= 0) {
-          entry.winSecSum += sec;
-          entry.winSecCount += 1;
-          if (entry.bestSec === null || sec < entry.bestSec) entry.bestSec = sec;
-        }
-      }
-    }
-
-    const items = Array.from(map.values()).map((it) => ({
-      ...it,
-      winRate: getWinRate(it.wins, it.played),
-      avgAttempts: gType === "baseball"
-        ? (it.wins > 0 ? Number((it.winAttempts / it.wins).toFixed(1)) : 99.9)
-        : (it.played > 0 ? Number((it.totalAttempts / it.played).toFixed(1)) : 99.9),
-      avgSec: it.winSecCount > 0 ? Math.round(it.winSecSum / it.winSecCount) : null
-    }));
-
-    items.sort((a, b) => {
-      if (gType === "lobby") {
-        if (hubState.rankSort === "winrate") {
-          if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-          if (b.wins !== a.wins) return b.wins - a.wins;
-          return b.played - a.played;
-        }
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-        return b.played - a.played;
-      }
-
-      if (gType === "sudoku" || gType === "nonogram") {
-        if (hubState.rankSort === "fastest") {
-          const aSec = a.bestSec ?? 999999;
-          const bSec = b.bestSec ?? 999999;
-          if (aSec !== bSec) return aSec - bSec;
-          if (b.wins !== a.wins) return b.wins - a.wins;
-          return b.winRate - a.winRate;
-        }
-        if (hubState.rankSort === "avg_time") {
-          const aAvg = a.avgSec ?? 999999;
-          const bAvg = b.avgSec ?? 999999;
-          if (aAvg !== bAvg) return aAvg - bAvg;
-          if (b.wins !== a.wins) return b.wins - a.wins;
-          return b.winRate - a.winRate;
-        }
-        if (hubState.rankSort === "winrate") {
-          if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-          if (b.wins !== a.wins) return b.wins - a.wins;
-          return (a.bestSec ?? 999999) - (b.bestSec ?? 999999);
-        }
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-        return (a.bestSec ?? 999999) - (b.bestSec ?? 999999);
-      }
-
-      if (hubState.rankSort === "winrate") {
-        if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        return a.avgAttempts - b.avgAttempts;
-      }
-      if (hubState.rankSort === "avg") {
-        if (a.avgAttempts !== b.avgAttempts) return a.avgAttempts - b.avgAttempts;
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        return b.winRate - a.winRate;
-      }
-      if (b.wins !== a.wins) return b.wins - a.wins;
-      if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-      return a.avgAttempts - b.avgAttempts;
-    });
-
-    if (items.length === 0) {
-      listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">기록된 랭킹 데이터가 없습니다.</div>';
-      return;
-    }
-
-    listEl.innerHTML = "";
-    items.forEach((p, idx) => {
-      const isMe = p.userId === hubState.currentUser?.id;
-      const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
-      let rightMain = `${p.wins}승`;
-      let rightColor = "text-white";
-      let subInfo = `${p.played}전 ${p.wins}승 · 승률 ${p.winRate}%`;
-
-      if (gType === "lobby") {
-        if (hubState.rankSort === "winrate") {
-          rightMain = `${p.winRate}%`;
-          rightColor = "text-emerald-400";
-        }
-      } else if (gType === "sudoku" || gType === "nonogram") {
-        subInfo += ` · 최단 ${formatSec(p.bestSec)} · 평균 ${formatSec(p.avgSec)}`;
-        if (hubState.rankSort === "fastest") {
-          rightMain = formatSec(p.bestSec);
-          rightColor = "text-amber-400";
-        } else if (hubState.rankSort === "avg_time") {
-          rightMain = formatSec(p.avgSec);
-          rightColor = "text-sky-400";
-        } else if (hubState.rankSort === "winrate") {
-          rightMain = `${p.winRate}%`;
-          rightColor = "text-emerald-400";
-        }
-      } else {
-        const avgLabel = p.avgAttempts < 90 ? `${p.avgAttempts.toFixed(1)}회` : "-";
-        subInfo += ` · 평균 ${avgLabel}`;
-        if (hubState.rankSort === "winrate") {
-          rightMain = `${p.winRate}%`;
-          rightColor = "text-emerald-400";
-        } else if (hubState.rankSort === "avg") {
-          rightMain = avgLabel;
-          rightColor = "text-amber-400";
-        }
-      }
-
-      const row = document.createElement("div");
-      row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border ${
-        isMe ? "bg-emerald-950/35 border-emerald-600/50" : "bg-zinc-950 border-zinc-800"
-      }`;
-      row.innerHTML = `
-        <div class="flex items-center gap-2.5 min-w-0">
-          <span class="font-black text-sm w-7 text-center shrink-0">${medal}</span>
-          <div class="truncate">
-            <div class="font-extrabold text-white truncate flex items-center gap-1.5">
-              <span>${p.name}</span>
-              ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ""}
-            </div>
-            <div class="text-[11px] text-zinc-400">${subInfo}</div>
-          </div>
-        </div>
-        <div class="text-right shrink-0">
-          <div class="font-black ${rightColor} text-sm">${rightMain}</div>
-          <div class="text-[11px] text-zinc-400">${p.wins}승 / ${p.winRate}%</div>
-        </div>
-      `;
-      listEl.appendChild(row);
-    });
-  }
-
-  async function fetchAndDrawRanking(force = true) {
-    const gType = hubState.selectedStatsGame;
-    const listEl = document.getElementById("ranking-list");
-    if (!sb || !hubState.currentUser) {
-      if (listEl) listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">로그인 후 랭킹을 볼 수 있습니다.</div>';
-      return;
-    }
-    if (force || hubState.cachedAllRecords.length === 0) {
-      if (listEl) listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">랭킹 불러오는 중...</div>';
-      const { data } = await sb
-        .from("game_records")
-        .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds");
-      hubState.cachedAllRecords = data || [];
-    }
-    drawRankingForType(gType);
-  }
-
-  function renderStatsGameTabs() {
-    const wrap = document.getElementById("stats-game-tabs");
-    if (!wrap) return;
-    const items = [
-      { id: "lobby", label: "전체 게임" },
-      { id: "word", label: "단어추리" },
-      { id: "sudoku", label: "스도쿠" },
-      { id: "baseball", label: "숫자야구" },
-      { id: "nonogram", label: "노노그램" }
-    ];
-    wrap.className = "grid grid-cols-5 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[10px] sm:text-xs font-extrabold";
-    wrap.innerHTML = "";
-    items.forEach((it) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = it.id === hubState.selectedStatsGame
-        ? "py-1.5 rounded-lg bg-zinc-700 text-white transition whitespace-nowrap"
-        : "py-1.5 rounded-lg text-zinc-400 hover:text-white transition whitespace-nowrap";
-      btn.textContent = it.label;
-      btn.addEventListener("click", () => selectStatsGameTab(it.id));
-      wrap.appendChild(btn);
-    });
-  }
-
-  function syncStatsSubTabButtons() {
-    const myBtn = document.getElementById("tab-my-stats");
-    const rkBtn = document.getElementById("tab-ranking");
-    if (!myBtn || !rkBtn) return;
-    if (hubState.activeStatsSubTab === "ranking") {
-      rkBtn.className = "py-2 rounded-lg bg-zinc-700 text-white transition";
-      myBtn.className = "py-2 rounded-lg text-zinc-400 hover:text-white transition";
-      document.getElementById("panel-my-stats")?.classList.add("hidden");
-      document.getElementById("panel-ranking")?.classList.remove("hidden");
-    } else {
-      myBtn.className = "py-2 rounded-lg bg-zinc-700 text-white transition";
-      rkBtn.className = "py-2 rounded-lg text-zinc-400 hover:text-white transition";
-      document.getElementById("panel-my-stats")?.classList.remove("hidden");
-      document.getElementById("panel-ranking")?.classList.add("hidden");
-    }
-  }
-
-  async function selectStatsGameTab(gType) {
-    hubState.selectedStatsGame = gType;
-    renderStatsGameTabs();
-    hubState.rankFilter = "all";
-    hubState.rankSort = "wins";
-    document.getElementById("stats-sub-tabs")?.classList.remove("hidden");
-    renderMyStatsPanel(gType);
-    syncStatsSubTabButtons();
-    if (hubState.activeStatsSubTab === "ranking") {
-      await fetchAndDrawRanking(false);
-    }
-  }
-
-  async function openStatsModal() {
-    hubState.activeStatsSubTab = "my";
-    await selectStatsGameTab(PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE);
-    document.getElementById("modal-stats")?.classList.remove("hidden");
-  }
-
-  async function startKakaoSignIn() {
-    const st = document.getElementById("auth-gate-status");
-    if (!sb) {
-      if (st) st.textContent = "Supabase 초기화 실패";
-      return;
-    }
-    if (st) st.textContent = "카카오 로그인으로 이동 중...";
-    const { error } = await sb.auth.signInWithOAuth({
-      provider: "kakao",
-      options: { redirectTo: window.location.origin, scopes: "profile_nickname profile_image" }
-    });
-    if (error && st) st.textContent = "로그인 오류: " + error.message;
-  }
-
-  async function signOutKakao() {
-    if (!sb) return;
-    Object.values(gameModules).forEach((mod) => {
-      if (typeof mod.onBeforeSignOut === "function") mod.onBeforeSignOut();
-    });
-    await sb.auth.signOut();
-    hubState.currentUser = null;
-    hubState.cachedAllRecords = [];
-    closeAllModals();
-    document.getElementById("auth-gate")?.classList.remove("hidden");
-    document.getElementById("app-shell")?.classList.add("hidden");
-    const st = document.getElementById("auth-gate-status");
-    if (st) st.textContent = "로그아웃되었습니다.";
-  }
-
-  function bindCommonEvents() {
-    document.getElementById("btn-gate-kakao-login")?.addEventListener("click", startKakaoSignIn);
-    document.getElementById("btn-kakao-logout")?.addEventListener("click", signOutKakao);
-
-    const homeTarget = PAGE_TYPE === "lobby" ? "./index.html" : "../index.html";
-    const gamePrefix = PAGE_TYPE === "lobby" ? "./games" : ".";
-    document.getElementById("btn-lobby")?.addEventListener("click", () => navigateToPage(homeTarget));
-    document.getElementById("card-select-word")?.addEventListener("click", () => { location.href = `${gamePrefix}/word.html`; });
-    document.getElementById("card-select-sudoku")?.addEventListener("click", () => { location.href = `${gamePrefix}/sudoku.html`; });
-    document.getElementById("card-select-baseball")?.addEventListener("click", () => { location.href = `${gamePrefix}/baseball.html`; });
-    document.getElementById("card-select-nonogram")?.addEventListener("click", () => { location.href = `${gamePrefix}/nonogram.html`; });
-
-    document.getElementById("btn-new-game")?.addEventListener("click", () => {
-      const mod = gameModules[PAGE_TYPE];
-      if (!mod?.startNewGame) return;
-      const msg = typeof mod.getForfeitMessage === "function"
-        ? mod.getForfeitMessage("새 게임")
-        : "진행 중인 판이 있습니다. 새 게임을 시작하면 현재 판은 <strong>패배</strong>로 기록됩니다.";
-      runWithForfeitGuard(async () => {
-        await mod.startNewGame();
-      }, msg);
-    });
-
-    document.getElementById("btn-cancel-forfeit")?.addEventListener("click", () => {
-      hubState.pendingAction = null;
-      document.getElementById("modal-forfeit")?.classList.add("hidden");
-    });
-
-    document.getElementById("btn-confirm-forfeit")?.addEventListener("click", async () => {
-      const act = hubState.pendingAction;
-      hubState.pendingAction = null;
-      document.getElementById("modal-forfeit")?.classList.add("hidden");
-      if (act) await act();
-    });
-
-    document.getElementById("btn-help")?.addEventListener("click", openHelpModal);
-    document.getElementById("btn-close-help")?.addEventListener("click", closeAllModals);
-    document.getElementById("btn-confirm-help")?.addEventListener("click", closeAllModals);
-
-    document.getElementById("btn-stats")?.addEventListener("click", openStatsModal);
-    document.getElementById("btn-close-stats")?.addEventListener("click", closeAllModals);
-    document.getElementById("tab-my-stats")?.addEventListener("click", () => {
-      hubState.activeStatsSubTab = "my";
-      syncStatsSubTabButtons();
-    });
-    document.getElementById("tab-ranking")?.addEventListener("click", async () => {
-      hubState.activeStatsSubTab = "ranking";
-      syncStatsSubTabButtons();
-      await fetchAndDrawRanking(true);
-    });
-    document.getElementById("btn-refresh-ranking")?.addEventListener("click", () => fetchAndDrawRanking(true));
-
-    ["modal-forfeit", "modal-result", "modal-help", "modal-stats"].forEach((id) => {
-      document.getElementById(id)?.addEventListener("click", (e) => {
-        if (e.target.id === id) {
-          if (id === "modal-forfeit") hubState.pendingAction = null;
-          closeAllModals();
-        }
-      });
-    });
-  }
-
-  (async function init() {
-    bindCommonEvents();
-    if (!sb) {
-      const st = document.getElementById("auth-gate-status");
-      if (st) st.textContent = "Supabase 클라이언트가 초기화되지 않았습니다.";
-      return;
-    }
-
-    const handleAuthenticated = async (user) => {
-      hubState.currentUser = user;
-      document.getElementById("auth-gate")?.classList.add("hidden");
-      document.getElementById("app-shell")?.classList.remove("hidden");
-      syncUserNameLabels();
-      await loadCloudDataForUser(user.id);
-      if (PAGE_TYPE !== "lobby" && typeof gameModules[PAGE_TYPE]?.renderAll === "function") {
-        gameModules[PAGE_TYPE].renderAll();
-      }
-    };
-
-    const { data: { session } } = await sb.auth.getSession();
-    if (session?.user) {
-      await handleAuthenticated(session.user);
-    } else {
-      const st = document.getElementById("auth-gate-status");
-      if (st) st.textContent = "카카오 계정으로 로그인 후 게임을 시작할 수 있습니다.";
-    }
-
-    sb.auth.onAuthStateChange(async (_ev, sess) => {
-      if (sess?.user && (!hubState.currentUser || hubState.currentUser.id !== sess.user.id)) {
-        await handleAuthenticated(sess.user);
-      } else if (!sess?.user) {
-        hubState.currentUser = null;
-        Object.values(gameModules).forEach((mod) => {
-          if (typeof mod.onBeforeSignOut === "function") mod.onBeforeSignOut();
-        });
-        document.getElementById("auth-gate")?.classList.remove("hidden");
-        document.getElementById("app-shell")?.classList.add("hidden");
-      }
-    });
-  })();
-
-  window.GameHub = {
-    pageType: PAGE_TYPE,
-    getCurrentUser: () => hubState.currentUser,
-    getStorageKey,
-    getUserDisplayName,
-    getWinRate,
-    formatSec,
-    parseTs,
-    showToast,
-    closeAllModals,
-    runWithForfeitGuard,
-    registerGame,
-    persistActiveBundle,
-    insertRecordToSupabase,
-    getUserRecordsByType
-  };
+  });
 })();
