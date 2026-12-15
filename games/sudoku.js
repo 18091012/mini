@@ -179,7 +179,7 @@
     sudokuState.stats = nextStats;
     try {
       const uid = hub.getCurrentUser()?.id;
-      localStorage.setItem(hub.getStorageKey("sudoku_stats", uid), JSON.stringify(nextStats));
+      if (uid) localStorage.setItem(hub.getStorageKey("sudoku_stats", uid), JSON.stringify(nextStats));
     } catch (_) {}
   }
 
@@ -247,7 +247,7 @@
     }
     try {
       const uid = hub.getCurrentUser()?.id;
-      localStorage.setItem(hub.getStorageKey("sudoku_stats", uid), JSON.stringify(sudokuState.stats));
+      if (uid) localStorage.setItem(hub.getStorageKey("sudoku_stats", uid), JSON.stringify(sudokuState.stats));
     } catch (_) {}
 
     await hub.insertRecordToSupabase({
@@ -686,11 +686,12 @@
     renderMyStats({ nickname, records, getWinRate, formatSec }) {
       const sRecs = (records || []).filter((r) => r.game_type === "sudoku");
       if (sRecs.length > 0) rebuildStatsFromRecords(sRecs);
+
       const allD = ["easy", "medium", "hard"];
-      const totalWins = allD.reduce((a, k) => a + sudokuState.stats[k].wins, 0);
-      const totalPlayed = allD.reduce((a, k) => a + sudokuState.stats[k].played, 0);
-      const totalWinSec = allD.reduce((a, k) => a + (sudokuState.stats[k].winSecSum || 0), 0);
-      const bests = allD.map((k) => sudokuState.stats[k].bestSec).filter((v) => v !== null);
+      const totalWins = allD.reduce((a, k) => a + (sudokuState.stats[k]?.wins || 0), 0);
+      const totalPlayed = allD.reduce((a, k) => a + (sudokuState.stats[k]?.played || 0), 0);
+      const totalWinSec = allD.reduce((a, k) => a + (sudokuState.stats[k]?.winSecSum || 0), 0);
+      const bests = allD.map((k) => sudokuState.stats[k]?.bestSec).filter((v) => v !== null && v !== undefined);
       const bestOverall = bests.length > 0 ? Math.min(...bests) : null;
       const avgOverall = totalWins > 0 ? Math.round(totalWinSec / totalWins) : null;
 
@@ -704,20 +705,23 @@
       document.getElementById("st-metric4").textContent = formatSec(avgOverall);
 
       const subCards = document.getElementById("stats-sub-cards");
-      subCards.className = "grid grid-cols-3 gap-2 mb-4 text-xs";
-      subCards.innerHTML = "";
-      allD.forEach((d) => {
-        const s = sudokuState.stats[d];
-        const dAvg = s.wins > 0 ? Math.round((s.winSecSum || 0) / s.wins) : null;
-        const el = document.createElement("div");
-        el.className = "bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center";
-        el.innerHTML = `
-          <div class="font-black text-sky-400 mb-1">${SUDOKU_DIFF[d].label}</div>
-          <div class="text-white font-bold">${s.wins}승 / ${s.played}전 (${getWinRate(s.wins, s.played)}%)</div>
-          <div class="text-[10px] text-zinc-400 mt-0.5">최단 ${formatSec(s.bestSec)} · 평균 ${formatSec(dAvg)}</div>
-        `;
-        subCards.appendChild(el);
-      });
+      if (subCards) {
+        subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
+        subCards.innerHTML = "";
+        allD.forEach((d) => {
+          const s = sudokuState.stats[d] || { played: 0, wins: 0, bestSec: null, winSecSum: 0 };
+          const dAvg = s.wins > 0 ? Math.round((s.winSecSum || 0) / s.wins) : null;
+          const el = document.createElement("div");
+          el.className = "bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center";
+          el.innerHTML = `
+            <div class="font-black text-sky-400 mb-1">${SUDOKU_DIFF[d].label}</div>
+            <div class="text-white font-bold">${s.wins}승 / ${s.played}전 (${getWinRate(s.wins, s.played)}%)</div>
+            <div class="text-[10px] text-zinc-400 mt-0.5">최단 ${formatSec(s.bestSec)} · 평균 ${formatSec(dAvg)}</div>
+          `;
+          subCards.appendChild(el);
+        });
+      }
+
       document.getElementById("word-dist-wrap")?.classList.add("hidden");
     },
     getRankingFilters() {
