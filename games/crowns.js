@@ -99,6 +99,7 @@
     }
 
     let unassigned = total - n;
+    const maxPerRegion = Math.ceil((total / n) * 1.45);
 
     while (unassigned > 0) {
       const order = Array.from({ length: n }, (_, i) => i)
@@ -107,6 +108,8 @@
 
       for (const id of order) {
         if (frontiers[id].length === 0) continue;
+        if (sizes[id] >= maxPerRegion && unassigned > n) continue;
+
         const pickIdx = Math.floor(Math.random() * frontiers[id].length);
         const cell = frontiers[id][pickIdx];
         const r = Math.floor(cell / n);
@@ -143,15 +146,16 @@
           if (c > 0 && reg[r * n + (c - 1)] !== -1) adjRegs.push(reg[r * n + (c - 1)]);
           if (c < n - 1 && reg[r * n + (c + 1)] !== -1) adjRegs.push(reg[r * n + (c + 1)]);
           if (adjRegs.length > 0) {
-            reg[i] = adjRegs[0];
-            sizes[adjRegs[0]]++;
+            adjRegs.sort((a, b) => sizes[a] - sizes[b]);
+            const targetReg = adjRegs[0];
+            reg[i] = targetReg;
+            sizes[targetReg]++;
             unassigned--;
           }
         }
       }
     }
 
-    // 구역 ID가 0 ~ n-1 범위 내에 정확히 n개 있는지 보장
     const usedIds = new Set(reg);
     if (usedIds.size !== n || reg.some((v) => v < 0 || v >= n)) {
       return null;
@@ -325,7 +329,7 @@
 
   function generateUniqueCrownsPuzzle(n) {
     const startTime = performance.now();
-    const maxTimeMs = n >= 10 ? 900 : 500;
+    const maxTimeMs = n >= 10 ? 1200 : 700;
     let uniqueFallback = null;
 
     while (performance.now() - startTime < maxTimeMs) {
@@ -347,18 +351,9 @@
 
     if (uniqueFallback) return uniqueFallback;
 
-    for (let i = 0; i < 1200; i++) {
-      const solution = generateValidQueenPlacement(n);
-      const regions = generateRegionsFromPlacement(n, solution);
-      if (!regions) continue;
-      if (countSolutions(n, regions, 2) === 1) {
-        return { regions, solution };
-      }
-    }
-
-    // 최후의 수단: 반드시 countSolutions === 1 이 되는 보드만 탐색
+    // 유일해가 나올 때까지 탐색 (무조건 countSolutions === 1인 보드만 반환)
     let guard = 0;
-    while (guard < 5000) {
+    while (guard < 10000) {
       guard++;
       const solution = generateValidQueenPlacement(n);
       const regions = generateRegionsFromPlacement(n, solution);
