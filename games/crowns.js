@@ -150,6 +150,12 @@
         }
       }
     }
+
+    // 구역 ID가 0 ~ n-1 범위 내에 정확히 n개 있는지 보장
+    const usedIds = new Set(reg);
+    if (usedIds.size !== n || reg.some((v) => v < 0 || v >= n)) {
+      return null;
+    }
     return reg;
   }
 
@@ -158,6 +164,8 @@
     for (let i = 0; i < n * n; i++) {
       cellsByRegion[regions[i]].push(i);
     }
+
+    if (cellsByRegion.some((arr) => arr.length === 0)) return 0;
 
     const regionOrder = Array.from({ length: n }, (_, i) => i)
       .sort((a, b) => cellsByRegion[a].length - cellsByRegion[b].length);
@@ -317,12 +325,13 @@
 
   function generateUniqueCrownsPuzzle(n) {
     const startTime = performance.now();
-    const maxTimeMs = n >= 10 ? 600 : 300;
+    const maxTimeMs = n >= 10 ? 900 : 500;
     let uniqueFallback = null;
 
     while (performance.now() - startTime < maxTimeMs) {
       const solution = generateValidQueenPlacement(n);
       const regions = generateRegionsFromPlacement(n, solution);
+      if (!regions) continue;
 
       const counts = new Array(n).fill(0);
       regions.forEach((rg) => counts[rg]++);
@@ -338,16 +347,30 @@
 
     if (uniqueFallback) return uniqueFallback;
 
-    for (let i = 0; i < 600; i++) {
+    for (let i = 0; i < 1200; i++) {
       const solution = generateValidQueenPlacement(n);
       const regions = generateRegionsFromPlacement(n, solution);
+      if (!regions) continue;
+      if (countSolutions(n, regions, 2) === 1) {
+        return { regions, solution };
+      }
+    }
+
+    // 최후의 수단: 반드시 countSolutions === 1 이 되는 보드만 탐색
+    let guard = 0;
+    while (guard < 5000) {
+      guard++;
+      const solution = generateValidQueenPlacement(n);
+      const regions = generateRegionsFromPlacement(n, solution);
+      if (!regions) continue;
       if (countSolutions(n, regions, 2) === 1) {
         return { regions, solution };
       }
     }
 
     const fallbackSolution = generateValidQueenPlacement(n);
-    return { regions: generateRegionsFromPlacement(n, fallbackSolution), solution: fallbackSolution };
+    const fallbackRegions = generateRegionsFromPlacement(n, fallbackSolution) || new Array(n * n).fill(0);
+    return { regions: fallbackRegions, solution: fallbackSolution };
   }
 
   function stopTimer() {
