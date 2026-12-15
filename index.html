@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>미니게임 허브 - 단어추리 · 스도쿠 · 숫자야구</title>
+  <title>미니게임 허브 - 단어추리 · 스도쿠 · 숫자야구 · 노노그램</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -38,7 +38,7 @@
   <div id="auth-gate" class="fixed inset-0 z-50 bg-[#121213] flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
       <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 text-xs font-bold mb-3">
-        단어추리 · 스도쿠 · 숫자야구
+        단어추리 · 스도쿠 · 숫자야구 · 노노그램
       </div>
       <h1 class="text-2xl font-black text-white mb-2">카카오 로그인이 필요합니다</h1>
       <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed mb-5">
@@ -153,16 +153,24 @@
           </div>
         </button>
 
-        <!-- 다음 게임 추가 슬롯 (2xN 확장용) -->
-        <div class="w-full bg-zinc-950/70 border border-dashed border-zinc-800 rounded-2xl p-4 flex flex-col items-center justify-center text-center gap-1.5">
-          <div class="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-500">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
+        <!-- 카드 4: 노노그램 -->
+        <button type="button" id="card-select-nonogram" class="w-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-purple-500/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <div class="w-11 h-11 rounded-xl bg-purple-600/20 border border-purple-500/30 flex items-center justify-center text-purple-400 shrink-0">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="4" width="16" height="16" rx="2" />
+                  <path d="M9 4v16M15 4v16M4 9h16M4 15h16" />
+                  <path d="M6 6l2 2m0-2l-2 2" />
+                </svg>
+              </div>
+              <span class="text-lg font-black text-zinc-500 group-hover:text-purple-400 transition">→</span>
+            </div>
+            <span id="lobby-nonogram-status" class="inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5">새 판 준비</span>
+            <div class="text-base sm:text-lg font-black text-white group-hover:text-purple-300 transition">노노그램</div>
+            <p class="text-[11px] sm:text-xs text-zinc-400 mt-1 leading-snug">5×5·10×10·15×15 · 드래그 입력 · 실수 3회</p>
           </div>
-          <div class="text-xs sm:text-sm font-bold text-zinc-500">새 퍼즐 추가 예정</div>
-          <p class="text-[11px] text-zinc-600">2열 그리드 확장 구조</p>
-        </div>
+        </button>
       </div>
     </section>
   </div>
@@ -280,5 +288,6 @@
   <script src="./games/word.js"></script>
   <script src="./games/sudoku.js"></script>
   <script src="./games/baseball.js"></script>
+  <script src="./games/nonogram.js"></script>
 </body>
 </html>
