@@ -37,7 +37,6 @@
     cells: [],         // 0: empty, 1: X, 2: Crown
     autoXSources: [],  // null or crownCellIdx that auto-placed X
     autoX: true,
-    hintsLeft: 2,
     elapsedSec: 0,
     gameOver: false,
     won: false,
@@ -314,7 +313,7 @@
 
   function generateUniqueCrownsPuzzle(n) {
     const startTime = performance.now();
-    const maxTimeMs = n >= 10 ? 450 : 250;
+    const maxTimeMs = n >= 10 ? 600 : 300;
     let uniqueFallback = null;
 
     while (performance.now() - startTime < maxTimeMs) {
@@ -335,7 +334,7 @@
 
     if (uniqueFallback) return uniqueFallback;
 
-    for (let i = 0; i < 300; i++) {
+    for (let i = 0; i < 600; i++) {
       const solution = generateValidQueenPlacement(n);
       const regions = generateRegionsFromPlacement(n, solution);
       if (countSolutions(n, regions, 2) === 1) {
@@ -343,8 +342,8 @@
       }
     }
 
-    const solution = generateValidQueenPlacement(n);
-    return { regions: generateRegionsFromPlacement(n, solution), solution };
+    const fallbackSolution = generateValidQueenPlacement(n);
+    return { regions: generateRegionsFromPlacement(n, fallbackSolution), solution: fallbackSolution };
   }
 
   function stopTimer() {
@@ -374,7 +373,6 @@
       cells: crState.cells.slice(),
       autoXSources: crState.autoXSources.slice(),
       autoX: crState.autoX,
-      hintsLeft: crState.hintsLeft,
       elapsedSec: crState.elapsedSec,
       gameOver: crState.gameOver,
       won: crState.won,
@@ -397,7 +395,6 @@
         ? saved.autoXSources
         : new Array(total).fill(null),
       autoX: saved.autoX !== undefined ? Boolean(saved.autoX) : true,
-      hintsLeft: typeof saved.hintsLeft === "number" ? saved.hintsLeft : 2,
       elapsedSec: Number(saved.elapsedSec) || 0,
       gameOver: Boolean(saved.gameOver),
       won: Boolean(saved.won),
@@ -452,7 +449,6 @@
     crState.solution = solution;
     crState.cells = new Array(total).fill(0);
     crState.autoXSources = new Array(total).fill(null);
-    crState.hintsLeft = 2;
     crState.elapsedSec = 0;
     crState.gameOver = false;
     crState.won = false;
@@ -561,22 +557,25 @@
   async function recordOutcome(won) {
     const d = crState.difficulty;
     const crownCount = crState.cells.filter((v) => v === 2).length;
+    const secVal = Math.max(0, Math.floor(Number(crState.elapsedSec) || 0));
+
     crState.stats[d].played += 1;
     if (won) {
       crState.stats[d].wins += 1;
-      crState.stats[d].winSecSum = (crState.stats[d].winSecSum || 0) + crState.elapsedSec;
-      if (crState.stats[d].bestSec === null || crState.elapsedSec < crState.stats[d].bestSec) {
-        crState.stats[d].bestSec = crState.elapsedSec;
+      crState.stats[d].winSecSum = (crState.stats[d].winSecSum || 0) + secVal;
+      if (crState.stats[d].bestSec === null || secVal < crState.stats[d].bestSec) {
+        crState.stats[d].bestSec = secVal;
       }
     }
     persistState(true);
+
     await HUB.insertRecordToSupabase({
       game_type: "crowns",
-      mode: d,
-      target_word: null,
-      attempts: crownCount,
-      is_win: won,
-      clear_seconds: won ? crState.elapsedSec : null
+      mode: String(d),
+      target_word: "",
+      attempts: Math.max(1, crownCount),
+      is_win: Boolean(won),
+      clear_seconds: won ? secVal : 0
     });
   }
 
@@ -599,13 +598,21 @@
     const { crowns, conflictSet } = findCrownConflicts();
     if (crowns.length !== n || conflictSet.size > 0) return;
 
-    const matchesSolution = crowns.every((idx) => {
-      const r = Math.floor(idx / n);
-      const c = idx % n;
-      return crState.solution[r] === c;
-    });
+    const rowCnt = new Array(n).fill(0);
+    const colCnt = new Array(n).fill(0);
+    const regCnt = new Array(n).fill(0);
+    for (const idx of crowns) {
+      rowCnt[Math.floor(idx / n)]++;
+      colCnt[idx % n]++;
+      regCnt[crState.regions[idx]]++;
+    }
 
-    if (matchesSolution) {
+    const validBoard =
+      rowCnt.every((v) => v === 1) &&
+      colCnt.every((v) => v === 1) &&
+      regCnt.every((v) => v === 1);
+
+    if (validBoard) {
       crState.gameOver = true;
       crState.won = true;
       stopTimer();
@@ -639,62 +646,6 @@
     checkWinAndFinish();
   }
 
-  function handleHint() {
-    if (crState.gameOver) return;
-    if (crState.hintsLeft <= 0) {
-      HUB.showToast("이번 판의 힌트를 모두 사용했습니다.");
-      return;
-    }
-    const n = crState.size;
-    let targetIdx = -1;
-
-    for (let i = 0; i < n * n; i++) {
-      const r = Math.floor(i / n);
-      const c = i % n;
-      if (crState.cells[i] === 2 && crState.solution[r] !== c) {
-        targetIdx = i;
-        break;
-      }
-    }
-
-    if (targetIdx === -1) {
-      for (let r = 0; r < n; r++) {
-        const idx = r * n + crState.solution[r];
-        if (crState.cells[idx] !== 2) {
-          targetIdx = idx;
-          break;
-        }
-      }
-    }
-
-    if (targetIdx === -1) return;
-
-    pushUndoSnapshot();
-    crState.hintsLeft -= 1;
-    crState.hasUserInput = true;
-    const r = Math.floor(targetIdx / n);
-    const trueIdx = r * n + crState.solution[r];
-    if (targetIdx !== trueIdx) {
-      if (crState.cells[targetIdx] === 2) {
-        crState.cells[targetIdx] = 0;
-        removeAutoXForCrown(targetIdx);
-      }
-      crState.cells[targetIdx] = 1;
-      crState.autoXSources[targetIdx] = null;
-    }
-    crState.cells[trueIdx] = 2;
-    crState.autoXSources[trueIdx] = null;
-    applyAutoXAroundCrown(trueIdx);
-
-    renderAll();
-    persistState(true);
-
-    const cellEl = document.getElementById(`crcell-${trueIdx}`);
-    if (cellEl) cellEl.classList.add("hint-pulse");
-    HUB.showToast(`${r + 1}번째 줄의 왕관 위치를 확정했습니다.`);
-    checkWinAndFinish();
-  }
-
   function renderStatusBar() {
     document.querySelectorAll(".cr-diff-btn").forEach((b) => {
       b.className = b.dataset.diff === crState.difficulty
@@ -710,7 +661,7 @@
 
     if (cntEl) cntEl.textContent = `👑 ${crownCount}/${crState.size}`;
     if (tmrEl) tmrEl.textContent = HUB.formatSec(crState.elapsedSec);
-    if (specEl) specEl.textContent = `${crState.size}×${crState.size} · 구역 ${crState.size}개 · 유일해·논리 검증`;
+    if (specEl) specEl.textContent = `${crState.size}×${crState.size} · 구역 ${crState.size}개 · 유일해 검증`;
     if (bestEl) bestEl.textContent = `최단 기록 ${HUB.formatSec(crState.stats[crState.difficulty]?.bestSec)}`;
 
     const autoBtn = document.getElementById("btn-cr-autox");
@@ -727,11 +678,7 @@
       }
     }
 
-    const hintCntEl = document.getElementById("cr-hint-count");
-    const hintBtn = document.getElementById("btn-cr-hint");
     const undoBtn = document.getElementById("btn-cr-undo");
-    if (hintCntEl) hintCntEl.textContent = String(crState.hintsLeft);
-    if (hintBtn) hintBtn.disabled = crState.hintsLeft <= 0 || crState.gameOver;
     if (undoBtn) undoBtn.disabled = undoStack.length === 0 || crState.gameOver;
   }
 
@@ -849,8 +796,6 @@
       persistState(true);
     });
 
-    document.getElementById("btn-cr-hint")?.addEventListener("click", handleHint);
-
     document.getElementById("btn-cr-clear")?.addEventListener("click", () => {
       if (crState.gameOver) return;
       pushUndoSnapshot();
@@ -916,7 +861,7 @@
         <p><strong>1. 한 줄 · 한 구역당 왕관 1개:</strong> 모든 가로줄, 세로줄, 색상 구역에 <strong>👑 왕관</strong>을 1개씩 놓습니다.</p>
         <p><strong>2. 인접 금지:</strong> 왕관은 상하좌우 및 <strong>대각선(주변 8칸)</strong>으로도 서로 닿을 수 없습니다.</p>
         <p><strong>3. 입력 방법:</strong> 1회 탭 <strong>×</strong>, 2회 탭 <strong>👑</strong>, 3회 탭 <strong>빈칸</strong>이며, 왕관 해제 시 해당 왕관으로 생긴 자동 ×도 원복됩니다(드래그로 × 연속 표시/지우기 가능).</p>
-        <p><strong>4. 유일해·논리 검증:</strong> 유일한 정답이 검증된 퍼즐만 생성됩니다.</p>
+        <p><strong>4. 유일해 검증:</strong> 유일한 정답이 검증된 퍼즐만 생성됩니다.</p>
       `
     }),
     onBeforeSignOut: () => {
