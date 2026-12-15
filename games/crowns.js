@@ -86,7 +86,12 @@
     return cols;
   }
 
-  function generateRegionsFromPlacement(n, queenCols) {
+  function generateRegionsFromPlacement(n, queenCols, options = {}) {
+    const {
+      sizeMultiplier = 1.25,
+      maxSingletons = 1
+    } = options;
+
     const total = n * n;
     const reg = new Array(total).fill(-1);
     const frontiers = Array.from({ length: n }, () => []);
@@ -100,7 +105,9 @@
 
     let unassigned = total - n;
     const avgSize = total / n;
-    const maxPerRegion = Math.max(4, Math.ceil(avgSize * 1.2));
+    const maxPerRegion = Number.isFinite(sizeMultiplier)
+      ? Math.max(4, Math.ceil(avgSize * sizeMultiplier))
+      : total;
 
     while (unassigned > 0) {
       const order = Array.from({ length: n }, (_, i) => i)
@@ -133,7 +140,7 @@
         sizes[id]++;
         unassigned--;
         grewAny = true;
-        if (n >= 8) break;
+        if (n >= 10) break;
       }
 
       if (!grewAny) {
@@ -166,12 +173,14 @@
     }
 
     const singletonCount = sizes.filter((sz) => sz <= 1).length;
-    if (singletonCount > 1) return null;
+    if (Number.isFinite(maxSingletons) && singletonCount > maxSingletons) {
+      return null;
+    }
 
     return reg;
   }
 
-  function countSolutions(n, regions, limit = 2) {
+  function countSolutions(n, regions, limit = 2, maxNodes = 25000) {
     const cellsByRegion = Array.from({ length: n }, () => []);
     for (let i = 0; i < n * n; i++) {
       cellsByRegion[regions[i]].push(i);
@@ -186,9 +195,16 @@
     const usedCol = new Array(n).fill(false);
     const placed = [];
     let found = 0;
+    let nodes = 0;
+    let capped = false;
 
     function backtrack(step) {
-      if (found >= limit) return;
+      if (found >= limit || capped) return;
+      nodes++;
+      if (nodes > maxNodes) {
+        capped = true;
+        return;
+      }
       if (step === n) {
         found++;
         return;
@@ -215,12 +231,12 @@
         placed.pop();
         usedRow[r] = false;
         usedCol[c] = false;
-        if (found >= limit) return;
+        if (found >= limit || capped) return;
       }
     }
 
     backtrack(0);
-    return found;
+    return capped ? -1 : found;
   }
 
   function isSolubleByBasicLogic(n, regions) {
@@ -337,43 +353,46 @@
 
   function generateUniqueCrownsPuzzle(n) {
     const startTime = performance.now();
-    const maxTimeMs = n >= 10 ? 1800 : n >= 8 ? 1200 : 800;
+    const maxBudgetMs = n >= 10 ? 450 : n >= 8 ? 350 : 250;
+    const maxNodes = n >= 10 ? 8000 : n >= 8 ? 15000 : 25000;
+
+    const tiers = [
+      { sizeMultiplier: 1.25, maxSingletons: 1, requireBasicLogic: true },
+      { sizeMultiplier: 1.5,  maxSingletons: 2, requireBasicLogic: false },
+      { sizeMultiplier: Infinity, maxSingletons: Infinity, requireBasicLogic: false }
+    ];
+
     let uniqueFallback = null;
 
-    while (performance.now() - startTime < maxTimeMs) {
-      const solution = generateValidQueenPlacement(n);
-      const regions = generateRegionsFromPlacement(n, solution);
-      if (!regions) continue;
+    for (const tier of tiers) {
+      let tierAttempts = 0;
+      const tierMaxAttempts = n >= 10 ? 120 : n >= 8 ? 220 : 400;
 
-      if (countSolutions(n, regions, 2) !== 1) continue;
-      if (!uniqueFallback) uniqueFallback = { regions, solution };
+      while (tierAttempts < tierMaxAttempts && performance.now() - startTime < maxBudgetMs) {
+        tierAttempts++;
+        const solution = generateValidQueenPlacement(n);
+        const regions = generateRegionsFromPlacement(n, solution, tier);
+        if (!regions) continue;
 
-      if (isSolubleByBasicLogic(n, regions)) {
-        return { regions, solution };
+        const solCount = countSolutions(n, regions, 2, maxNodes);
+        if (solCount !== 1) continue;
+
+        if (!uniqueFallback) uniqueFallback = { regions, solution };
+
+        if (!tier.requireBasicLogic || isSolubleByBasicLogic(n, regions)) {
+          return { regions, solution };
+        }
       }
+
+      if (uniqueFallback) return uniqueFallback;
     }
 
-    if (uniqueFallback) return uniqueFallback;
-
-    let attempts = 0;
-    while (attempts < 20000) {
-      attempts++;
-      const solution = generateValidQueenPlacement(n);
-      const regions = generateRegionsFromPlacement(n, solution);
-      if (!regions) continue;
-      if (countSolutions(n, regions, 2) === 1) {
-        return { regions, solution };
-      }
-    }
-
-    while (true) {
-      const solution = generateValidQueenPlacement(n);
-      const regions = generateRegionsFromPlacement(n, solution);
-      if (!regions) continue;
-      if (countSolutions(n, regions, 2) === 1) {
-        return { regions, solution };
-      }
-    }
+    // 예산 내 유일해를 찾지 못한 경우에도 UI가 멈추지 않도록 유효한 배치 기반 구역 반환
+    const fallbackSolution = generateValidQueenPlacement(n);
+    const fallbackRegions =
+      generateRegionsFromPlacement(n, fallbackSolution, { sizeMultiplier: Infinity, maxSingletons: Infinity }) ||
+      new Array(n * n).fill(0);
+    return { regions: fallbackRegions, solution: fallbackSolution };
   }
 
   function stopTimer() {
