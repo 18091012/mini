@@ -238,6 +238,16 @@
     setTimeout(() => openNonoResultModal(), 240);
   }
 
+  function getProgressPercent() {
+    const targetOnes = nonoState.solution.filter((v) => v === 1).length;
+    if (targetOnes === 0) return 0;
+    let matched = 0;
+    for (let i = 0; i < nonoState.solution.length; i++) {
+      if (nonoState.solution[i] === 1 && nonoState.board[i] === 1) matched++;
+    }
+    return Math.min(100, Math.round((matched / targetOnes) * 100));
+  }
+
   function applyCellAction(idx, forceVal = null) {
     if (nonoState.gameOver || hub.pageType !== "nonogram") return;
     if (idx < 0 || idx >= nonoState.size * nonoState.size) return;
@@ -264,97 +274,125 @@
 
   function renderNonoStatusBar() {
     if (hub.pageType !== "nonogram") return;
-    document.querySelectorAll(".nono-diff-btn").forEach((btn) => {
+    document.querySelectorAll(".diff-btn").forEach((btn) => {
       const active = btn.dataset.diff === nonoState.difficulty;
       btn.className = active
-        ? "nono-diff-btn px-2 py-1 rounded-lg font-bold transition bg-zinc-700 text-white whitespace-nowrap"
-        : "nono-diff-btn px-2 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white whitespace-nowrap";
+        ? "diff-btn px-2 py-1 rounded-lg font-bold transition bg-zinc-700 text-white whitespace-nowrap"
+        : "diff-btn px-2 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white whitespace-nowrap";
     });
+
+    const pBadge = document.getElementById("nono-progress-badge");
+    if (pBadge) pBadge.textContent = `${getProgressPercent()}%`;
 
     const tBadge = document.getElementById("nono-timer-badge");
     if (tBadge) tBadge.textContent = hub.formatSec(nonoState.elapsedSec);
 
-    const fillBtn = document.getElementById("btn-nono-mode-fill");
-    const crossBtn = document.getElementById("btn-nono-mode-cross");
+    const fillBtn = document.getElementById("btn-mode-fill");
+    const crossBtn = document.getElementById("btn-mode-cross");
     if (fillBtn) {
       fillBtn.className = nonoState.markMode === "fill"
-        ? "px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white font-bold text-xs transition"
-        : "px-2.5 py-1.5 rounded-xl bg-zinc-800 text-zinc-300 font-bold text-xs transition";
+        ? "py-3 rounded-xl bg-emerald-600 text-white border border-emerald-400/50 shadow-md transition flex items-center justify-center gap-2 font-extrabold text-xs sm:text-sm"
+        : "py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 transition flex items-center justify-center gap-2 font-extrabold text-xs sm:text-sm";
     }
     if (crossBtn) {
       crossBtn.className = nonoState.markMode === "cross"
-        ? "px-2.5 py-1.5 rounded-xl bg-rose-600 text-white font-bold text-xs transition"
-        : "px-2.5 py-1.5 rounded-xl bg-zinc-800 text-zinc-300 font-bold text-xs transition";
+        ? "py-3 rounded-xl bg-rose-600 text-white border border-rose-400/50 shadow-md transition flex items-center justify-center gap-2 font-extrabold text-xs sm:text-sm"
+        : "py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 transition flex items-center justify-center gap-2 font-extrabold text-xs sm:text-sm";
     }
   }
 
   function renderNonoBoard() {
-    const boardEl = document.getElementById("nono-board");
-    if (!boardEl) return;
+    const container = document.getElementById("nono-board-container");
+    if (!container) return;
+
     const size = nonoState.size;
-    boardEl.style.gridTemplateColumns = `repeat(${size}, minmax(0, 1fr))`;
-    boardEl.innerHTML = "";
-
-    const cellTextCls = size >= 15 ? "text-[10px]" : size >= 10 ? "text-xs" : "text-sm sm:text-base";
-
-    for (let i = 0; i < size * size; i++) {
-      const r = Math.floor(i / size);
-      const c = i % size;
-      const v = nonoState.board[i];
-      const cell = document.createElement("button");
-      cell.type = "button";
-      cell.id = `ncell-${i}`;
-      cell.className = [
-        "aspect-square flex items-center justify-center font-black select-none border border-zinc-800 transition",
-        cellTextCls,
-        v === 1 ? "bg-emerald-500 text-zinc-950" : v === 2 ? "bg-zinc-900 text-rose-400" : "bg-zinc-950 hover:bg-zinc-800/80 text-zinc-400",
-        c === 4 || c === 9 ? "border-r-2 border-r-zinc-500" : "",
-        r === 4 || r === 9 ? "border-b-2 border-b-zinc-500" : ""
-      ].join(" ");
-      cell.textContent = v === 2 ? "×" : "";
-
-      cell.addEventListener("pointerdown", (e) => {
-        if (nonoState.gameOver) return;
-        e.preventDefault();
-        isDragging = true;
-        const target = e.button === 2
-          ? (v === 2 ? 0 : 2)
-          : (nonoState.markMode === "cross" ? (v === 2 ? 0 : 2) : (v === 1 ? 0 : 1));
-        dragTargetVal = target;
-        applyCellAction(i, target);
-      });
-
-      cell.addEventListener("pointerenter", () => {
-        if (!isDragging || dragTargetVal === null || nonoState.gameOver) return;
-        applyCellAction(i, dragTargetVal);
-      });
-
-      cell.addEventListener("contextmenu", (e) => e.preventDefault());
-      boardEl.appendChild(cell);
+    if (!Array.isArray(nonoState.solution) || nonoState.solution.length !== size * size) {
+      createFreshNonogramGame(nonoState.difficulty, false, false);
     }
 
-    const rowCluesEl = document.getElementById("nono-row-clues");
-    if (rowCluesEl) {
-      rowCluesEl.innerHTML = "";
-      nonoState.rowClues.forEach((line) => {
-        const div = document.createElement("div");
-        div.className = "flex items-center justify-end gap-1 text-[10px] sm:text-xs font-extrabold text-zinc-300 pr-1.5";
-        div.textContent = line.join(" ");
-        rowCluesEl.appendChild(div);
-      });
+    const maxRowClueLen = Math.max(1, ...nonoState.rowClues.map((c) => c.length));
+    const maxColClueLen = Math.max(1, ...nonoState.colClues.map((c) => c.length));
+
+    const rowClueWidth = size >= 15 ? "72px" : size >= 10 ? `${Math.max(54, maxRowClueLen * 16 + 10)}px` : "56px";
+    const colClueHeight = `${Math.max(44, maxColClueLen * 14 + 10)}px`;
+
+    container.innerHTML = "";
+    const wrapper = document.createElement("div");
+    wrapper.className = "nono-wrapper";
+    wrapper.style.gridTemplateColumns = `${rowClueWidth} repeat(${size}, minmax(0, 1fr))`;
+    wrapper.style.gridTemplateRows = `${colClueHeight} repeat(${size}, minmax(0, 1fr))`;
+
+    // 좌상단 빈 코너
+    const corner = document.createElement("div");
+    corner.className = "bg-[#141416] border-r-2 border-r-[#52525b] border-b-2 border-b-[#52525b]";
+    wrapper.appendChild(corner);
+
+    // 상단 열 힌트
+    const clueFontCls = size >= 15 ? "text-[9px]" : size >= 10 ? "text-[10px]" : "text-xs";
+    for (let c = 0; c < size; c++) {
+      const colEl = document.createElement("div");
+      colEl.className = [
+        "clue-col",
+        clueFontCls,
+        (c + 1) % 5 === 0 && c !== size - 1 ? "bold-right" : "",
+        c === size - 1 ? "last-col" : ""
+      ].filter(Boolean).join(" ");
+      colEl.innerHTML = (nonoState.colClues[c] || [0]).map((n) => `<span>${n}</span>`).join("");
+      wrapper.appendChild(colEl);
     }
 
-    const colCluesEl = document.getElementById("nono-col-clues");
-    if (colCluesEl) {
-      colCluesEl.style.gridTemplateColumns = `repeat(${size}, minmax(0, 1fr))`;
-      colCluesEl.innerHTML = "";
-      nonoState.colClues.forEach((line) => {
-        const div = document.createElement("div");
-        div.className = "flex flex-col items-center justify-end gap-0.5 text-[10px] font-extrabold text-zinc-300 pb-1 leading-none";
-        div.innerHTML = line.map((n) => `<span>${n}</span>`).join("");
-        colCluesEl.appendChild(div);
-      });
+    // 각 행: 좌측 행 힌트 + 보드 셀
+    const cellTextCls = size >= 15 ? "text-xs" : size >= 10 ? "text-sm" : "text-lg sm:text-xl";
+    for (let r = 0; r < size; r++) {
+      const rowEl = document.createElement("div");
+      rowEl.className = [
+        "clue-row",
+        clueFontCls,
+        (r + 1) % 5 === 0 && r !== size - 1 ? "bold-bottom" : "",
+        r === size - 1 ? "last-row" : ""
+      ].filter(Boolean).join(" ");
+      rowEl.textContent = (nonoState.rowClues[r] || [0]).join(" ");
+      wrapper.appendChild(rowEl);
+
+      for (let c = 0; c < size; c++) {
+        const i = r * size + c;
+        const v = nonoState.board[i];
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.id = `ncell-${i}`;
+        cell.className = [
+          "nono-cell",
+          cellTextCls,
+          v === 1 ? "bg-emerald-500 text-zinc-950 font-black" : v === 2 ? "bg-zinc-900 text-rose-400 font-black" : "bg-zinc-950 hover:bg-zinc-800/80 text-zinc-400",
+          (c + 1) % 5 === 0 && c !== size - 1 ? "bold-right" : "",
+          (r + 1) % 5 === 0 && r !== size - 1 ? "bold-bottom" : "",
+          c === size - 1 ? "last-col" : "",
+          r === size - 1 ? "last-row" : ""
+        ].filter(Boolean).join(" ");
+        cell.innerHTML = v === 2 ? `<span class="cell-mark">×</span>` : "";
+
+        cell.addEventListener("pointerdown", (e) => {
+          if (nonoState.gameOver) return;
+          e.preventDefault();
+          isDragging = true;
+          const target = e.button === 2
+            ? (v === 2 ? 0 : 2)
+            : (nonoState.markMode === "cross" ? (v === 2 ? 0 : 2) : (v === 1 ? 0 : 1));
+          dragTargetVal = target;
+          applyCellAction(i, target);
+        });
+
+        cell.addEventListener("pointerenter", () => {
+          if (!isDragging || dragTargetVal === null || nonoState.gameOver) return;
+          applyCellAction(i, dragTargetVal);
+        });
+
+        cell.addEventListener("contextmenu", (e) => e.preventDefault());
+        wrapper.appendChild(cell);
+      }
     }
+
+    container.appendChild(wrapper);
   }
 
   function renderNonoAll() {
@@ -388,7 +426,7 @@
 
   function bindNonoPageEvents() {
     if (hub.pageType !== "nonogram") return;
-    document.querySelectorAll(".nono-diff-btn").forEach((btn) => {
+    document.querySelectorAll(".diff-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const nextD = btn.dataset.diff;
         if (nextD === nonoState.difficulty && !nonoState.gameOver && !nonoState.hasUserInput) return;
@@ -399,12 +437,12 @@
       });
     });
 
-    document.getElementById("btn-nono-mode-fill")?.addEventListener("click", () => {
+    document.getElementById("btn-mode-fill")?.addEventListener("click", () => {
       nonoState.markMode = "fill";
       renderNonoStatusBar();
     });
 
-    document.getElementById("btn-nono-mode-cross")?.addEventListener("click", () => {
+    document.getElementById("btn-mode-cross")?.addEventListener("click", () => {
       nonoState.markMode = "cross";
       renderNonoStatusBar();
     });
