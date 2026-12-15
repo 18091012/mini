@@ -100,7 +100,7 @@
 
     let unassigned = total - n;
     const avgSize = total / n;
-    const maxPerRegion = Math.max(4, Math.ceil(avgSize * 1.25));
+    const maxPerRegion = Math.max(4, Math.ceil(avgSize * 1.2));
 
     while (unassigned > 0) {
       const order = Array.from({ length: n }, (_, i) => i)
@@ -165,10 +165,8 @@
       return null;
     }
 
-    // 너무 작은 1칸 구역이 여러 개 생겨 자유도가 높아지는 경우 억제
     const singletonCount = sizes.filter((sz) => sz <= 1).length;
-    if (n >= 8 && singletonCount > 1) return null;
-    if (n === 6 && singletonCount > 1) return null;
+    if (singletonCount > 1) return null;
 
     return reg;
   }
@@ -339,7 +337,7 @@
 
   function generateUniqueCrownsPuzzle(n) {
     const startTime = performance.now();
-    const maxTimeMs = n >= 10 ? 1500 : n >= 8 ? 1000 : 700;
+    const maxTimeMs = n >= 10 ? 1800 : n >= 8 ? 1200 : 800;
     let uniqueFallback = null;
 
     while (performance.now() - startTime < maxTimeMs) {
@@ -357,7 +355,17 @@
 
     if (uniqueFallback) return uniqueFallback;
 
-    // 유일해가 나올 때까지 탐색 (무조건 countSolutions === 1인 보드만 반환)
+    let attempts = 0;
+    while (attempts < 20000) {
+      attempts++;
+      const solution = generateValidQueenPlacement(n);
+      const regions = generateRegionsFromPlacement(n, solution);
+      if (!regions) continue;
+      if (countSolutions(n, regions, 2) === 1) {
+        return { regions, solution };
+      }
+    }
+
     while (true) {
       const solution = generateValidQueenPlacement(n);
       const regions = generateRegionsFromPlacement(n, solution);
