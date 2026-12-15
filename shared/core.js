@@ -1,6 +1,6 @@
 (function () {
-  const SUPABASE_URL = "https://frzdrqtwryqefhsqiihx.supabase.co";
-  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZyemRycXR3cnlxZWZoc3FpaWh4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM0OTQ0ODIsImV4cCI6MjA4OTA3MDQ4Mn0.Trc_v0r8s6V8m-2R_d0_50T71T-F9i9D_2_8_9_6_0";
+  const SUPABASE_URL = "https://eshajwvszczcttumhpil.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_8n5oTL7o-yxmtOP8CRbgrw_UzuLPNvO";
 
   const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: {
