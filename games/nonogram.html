@@ -1,593 +1,333 @@
-(function () {
-  const hub = window.GameHub;
-  if (!hub) return;
-
-  const NONO_DIFF = {
-    easy:   { label: "5×5",   size: 5,  fillRatio: 0.56 },
-    medium: { label: "10×10", size: 10, fillRatio: 0.54 },
-    hard:   { label: "15×15", size: 15, fillRatio: 0.52 }
-  };
-
-  function createNonogramStats() {
-    return {
-      easy:   { played: 0, wins: 0, bestSec: null, winSecSum: 0 },
-      medium: { played: 0, wins: 0, bestSec: null, winSecSum: 0 },
-      hard:   { played: 0, wins: 0, bestSec: null, winSecSum: 0 }
-    };
-  }
-
-  const nonoState = {
-    difficulty: "medium",
-    size: 10,
-    solution: [],
-    board: [],
-    rowClues: [],
-    colClues: [],
-    markMode: "fill",
-    elapsedSec: 0,
-    gameOver: false,
-    won: false,
-    hasUserInput: false,
-    updatedAt: 0,
-    stats: createNonogramStats()
-  };
-
-  let nonoTimerId = null;
-  let isDragging = false;
-  let dragTargetVal = null;
-
-  function stopNonoTimer() {
-    if (nonoTimerId) {
-      clearInterval(nonoTimerId);
-      nonoTimerId = null;
-    }
-  }
-
-  function startNonoTimer() {
-    stopNonoTimer();
-    if (hub.pageType !== "nonogram") return;
-    nonoTimerId = setInterval(() => {
-      if (nonoState.gameOver || document.hidden) return;
-      nonoState.elapsedSec += 1;
-      const badge = document.getElementById("nono-timer-badge");
-      if (badge) badge.textContent = hub.formatSec(nonoState.elapsedSec);
-      if (nonoState.elapsedSec % 5 === 0) {
-        nonoState.updatedAt = Date.now();
-        hub.persistActiveBundle();
-      }
-    }, 1000);
-  }
-
-  function computeLineClues(line) {
-    const clues = [];
-    let run = 0;
-    for (const v of line) {
-      if (v === 1) run++;
-      else if (run > 0) {
-        clues.push(run);
-        run = 0;
-      }
-    }
-    if (run > 0) clues.push(run);
-    return clues.length > 0 ? clues : [0];
-  }
-
-  function buildCluesFromSolution(size, solution) {
-    const rowClues = [];
-    const colClues = [];
-    for (let r = 0; r < size; r++) {
-      rowClues.push(computeLineClues(solution.slice(r * size, (r + 1) * size)));
-    }
-    for (let c = 0; c < size; c++) {
-      const col = [];
-      for (let r = 0; r < size; r++) col.push(solution[r * size + c]);
-      colClues.push(computeLineClues(col));
-    }
-    return { rowClues, colClues };
-  }
-
-  function generateNonogramPuzzle(diff) {
-    const cfg = NONO_DIFF[diff] || NONO_DIFF.medium;
-    const size = cfg.size;
-    const total = size * size;
-    const solution = new Array(total).fill(0);
-
-    for (let i = 0; i < total; i++) {
-      solution[i] = Math.random() < cfg.fillRatio ? 1 : 0;
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>노노그램 - 미니게임 허브</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-main: #121213;
+      --bg-surface: #1e1e20;
     }
 
-    for (let r = 0; r < size; r++) {
-      const row = solution.slice(r * size, (r + 1) * size);
-      if (row.every((v) => v === 0)) solution[r * size + Math.floor(Math.random() * size)] = 1;
-    }
-    for (let c = 0; c < size; c++) {
-      let hasOne = false;
-      for (let r = 0; r < size; r++) {
-        if (solution[r * size + c] === 1) {
-          hasOne = true;
-          break;
-        }
-      }
-      if (!hasOne) solution[Math.floor(Math.random() * size) * size + c] = 1;
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
     }
 
-    const { rowClues, colClues } = buildCluesFromSolution(size, solution);
-    return { size, solution, rowClues, colClues };
-  }
-
-  function rebuildStatsFromRecords(rows) {
-    const nextStats = createNonogramStats();
-    for (const r of rows) {
-      if (r.game_type !== "nonogram") continue;
-      const d = ["easy", "medium", "hard"].includes(r.mode) ? r.mode : "medium";
-      nextStats[d].played += 1;
-      if (Boolean(r.is_win)) {
-        nextStats[d].wins += 1;
-        const sec = Number(r.clear_seconds);
-        if (!Number.isNaN(sec) && sec >= 0) {
-          nextStats[d].winSecSum += sec;
-          if (nextStats[d].bestSec === null || sec < nextStats[d].bestSec) {
-            nextStats[d].bestSec = sec;
-          }
-        }
-      }
-    }
-    nonoState.stats = nextStats;
-    try {
-      const uid = hub.getCurrentUser()?.id;
-      if (uid) localStorage.setItem(hub.getStorageKey("nonogram_stats", uid), JSON.stringify(nextStats));
-    } catch (_) {}
-  }
-
-  function createFreshNonogramGame(diff = nonoState.difficulty, shouldPersist = true, shouldRender = true) {
-    nonoState.difficulty = diff;
-    const { size, solution, rowClues, colClues } = generateNonogramPuzzle(diff);
-    nonoState.size = size;
-    nonoState.solution = solution;
-    nonoState.board = new Array(size * size).fill(0);
-    nonoState.rowClues = rowClues;
-    nonoState.colClues = colClues;
-    nonoState.markMode = "fill";
-    nonoState.elapsedSec = 0;
-    nonoState.gameOver = false;
-    nonoState.won = false;
-    nonoState.hasUserInput = false;
-    nonoState.updatedAt = Date.now();
-
-    if (shouldRender && hub.pageType === "nonogram") {
-      renderNonoAll();
-      startNonoTimer();
-    }
-    if (shouldPersist) hub.persistActiveBundle();
-  }
-
-  function isNonoSolved() {
-    const total = nonoState.size * nonoState.size;
-    for (let i = 0; i < total; i++) {
-      const filled = nonoState.board[i] === 1;
-      const target = nonoState.solution[i] === 1;
-      if (filled !== target) return false;
-    }
-    return true;
-  }
-
-  async function recordNonoOutcome(won) {
-    const d = nonoState.difficulty;
-    nonoState.stats[d].played += 1;
-    if (won) {
-      nonoState.stats[d].wins += 1;
-      nonoState.stats[d].winSecSum = (nonoState.stats[d].winSecSum || 0) + nonoState.elapsedSec;
-      if (nonoState.stats[d].bestSec === null || nonoState.elapsedSec < nonoState.stats[d].bestSec) {
-        nonoState.stats[d].bestSec = nonoState.elapsedSec;
-      }
+    html {
+      overscroll-behavior-y: contain;
     }
 
-    try {
-      const uid = hub.getCurrentUser()?.id;
-      if (uid) localStorage.setItem(hub.getStorageKey("nonogram_stats", uid), JSON.stringify(nonoState.stats));
-    } catch (_) {}
-
-    await hub.insertRecordToSupabase({
-      game_type: "nonogram",
-      mode: d,
-      target_word: NONO_DIFF[d]?.label || "노노그램",
-      attempts: nonoState.board.filter((v) => v === 1).length,
-      is_win: won,
-      clear_seconds: won ? nonoState.elapsedSec : null
-    });
-  }
-
-  function openNonoResultModal() {
-    const st = nonoState.stats[nonoState.difficulty];
-    const avgSec = st.wins > 0 ? Math.round((st.winSecSum || 0) / st.wins) : null;
-
-    document.getElementById("result-emoji").textContent = nonoState.won ? "🎨" : "⏹️";
-    document.getElementById("result-title").textContent = nonoState.won ? "노노그램 완성!" : "판이 종료되었습니다";
-    document.getElementById("result-subtitle").textContent = nonoState.won
-      ? `${NONO_DIFF[nonoState.difficulty].label} 퍼즐을 ${hub.formatSec(nonoState.elapsedSec)} 만에 완성했습니다.`
-      : "이번 판의 기록이 저장되었습니다.";
-
-    document.getElementById("result-extra-box")?.classList.add("hidden");
-    document.getElementById("res-lbl1").textContent = "승수 · 승률";
-    document.getElementById("res-col1").textContent = `${st.wins}승 (${hub.getWinRate(st.wins, st.played)}%)`;
-    document.getElementById("res-lbl2").textContent = "최단 기록";
-    document.getElementById("res-col2").textContent = hub.formatSec(st.bestSec);
-    document.getElementById("res-lbl3").textContent = "평균 시간";
-    document.getElementById("res-col3").textContent = hub.formatSec(avgSec);
-
-    const nextBtn = document.getElementById("btn-modal-next");
-    if (nextBtn) {
-      nextBtn.textContent = "다음 노노그램";
-      nextBtn.onclick = () => {
-        hub.closeAllModals();
-        createFreshNonogramGame(nonoState.difficulty, true, true);
-      };
-    }
-    document.getElementById("modal-result")?.classList.remove("hidden");
-  }
-
-  async function finishNonoGame(won) {
-    nonoState.gameOver = true;
-    nonoState.won = won;
-    nonoState.updatedAt = Date.now();
-    stopNonoTimer();
-    renderNonoAll();
-
-    await recordNonoOutcome(won);
-    await hub.persistActiveBundle();
-    setTimeout(() => openNonoResultModal(), 240);
-  }
-
-  function getProgressPercent() {
-    const targetOnes = nonoState.solution.filter((v) => v === 1).length;
-    if (targetOnes === 0) return 0;
-    let matched = 0;
-    for (let i = 0; i < nonoState.solution.length; i++) {
-      if (nonoState.solution[i] === 1 && nonoState.board[i] === 1) matched++;
-    }
-    return Math.min(100, Math.round((matched / targetOnes) * 100));
-  }
-
-  function applyCellAction(idx, forceVal = null) {
-    if (nonoState.gameOver || hub.pageType !== "nonogram") return;
-    if (idx < 0 || idx >= nonoState.size * nonoState.size) return;
-
-    const desiredVal = forceVal !== null
-      ? forceVal
-      : (nonoState.markMode === "cross"
-          ? (nonoState.board[idx] === 2 ? 0 : 2)
-          : (nonoState.board[idx] === 1 ? 0 : 1));
-
-    if (nonoState.board[idx] === desiredVal) return;
-
-    nonoState.board[idx] = desiredVal;
-    nonoState.hasUserInput = true;
-    nonoState.updatedAt = Date.now();
-    renderNonoBoard();
-
-    if (isNonoSolved()) {
-      finishNonoGame(true);
-    } else {
-      hub.persistActiveBundle();
-    }
-  }
-
-  function renderNonoStatusBar() {
-    if (hub.pageType !== "nonogram") return;
-    document.querySelectorAll(".diff-btn").forEach((btn) => {
-      const active = btn.dataset.diff === nonoState.difficulty;
-      btn.className = active
-        ? "diff-btn px-2 py-1 rounded-lg font-bold transition bg-zinc-700 text-white whitespace-nowrap"
-        : "diff-btn px-2 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white whitespace-nowrap";
-    });
-
-    const pBadge = document.getElementById("nono-progress-badge");
-    if (pBadge) pBadge.textContent = `${getProgressPercent()}%`;
-
-    const tBadge = document.getElementById("nono-timer-badge");
-    if (tBadge) tBadge.textContent = hub.formatSec(nonoState.elapsedSec);
-
-    const fillBtn = document.getElementById("btn-mode-fill");
-    const crossBtn = document.getElementById("btn-mode-cross");
-    if (fillBtn) {
-      fillBtn.className = nonoState.markMode === "fill"
-        ? "py-3 rounded-xl bg-emerald-600 text-white border border-emerald-400/50 shadow-md transition flex items-center justify-center gap-2 font-extrabold text-xs sm:text-sm"
-        : "py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 transition flex items-center justify-center gap-2 font-extrabold text-xs sm:text-sm";
-    }
-    if (crossBtn) {
-      crossBtn.className = nonoState.markMode === "cross"
-        ? "py-3 rounded-xl bg-rose-600 text-white border border-rose-400/50 shadow-md transition flex items-center justify-center gap-2 font-extrabold text-xs sm:text-sm"
-        : "py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 transition flex items-center justify-center gap-2 font-extrabold text-xs sm:text-sm";
-    }
-  }
-
-  function renderNonoBoard() {
-    const container = document.getElementById("nono-board-container");
-    if (!container) return;
-
-    const size = nonoState.size;
-    if (!Array.isArray(nonoState.solution) || nonoState.solution.length !== size * size) {
-      createFreshNonogramGame(nonoState.difficulty, false, false);
+    body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-main);
+      color: #ffffff;
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      overscroll-behavior-y: contain;
+      user-select: none;
     }
 
-    const maxRowClueLen = Math.max(1, ...nonoState.rowClues.map((c) => c.length));
-    const maxColClueLen = Math.max(1, ...nonoState.colClues.map((c) => c.length));
-
-    const rowClueWidth = size >= 15 ? "72px" : size >= 10 ? `${Math.max(54, maxRowClueLen * 16 + 10)}px` : "56px";
-    const colClueHeight = `${Math.max(44, maxColClueLen * 14 + 10)}px`;
-
-    container.innerHTML = "";
-    const wrapper = document.createElement("div");
-    wrapper.className = "nono-wrapper";
-    wrapper.style.gridTemplateColumns = `${rowClueWidth} repeat(${size}, minmax(0, 1fr))`;
-    wrapper.style.gridTemplateRows = `${colClueHeight} repeat(${size}, minmax(0, 1fr))`;
-
-    // 좌상단 빈 코너
-    const corner = document.createElement("div");
-    corner.className = "bg-[#141416] border-r-2 border-r-[#52525b] border-b-2 border-b-[#52525b]";
-    wrapper.appendChild(corner);
-
-    // 상단 열 힌트
-    const clueFontCls = size >= 15 ? "text-[9px]" : size >= 10 ? "text-[10px]" : "text-xs";
-    for (let c = 0; c < size; c++) {
-      const colEl = document.createElement("div");
-      colEl.className = [
-        "clue-col",
-        clueFontCls,
-        (c + 1) % 5 === 0 && c !== size - 1 ? "bold-right" : "",
-        c === size - 1 ? "last-col" : ""
-      ].filter(Boolean).join(" ");
-      colEl.innerHTML = (nonoState.colClues[c] || [0]).map((n) => `<span>${n}</span>`).join("");
-      wrapper.appendChild(colEl);
+    @keyframes cellShake {
+      0%, 100% { transform: translateX(0); }
+      25%, 75% { transform: translateX(-3px); }
+      50% { transform: translateX(3px); }
     }
 
-    // 각 행: 좌측 행 힌트 + 보드 셀
-    const cellTextCls = size >= 15 ? "text-xs" : size >= 10 ? "text-sm" : "text-lg sm:text-xl";
-    for (let r = 0; r < size; r++) {
-      const rowEl = document.createElement("div");
-      rowEl.className = [
-        "clue-row",
-        clueFontCls,
-        (r + 1) % 5 === 0 && r !== size - 1 ? "bold-bottom" : "",
-        r === size - 1 ? "last-row" : ""
-      ].filter(Boolean).join(" ");
-      rowEl.textContent = (nonoState.rowClues[r] || [0]).join(" ");
-      wrapper.appendChild(rowEl);
+    .cell-shake { animation: cellShake 0.25s ease-in-out; }
 
-      for (let c = 0; c < size; c++) {
-        const i = r * size + c;
-        const v = nonoState.board[i];
-        const cell = document.createElement("button");
-        cell.type = "button";
-        cell.id = `ncell-${i}`;
-        cell.className = [
-          "nono-cell",
-          cellTextCls,
-          v === 1 ? "bg-emerald-500 text-zinc-950 font-black" : v === 2 ? "bg-zinc-900 text-rose-400 font-black" : "bg-zinc-950 hover:bg-zinc-800/80 text-zinc-400",
-          (c + 1) % 5 === 0 && c !== size - 1 ? "bold-right" : "",
-          (r + 1) % 5 === 0 && r !== size - 1 ? "bold-bottom" : "",
-          c === size - 1 ? "last-col" : "",
-          r === size - 1 ? "last-row" : ""
-        ].filter(Boolean).join(" ");
-        cell.innerHTML = v === 2 ? `<span class="cell-mark">×</span>` : "";
-
-        cell.addEventListener("pointerdown", (e) => {
-          if (nonoState.gameOver) return;
-          e.preventDefault();
-          isDragging = true;
-          const target = e.button === 2
-            ? (v === 2 ? 0 : 2)
-            : (nonoState.markMode === "cross" ? (v === 2 ? 0 : 2) : (v === 1 ? 0 : 1));
-          dragTargetVal = target;
-          applyCellAction(i, target);
-        });
-
-        cell.addEventListener("pointerenter", () => {
-          if (!isDragging || dragTargetVal === null || nonoState.gameOver) return;
-          applyCellAction(i, dragTargetVal);
-        });
-
-        cell.addEventListener("contextmenu", (e) => e.preventDefault());
-        wrapper.appendChild(cell);
-      }
+    .nono-wrapper {
+      display: grid;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      border: 2px solid #52525b;
+      border-radius: 14px;
+      overflow: hidden;
+      background-color: #18181b;
+      box-shadow: 0 20px 35px -15px rgba(0, 0, 0, 0.7);
+      touch-action: none;
+      overscroll-behavior: none;
     }
 
-    container.appendChild(wrapper);
-  }
-
-  function renderNonoAll() {
-    renderNonoStatusBar();
-    renderNonoBoard();
-  }
-
-  function applySavedNonoState(saved) {
-    if (saved?.solution?.length && saved?.board?.length) {
-      const diff = ["easy", "medium", "hard"].includes(saved.difficulty) ? saved.difficulty : "medium";
-      const size = saved.size || NONO_DIFF[diff].size;
-      const clues = buildCluesFromSolution(size, saved.solution);
-      Object.assign(nonoState, {
-        difficulty: diff,
-        size,
-        solution: saved.solution,
-        board: saved.board,
-        rowClues: clues.rowClues,
-        colClues: clues.colClues,
-        markMode: saved.markMode === "cross" ? "cross" : "fill",
-        elapsedSec: saved.elapsedSec || 0,
-        gameOver: Boolean(saved.gameOver),
-        won: Boolean(saved.won),
-        hasUserInput: Boolean(saved.hasUserInput),
-        updatedAt: hub.parseTs(saved.updatedAt) || Date.now()
-      });
-    } else {
-      createFreshNonogramGame("medium", false, false);
+    .nono-cell {
+      width: 100%;
+      height: 100%;
+      aspect-ratio: 1 / 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border-right: 1px solid #27272a;
+      border-bottom: 1px solid #27272a;
+      transition: background-color 0.08s ease;
+      touch-action: none;
+      overflow: hidden;
+      line-height: 1;
     }
-  }
 
-  function bindNonoPageEvents() {
-    if (hub.pageType !== "nonogram") return;
-    document.querySelectorAll(".diff-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const nextD = btn.dataset.diff;
-        if (nextD === nonoState.difficulty && !nonoState.gameOver && !nonoState.hasUserInput) return;
-        hub.runWithForfeitGuard(
-          async () => createFreshNonogramGame(nextD, true, true),
-          "노노그램에서 진행 중인 판이 있습니다. 계속하면 현재 판은 <strong>패배</strong>로 기록됩니다."
-        );
-      });
-    });
-
-    document.getElementById("btn-mode-fill")?.addEventListener("click", () => {
-      nonoState.markMode = "fill";
-      renderNonoStatusBar();
-    });
-
-    document.getElementById("btn-mode-cross")?.addEventListener("click", () => {
-      nonoState.markMode = "cross";
-      renderNonoStatusBar();
-    });
-
-    document.getElementById("btn-nono-clear")?.addEventListener("click", () => {
-      if (nonoState.gameOver) return;
-      nonoState.board = new Array(nonoState.size * nonoState.size).fill(0);
-      nonoState.updatedAt = Date.now();
-      renderNonoBoard();
-      hub.persistActiveBundle();
-    });
-
-    window.addEventListener("pointerup", () => {
-      isDragging = false;
-      dragTargetVal = null;
-    });
-  }
-
-  bindNonoPageEvents();
-
-  hub.registerGame("nonogram", {
-    onUserDataLoaded({ userId, records, savedGame }) {
-      try {
-        const raw = localStorage.getItem(hub.getStorageKey("nonogram_stats", userId));
-        if (raw) nonoState.stats = { ...createNonogramStats(), ...JSON.parse(raw) };
-      } catch (_) {}
-      const nRecs = (records || []).filter((r) => r.game_type === "nonogram");
-      if (nRecs.length > 0) rebuildStatsFromRecords(nRecs);
-      applySavedNonoState(savedGame);
-    },
-    applySavedState: applySavedNonoState,
-    getSnapshot() {
-      return {
-        difficulty: nonoState.difficulty,
-        size: nonoState.size,
-        solution: nonoState.solution,
-        board: nonoState.board,
-        markMode: nonoState.markMode,
-        elapsedSec: nonoState.elapsedSec,
-        gameOver: nonoState.gameOver,
-        won: nonoState.won,
-        hasUserInput: nonoState.hasUserInput,
-        updatedAt: nonoState.updatedAt
-      };
-    },
-    updateLobbyBadge(saved) {
-      const badge = document.getElementById("lobby-nonogram-status");
-      if (!badge) return;
-      const st = saved || nonoState;
-      const diffLabel = NONO_DIFF[st.difficulty]?.label || "10×10";
-      if (!st.gameOver && st.hasUserInput) {
-        badge.textContent = `진행 중 (${diffLabel} · ${hub.formatSec(st.elapsedSec)})`;
-        badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-purple-600/25 text-purple-300 font-bold mb-1.5";
-      } else {
-        badge.textContent = `새 판 (${diffLabel})`;
-        badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5";
-      }
-    },
-    renderAll() {
-      renderNonoAll();
-      if (!nonoState.gameOver) startNonoTimer();
-    },
-    onBeforeSignOut() {
-      stopNonoTimer();
-    },
-    needsForfeit() {
-      return !nonoState.gameOver && nonoState.hasUserInput;
-    },
-    getForfeitMessage(actionLabel) {
-      return `노노그램에서 진행 중인 판이 있습니다. ${actionLabel}하면 현재 판은 <strong>패배</strong>로 기록됩니다.`;
-    },
-    async onForfeitConfirmed() {
-      nonoState.gameOver = true;
-      nonoState.won = false;
-      stopNonoTimer();
-      await recordNonoOutcome(false);
-    },
-    async startNewGame() {
-      createFreshNonogramGame(nonoState.difficulty, true, true);
-    },
-    getHelpContent() {
-      return {
-        title: "노노그램 규칙",
-        html: `
-          <p>가로·세로 줄 끝에 적힌 숫자 힌트를 보고 연속으로 칠할 칸 수를 맞춰 그림을 완성하는 퍼즐입니다.</p>
-          <p><strong>칠하기 / X 표시:</strong> 빈 칸(×) 표시로 정답이 아닌 칸을 구분하며 퍼즐을 풀 수 있습니다.</p>
-        `
-      };
-    },
-    renderMyStats({ nickname, records, getWinRate, formatSec }) {
-      const nRecs = (records || []).filter((r) => r.game_type === "nonogram");
-      if (nRecs.length > 0) rebuildStatsFromRecords(nRecs);
-
-      const allD = ["easy", "medium", "hard"];
-      const totalWins = allD.reduce((a, k) => a + (nonoState.stats[k]?.wins || 0), 0);
-      const totalPlayed = allD.reduce((a, k) => a + (nonoState.stats[k]?.played || 0), 0);
-      const totalWinSec = allD.reduce((a, k) => a + (nonoState.stats[k]?.winSecSum || 0), 0);
-      const bests = allD.map((k) => nonoState.stats[k]?.bestSec).filter((v) => v !== null && v !== undefined);
-      const bestOverall = bests.length > 0 ? Math.min(...bests) : null;
-      const avgOverall = totalWins > 0 ? Math.round(totalWinSec / totalWins) : null;
-
-      document.getElementById("stats-modal-title").textContent = "노노그램 전적 및 랭킹";
-      document.getElementById("stats-user-label").textContent = `${nickname} · 총 ${totalPlayed}전 ${totalWins}승`;
-      document.getElementById("st-wins").textContent = `${totalWins}승`;
-      document.getElementById("st-winrate").textContent = `${getWinRate(totalWins, totalPlayed)}%`;
-      document.getElementById("st-metric3-lbl").textContent = "최단 시간";
-      document.getElementById("st-metric3").textContent = formatSec(bestOverall);
-      document.getElementById("st-metric4-lbl").textContent = "평균 시간";
-      document.getElementById("st-metric4").textContent = formatSec(avgOverall);
-
-      const subCards = document.getElementById("stats-sub-cards");
-      if (subCards) {
-        subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
-        subCards.innerHTML = "";
-        allD.forEach((d) => {
-          const s = nonoState.stats[d] || { played: 0, wins: 0, bestSec: null, winSecSum: 0 };
-          const dAvg = s.wins > 0 ? Math.round((s.winSecSum || 0) / s.wins) : null;
-          const el = document.createElement("div");
-          el.className = "bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center";
-          el.innerHTML = `
-            <div class="font-black text-purple-400 mb-1">${NONO_DIFF[d].label}</div>
-            <div class="text-white font-bold">${s.wins}승 / ${s.played}전 (${getWinRate(s.wins, s.played)}%)</div>
-            <div class="text-[10px] text-zinc-400 mt-0.5">최단 ${formatSec(s.bestSec)} · 평균 ${formatSec(dAvg)}</div>
-          `;
-          subCards.appendChild(el);
-        });
-      }
-
-      document.getElementById("word-dist-wrap")?.classList.add("hidden");
-    },
-    getRankingFilters() {
-      return [
-        { id: "all", label: "종합" },
-        { id: "easy", label: "5×5" },
-        { id: "medium", label: "10×10" },
-        { id: "hard", label: "15×15" }
-      ];
-    },
-    getRankingSorts() {
-      return [
-        { id: "wins", label: "승수 순" },
-        { id: "winrate", label: "승률 순" },
-        { id: "fastest", label: "최단시간 순" },
-        { id: "avg_time", label: "평균시간 순" }
-      ];
+    .nono-cell .cell-mark {
+      line-height: 1;
+      pointer-events: none;
     }
-  });
-})();
+
+    .nono-cell.bold-right { border-right: 2px solid #52525b; }
+    .nono-cell.bold-bottom { border-bottom: 2px solid #52525b; }
+    .nono-cell.last-col { border-right: none; }
+    .nono-cell.last-row { border-bottom: none; }
+
+    .clue-col {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 1px;
+      padding: 4px 0;
+      background-color: #141416;
+      border-right: 1px solid #27272a;
+      border-bottom: 2px solid #52525b;
+      font-weight: 800;
+      line-height: 1.08;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .clue-col.bold-right { border-right: 2px solid #52525b; }
+    .clue-col.last-col { border-right: none; }
+
+    .clue-row {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 2px;
+      padding: 0 5px;
+      background-color: #141416;
+      border-right: 2px solid #52525b;
+      border-bottom: 1px solid #27272a;
+      font-weight: 800;
+      line-height: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .clue-row.bold-bottom { border-bottom: 2px solid #52525b; }
+    .clue-row.last-row { border-bottom: none; }
+  </style>
+</head>
+<body data-page="nonogram">
+  <!-- 필수 카카오 로그인 게이트 -->
+  <div id="auth-gate" class="fixed inset-0 z-50 bg-[#121213] flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 text-xs font-bold mb-3">
+        단어추리 · 스도쿠 · 숫자야구 · 노노그램
+      </div>
+      <h1 class="text-2xl font-black text-white mb-2">카카오 로그인이 필요합니다</h1>
+      <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed mb-5">
+        계정별 전적, 사람들 랭킹, 진행 중인 게임 자동 저장을 위해 카카오 계정으로 로그인해 주세요.
+      </p>
+      <button id="btn-gate-kakao-login" type="button" class="w-full py-3 rounded-xl bg-[#FEE500] hover:bg-[#f5dc00] active:scale-98 text-[#191919] font-extrabold text-sm transition">
+        카카오로 계속하기
+      </button>
+      <p id="auth-gate-status" class="mt-3 text-xs text-zinc-500">세션 확인 중...</p>
+    </div>
+  </div>
+
+  <!-- 메인 앱 쉘 -->
+  <div id="app-shell" class="hidden flex-1 flex flex-col">
+    <!-- 공통 상단 헤더 -->
+    <header class="w-full border-b border-zinc-800 bg-[#121213]/95 sticky top-0 z-30">
+      <div class="max-w-xl mx-auto px-2.5 sm:px-3 py-2 flex items-center justify-between gap-1.5">
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btn-lobby" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] sm:text-xs font-bold transition whitespace-nowrap shrink-0">
+            홈
+          </button>
+          <button id="btn-help" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-[11px] sm:text-xs font-semibold transition whitespace-nowrap shrink-0">
+            규칙
+          </button>
+          <button id="btn-stats" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-[11px] sm:text-xs font-semibold transition whitespace-nowrap shrink-0">
+            랭킹
+          </button>
+        </div>
+
+        <div id="header-title-wrap" class="text-center min-w-0 truncate">
+          <h1 id="header-main-title" class="text-base sm:text-xl font-black tracking-tight text-white truncate">노노그램</h1>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btn-kakao-logout" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] sm:text-xs font-bold transition whitespace-nowrap shrink-0">
+            로그아웃
+          </button>
+          <button id="btn-new-game" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-[11px] sm:text-xs font-bold shadow-sm transition whitespace-nowrap shrink-0">
+            새 게임
+          </button>
+        </div>
+      </div>
+
+      <!-- 서브 바: 노노그램 -->
+      <div id="subbar-nonogram" class="max-w-xl mx-auto px-3 pb-2 flex items-center justify-between gap-1.5 text-xs">
+        <div class="inline-flex rounded-xl bg-zinc-900 p-0.5 border border-zinc-800 shrink-0" role="group">
+          <button type="button" data-diff="easy" class="diff-btn px-2 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white whitespace-nowrap">5×5</button>
+          <button type="button" data-diff="medium" class="diff-btn px-2 py-1 rounded-lg font-bold transition bg-zinc-700 text-white whitespace-nowrap">10×10</button>
+          <button type="button" data-diff="hard" class="diff-btn px-2 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white whitespace-nowrap">15×15</button>
+        </div>
+        <div class="flex items-center gap-1 font-bold shrink-0">
+          <span id="nono-progress-badge" class="px-1.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 text-[11px] tabular-nums whitespace-nowrap">0%</span>
+          <span id="nono-mistakes-badge" class="px-1.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 text-[11px] whitespace-nowrap">실수 0/3</span>
+          <span id="nono-timer-badge" class="px-1.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-emerald-400 text-[11px] tabular-nums whitespace-nowrap">00:00</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- 토스트 영역 -->
+    <div id="toast-container" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-xs px-4"></div>
+
+    <!-- 노노그램 화면 -->
+    <main id="view-nonogram" class="flex-1 w-full max-w-xl mx-auto px-2.5 sm:px-3 py-3 flex flex-col justify-between gap-3">
+      <section class="flex-1 flex items-center justify-center my-auto w-full min-w-0">
+        <div id="nono-board-container" class="w-full max-w-[430px] min-w-0 flex items-center justify-center"></div>
+      </section>
+
+      <section class="w-full max-w-[430px] mx-auto pb-1 space-y-2">
+        <div class="grid grid-cols-2 gap-2 text-xs sm:text-sm font-extrabold">
+          <button type="button" id="btn-mode-fill" class="py-3 rounded-xl bg-emerald-600 text-white border border-emerald-400/50 shadow-md transition flex items-center justify-center gap-2">
+            <span class="w-3.5 h-3.5 rounded-xs bg-white inline-block"></span>
+            <span>칠하기 (Fill)</span>
+          </button>
+          <button type="button" id="btn-mode-cross" class="py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700 transition flex items-center justify-center gap-2">
+            <span class="text-rose-400 font-black">✕</span>
+            <span>빈칸 표시 (X)</span>
+          </button>
+        </div>
+        <p class="text-center text-[11px] text-zinc-500">손가락/마우스 드래그 연속 입력 · 우클릭 X 표시 · Space 키 모드 전환</p>
+      </section>
+    </main>
+  </div>
+
+  <!-- 패배 처리 경고 모달 -->
+  <div id="modal-forfeit" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-rose-500/50 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl">
+      <div class="text-3xl mb-2">⚠️</div>
+      <h2 class="text-lg font-black text-white mb-1.5">진행 중인 판이 패배 처리됩니다</h2>
+      <p id="forfeit-desc" class="text-xs sm:text-sm text-zinc-300 leading-relaxed mb-4">
+        이미 진행 중인 판이 있습니다. 새 게임을 시작하면 현재 판은 <strong>패배</strong>로 기록됩니다.
+      </p>
+      <div class="flex gap-2">
+        <button type="button" id="btn-cancel-forfeit" class="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-sm transition">계속 플레이</button>
+        <button type="button" id="btn-confirm-forfeit" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm transition">패배 인정 후 시작</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 게임 종료 결과 모달 -->
+  <div id="modal-result" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl">
+      <div id="result-emoji" class="text-4xl mb-2">🎉</div>
+      <h2 id="result-title" class="text-xl font-black text-white mb-1">노노그램 완성!</h2>
+      <p id="result-subtitle" class="text-sm text-zinc-400 mb-4"></p>
+      <div id="result-extra-box" class="hidden bg-zinc-950 border border-zinc-800 rounded-xl p-3 mb-4"></div>
+      <div class="grid grid-cols-3 gap-2 mb-4 text-center">
+        <div class="bg-zinc-800/70 rounded-xl p-2">
+          <div id="res-col1" class="text-base sm:text-lg font-black text-white">0승</div>
+          <div id="res-lbl1" class="text-[11px] text-zinc-400">승수 · 승률</div>
+        </div>
+        <div class="bg-zinc-800/70 rounded-xl p-2">
+          <div id="res-col2" class="text-base sm:text-lg font-black text-emerald-400">00:00</div>
+          <div id="res-lbl2" class="text-[11px] text-zinc-400">최단 기록</div>
+        </div>
+        <div class="bg-zinc-800/70 rounded-xl p-2">
+          <div id="res-col3" class="text-base sm:text-lg font-black text-amber-400">00:00</div>
+          <div id="res-lbl3" class="text-[11px] text-zinc-400">평균 시간</div>
+        </div>
+      </div>
+      <button type="button" id="btn-modal-next" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm transition">다음 퍼즐</button>
+    </div>
+  </div>
+
+  <!-- 규칙 모달 -->
+  <div id="modal-help" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[88dvh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="help-title" class="text-lg font-black text-white">게임 규칙</h2>
+        <button type="button" id="btn-close-help" class="text-zinc-400 hover:text-white p-1 text-lg font-bold">✕</button>
+      </div>
+      <div id="help-game-tabs" class="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[11px] sm:text-xs font-extrabold"></div>
+      <div id="help-body" class="space-y-2.5 text-xs sm:text-sm text-zinc-300 leading-relaxed"></div>
+      <button type="button" id="btn-confirm-help" class="mt-4 w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">확인</button>
+    </div>
+  </div>
+
+  <!-- 전적 및 사람들 랭킹 모달 -->
+  <div id="modal-stats" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 id="stats-modal-title" class="text-lg font-black text-white">전적 및 사람들 랭킹</h2>
+          <p id="stats-user-label" class="text-xs text-zinc-400"></p>
+        </div>
+        <button type="button" id="btn-close-stats" class="text-zinc-400 hover:text-white p-1 text-lg font-bold">✕</button>
+      </div>
+
+      <div id="stats-game-tabs" class="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[11px] sm:text-xs font-extrabold"></div>
+
+      <div id="stats-sub-tabs" class="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-4 text-xs font-extrabold">
+        <button type="button" id="tab-my-stats" class="py-2 rounded-lg bg-zinc-700 text-white transition">내 전적</button>
+        <button type="button" id="tab-ranking" class="py-2 rounded-lg text-zinc-400 hover:text-white transition">사람들 랭킹</button>
+      </div>
+
+      <div id="panel-my-stats">
+        <div class="grid grid-cols-4 gap-2 text-center mb-4">
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+            <div id="st-wins" class="text-lg font-black text-white">0승</div>
+            <div class="text-[11px] text-zinc-400">승수</div>
+          </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+            <div id="st-winrate" class="text-lg font-black text-emerald-400">0%</div>
+            <div class="text-[11px] text-zinc-400">승률</div>
+          </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+            <div id="st-metric3" class="text-lg font-black text-amber-400">00:00</div>
+            <div id="st-metric3-lbl" class="text-[11px] text-zinc-400">최단 시간</div>
+          </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+            <div id="st-metric4" class="text-lg font-black text-sky-400">00:00</div>
+            <div id="st-metric4-lbl" class="text-[11px] text-zinc-400">평균 시간</div>
+          </div>
+        </div>
+
+        <div id="stats-sub-cards" class="grid grid-cols-3 gap-2 mb-4 text-xs"></div>
+        <div id="word-dist-wrap" class="hidden">
+          <div class="text-xs font-bold text-zinc-300 mb-2">시도 횟수별 성공 분포</div>
+          <div id="guess-distribution" class="space-y-1.5 text-xs"></div>
+        </div>
+      </div>
+
+      <div id="panel-ranking" class="hidden">
+        <div id="rank-filter-bar" class="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-xs font-extrabold"></div>
+        <div class="flex items-center justify-between gap-2 mb-3 text-xs">
+          <div id="rank-sort-bar" class="inline-flex bg-zinc-950 p-1 rounded-xl border border-zinc-800 font-extrabold"></div>
+          <button type="button" id="btn-refresh-ranking" class="text-emerald-400 hover:text-emerald-300 font-bold shrink-0">새로고침</button>
+        </div>
+        <div id="ranking-list" class="space-y-2 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared/core.js"></script>
+  <script src="./nonogram.js"></script>
+</body>
+</html>
