@@ -1,4 +1,7 @@
 (function () {
+  const HUB = window.GameHub;
+  if (!HUB) return;
+
   const CR_DIFF = {
     easy:   { label: "6×6",   size: 6,  fontCls: "text-xl sm:text-2xl" },
     medium: { label: "8×8",   size: 8,  fontCls: "text-lg sm:text-xl" },
@@ -17,9 +20,6 @@
     "#cbd5e1",
     "#5eead4"
   ];
-
-  const STORAGE_STATS_KEY = "hub_crowns_stats_v1";
-  const STORAGE_STATE_KEY = "hub_crowns_state_v1";
 
   function createEmptyStats() {
     return {
@@ -42,6 +42,7 @@
     gameOver: false,
     won: false,
     hasUserInput: false,
+    updatedAt: 0,
     stats: createEmptyStats()
   };
 
@@ -49,34 +50,7 @@
   let timerId = null;
   let isDragging = false;
   let dragStartIdx = -1;
-  let dragMarkMode = null; // 1 (place X) or 0 (erase X)
-
-  function formatSec(sec) {
-    if (sec === null || sec === undefined || Number.isNaN(Number(sec))) return "--:--";
-    const s = Math.max(0, Math.floor(Number(sec)));
-    return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-  }
-
-  function getWinRate(wins, played) {
-    return played > 0 ? Math.round((wins / played) * 100) : 0;
-  }
-
-  function showToast(msg, duration = 1700) {
-    if (window.HubCore && typeof window.HubCore.showToast === "function") {
-      window.HubCore.showToast(msg, duration);
-      return;
-    }
-    const wrap = document.getElementById("toast-container");
-    if (!wrap) return;
-    const el = document.createElement("div");
-    el.className = "bg-zinc-100 text-zinc-950 font-bold text-xs px-3.5 py-2 rounded-xl shadow-xl transition-all duration-200 text-center";
-    el.textContent = msg;
-    wrap.appendChild(el);
-    setTimeout(() => {
-      el.classList.add("opacity-0", "-translate-y-2");
-      setTimeout(() => el.remove(), 200);
-    }, duration);
-  }
+  let dragMarkMode = null;
 
   function shuffleArr(arr) {
     const a = [...arr];
@@ -386,32 +360,87 @@
       if (crState.gameOver || document.hidden) return;
       crState.elapsedSec += 1;
       const badge = document.getElementById("cr-timer-badge");
-      if (badge) badge.textContent = formatSec(crState.elapsedSec);
-      if (crState.elapsedSec % 5 === 0) persistState();
+      if (badge) badge.textContent = HUB.formatSec(crState.elapsedSec);
+      if (crState.elapsedSec % 5 === 0) persistState(false);
     }, 1000);
   }
 
-  function persistState() {
-    try {
-      localStorage.setItem(STORAGE_STATS_KEY, JSON.stringify(crState.stats));
-      localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify({
-        difficulty: crState.difficulty,
-        size: crState.size,
-        regions: crState.regions,
-        solution: crState.solution,
-        cells: crState.cells,
-        autoXSources: crState.autoXSources,
-        autoX: crState.autoX,
-        hintsLeft: crState.hintsLeft,
-        elapsedSec: crState.elapsedSec,
-        gameOver: crState.gameOver,
-        won: crState.won,
-        hasUserInput: crState.hasUserInput
-      }));
-    } catch (_) {}
+  function getSnapshot() {
+    return {
+      difficulty: crState.difficulty,
+      size: crState.size,
+      regions: crState.regions.slice(),
+      solution: crState.solution.slice(),
+      cells: crState.cells.slice(),
+      autoXSources: crState.autoXSources.slice(),
+      autoX: crState.autoX,
+      hintsLeft: crState.hintsLeft,
+      elapsedSec: crState.elapsedSec,
+      gameOver: crState.gameOver,
+      won: crState.won,
+      hasUserInput: crState.hasUserInput,
+      updatedAt: crState.updatedAt || Date.now()
+    };
   }
 
-  function createFreshGame(diff = crState.difficulty, shouldPersist = true, shouldRender = true) {
+  function applySavedState(saved) {
+    if (!saved?.regions?.length || !saved?.cells?.length || !CR_DIFF[saved.difficulty]) return false;
+    const cfg = CR_DIFF[saved.difficulty];
+    const total = cfg.size * cfg.size;
+    Object.assign(crState, {
+      difficulty: saved.difficulty,
+      size: cfg.size,
+      regions: saved.regions,
+      solution: saved.solution || [],
+      cells: saved.cells,
+      autoXSources: Array.isArray(saved.autoXSources) && saved.autoXSources.length === total
+        ? saved.autoXSources
+        : new Array(total).fill(null),
+      autoX: saved.autoX !== undefined ? Boolean(saved.autoX) : true,
+      hintsLeft: typeof saved.hintsLeft === "number" ? saved.hintsLeft : 2,
+      elapsedSec: Number(saved.elapsedSec) || 0,
+      gameOver: Boolean(saved.gameOver),
+      won: Boolean(saved.won),
+      hasUserInput: Boolean(saved.hasUserInput),
+      updatedAt: Number(saved.updatedAt) || Date.now()
+    });
+    return true;
+  }
+
+  function recomputeStatsFromRecords(records) {
+    const next = createEmptyStats();
+    const list = Array.isArray(records) ? records : [];
+    const sorted = [...list].sort((a, b) => HUB.parseTs(a.created_at) - HUB.parseTs(b.created_at));
+    for (const r of sorted) {
+      const d = CR_DIFF[r.mode] ? r.mode : "easy";
+      next[d].played += 1;
+      if (Boolean(r.is_win)) {
+        next[d].wins += 1;
+        const sec = Number(r.clear_seconds);
+        if (!Number.isNaN(sec) && sec >= 0) {
+          next[d].winSecSum += sec;
+          if (next[d].bestSec === null || sec < next[d].bestSec) next[d].bestSec = sec;
+        }
+      }
+    }
+    crState.stats = next;
+  }
+
+  function persistState(syncBundle = true) {
+    crState.updatedAt = Date.now();
+    const uid = HUB.getCurrentUser()?.id || "guest";
+    try {
+      localStorage.setItem(HUB.getStorageKey("crowns_local", uid), JSON.stringify({
+        snapshot: getSnapshot(),
+        stats: crState.stats
+      }));
+    } catch (_) {}
+    if (syncBundle && HUB.getCurrentUser()) {
+      HUB.persistActiveBundle();
+    }
+  }
+
+  function createFreshGame(diff = crState.difficulty) {
     stopTimer();
     const cfg = CR_DIFF[diff] || CR_DIFF.easy;
     const total = cfg.size * cfg.size;
@@ -428,50 +457,12 @@
     crState.gameOver = false;
     crState.won = false;
     crState.hasUserInput = false;
+    crState.updatedAt = Date.now();
     undoStack = [];
 
-    if (shouldRender) {
-      renderAll();
-      startTimer();
-    }
-    if (shouldPersist) persistState();
-  }
-
-  function loadData() {
-    try {
-      const rawStats = localStorage.getItem(STORAGE_STATS_KEY);
-      if (rawStats) crState.stats = { ...createEmptyStats(), ...JSON.parse(rawStats) };
-    } catch (_) {}
-
-    try {
-      const rawState = localStorage.getItem(STORAGE_STATE_KEY);
-      if (rawState) {
-        const saved = JSON.parse(rawState);
-        if (saved?.regions?.length && saved?.cells?.length && CR_DIFF[saved.difficulty]) {
-          const cfg = CR_DIFF[saved.difficulty];
-          const total = cfg.size * cfg.size;
-          Object.assign(crState, {
-            difficulty: saved.difficulty,
-            size: cfg.size,
-            regions: saved.regions,
-            solution: saved.solution || [],
-            cells: saved.cells,
-            autoXSources: Array.isArray(saved.autoXSources) && saved.autoXSources.length === total
-              ? saved.autoXSources
-              : new Array(total).fill(null),
-            autoX: saved.autoX !== undefined ? Boolean(saved.autoX) : true,
-            hintsLeft: typeof saved.hintsLeft === "number" ? saved.hintsLeft : 2,
-            elapsedSec: Number(saved.elapsedSec) || 0,
-            gameOver: Boolean(saved.gameOver),
-            won: Boolean(saved.won),
-            hasUserInput: Boolean(saved.hasUserInput)
-          });
-          return;
-        }
-      }
-    } catch (_) {}
-
-    createFreshGame("easy", false, false);
+    renderAll();
+    startTimer();
+    persistState(true);
   }
 
   function pushUndoSnapshot() {
@@ -567,8 +558,9 @@
     return { crowns, conflictSet };
   }
 
-  function recordOutcome(won) {
+  async function recordOutcome(won) {
     const d = crState.difficulty;
+    const crownCount = crState.cells.filter((v) => v === 2).length;
     crState.stats[d].played += 1;
     if (won) {
       crState.stats[d].wins += 1;
@@ -577,41 +569,32 @@
         crState.stats[d].bestSec = crState.elapsedSec;
       }
     }
-    persistState();
-    if (window.HubCore && typeof window.HubCore.onGameOutcome === "function") {
-      window.HubCore.onGameOutcome("crowns", d, won, crState.elapsedSec);
-    }
+    persistState(true);
+    await HUB.insertRecordToSupabase({
+      game_type: "crowns",
+      mode: d,
+      target_word: null,
+      attempts: crownCount,
+      is_win: won,
+      clear_seconds: won ? crState.elapsedSec : null
+    });
   }
 
   function openResultModal() {
     const st = crState.stats[crState.difficulty];
     const avgSec = st.wins > 0 ? Math.round((st.winSecSum || 0) / st.wins) : null;
 
-    if (window.HubCore && typeof window.HubCore.openResultModal === "function") {
-      window.HubCore.openResultModal({
-        game: "crowns",
-        emoji: "👑",
-        title: "크라운즈 완성!",
-        subtitle: `${CR_DIFF[crState.difficulty].label} 퍼즐을 ${formatSec(crState.elapsedSec)} 만에 클리어했습니다.`,
-        col1: `${st.wins}승 (${getWinRate(st.wins, st.played)}%)`,
-        col2: formatSec(st.bestSec),
-        col3: formatSec(avgSec),
-        onNext: () => createFreshGame(crState.difficulty, true, true)
-      });
-      return;
-    }
-
     document.getElementById("result-emoji").textContent = "👑";
     document.getElementById("result-title").textContent = "크라운즈 완성!";
     document.getElementById("result-subtitle").textContent =
-      `${CR_DIFF[crState.difficulty].label} 퍼즐을 ${formatSec(crState.elapsedSec)} 만에 클리어했습니다.`;
-    document.getElementById("res-col1").textContent = `${st.wins}승 (${getWinRate(st.wins, st.played)}%)`;
-    document.getElementById("res-col2").textContent = formatSec(st.bestSec);
-    document.getElementById("res-col3").textContent = formatSec(avgSec);
+      `${CR_DIFF[crState.difficulty].label} 퍼즐을 ${HUB.formatSec(crState.elapsedSec)} 만에 클리어했습니다.`;
+    document.getElementById("res-col1").textContent = `${st.wins}승 (${HUB.getWinRate(st.wins, st.played)}%)`;
+    document.getElementById("res-col2").textContent = HUB.formatSec(st.bestSec);
+    document.getElementById("res-col3").textContent = HUB.formatSec(avgSec);
     document.getElementById("modal-result")?.classList.remove("hidden");
   }
 
-  function checkWinAndFinish() {
+  async function checkWinAndFinish() {
     const n = crState.size;
     const { crowns, conflictSet } = findCrownConflicts();
     if (crowns.length !== n || conflictSet.size > 0) return;
@@ -626,7 +609,7 @@
       crState.gameOver = true;
       crState.won = true;
       stopTimer();
-      recordOutcome(true);
+      await recordOutcome(true);
       renderAll();
       setTimeout(() => openResultModal(), 250);
     }
@@ -637,7 +620,7 @@
     pushUndoSnapshot();
     crState.hasUserInput = true;
     const cur = crState.cells[idx];
-    const next = (cur + 1) % 3; // 0 -> 1(X) -> 2(Crown) -> 0
+    const next = (cur + 1) % 3;
 
     if (cur === 2 && next === 0) {
       crState.cells[idx] = 0;
@@ -652,14 +635,14 @@
     }
 
     renderAll();
-    persistState();
+    persistState(true);
     checkWinAndFinish();
   }
 
   function handleHint() {
     if (crState.gameOver) return;
     if (crState.hintsLeft <= 0) {
-      showToast("이번 판의 힌트를 모두 사용했습니다.");
+      HUB.showToast("이번 판의 힌트를 모두 사용했습니다.");
       return;
     }
     const n = crState.size;
@@ -704,11 +687,11 @@
     applyAutoXAroundCrown(trueIdx);
 
     renderAll();
-    persistState();
+    persistState(true);
 
     const cellEl = document.getElementById(`crcell-${trueIdx}`);
     if (cellEl) cellEl.classList.add("hint-pulse");
-    showToast(`${r + 1}번째 줄의 왕관 위치를 확정했습니다.`);
+    HUB.showToast(`${r + 1}번째 줄의 왕관 위치를 확정했습니다.`);
     checkWinAndFinish();
   }
 
@@ -720,28 +703,36 @@
     });
 
     const crownCount = crState.cells.filter((v) => v === 2).length;
-    document.getElementById("cr-count-badge").textContent = `👑 ${crownCount}/${crState.size}`;
-    document.getElementById("cr-timer-badge").textContent = formatSec(crState.elapsedSec);
-    document.getElementById("cr-spec-label").textContent =
-      `${crState.size}×${crState.size} · 구역 ${crState.size}개 · 유일해·논리 검증`;
-    document.getElementById("cr-best-badge").textContent =
-      `최단 기록 ${formatSec(crState.stats[crState.difficulty]?.bestSec)}`;
+    const cntEl = document.getElementById("cr-count-badge");
+    const tmrEl = document.getElementById("cr-timer-badge");
+    const specEl = document.getElementById("cr-spec-label");
+    const bestEl = document.getElementById("cr-best-badge");
+
+    if (cntEl) cntEl.textContent = `👑 ${crownCount}/${crState.size}`;
+    if (tmrEl) tmrEl.textContent = HUB.formatSec(crState.elapsedSec);
+    if (specEl) specEl.textContent = `${crState.size}×${crState.size} · 구역 ${crState.size}개 · 유일해·논리 검증`;
+    if (bestEl) bestEl.textContent = `최단 기록 ${HUB.formatSec(crState.stats[crState.difficulty]?.bestSec)}`;
 
     const autoBtn = document.getElementById("btn-cr-autox");
     const autoPill = document.getElementById("cr-autox-pill");
-    if (crState.autoX) {
-      autoBtn.className = "py-2.5 rounded-xl bg-sky-600 text-white border border-sky-400/50 transition flex items-center justify-center gap-1";
-      autoPill.textContent = "ON";
-      autoPill.className = "text-[10px] px-1.5 py-0.5 rounded bg-white text-sky-700 font-black";
-    } else {
-      autoBtn.className = "py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition flex items-center justify-center gap-1";
-      autoPill.textContent = "OFF";
-      autoPill.className = "text-[10px] px-1.5 py-0.5 rounded bg-zinc-700 text-zinc-300";
+    if (autoBtn && autoPill) {
+      if (crState.autoX) {
+        autoBtn.className = "py-2.5 rounded-xl bg-sky-600 text-white border border-sky-400/50 transition flex items-center justify-center gap-1";
+        autoPill.textContent = "ON";
+        autoPill.className = "text-[10px] px-1.5 py-0.5 rounded bg-white text-sky-700 font-black";
+      } else {
+        autoBtn.className = "py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition flex items-center justify-center gap-1";
+        autoPill.textContent = "OFF";
+        autoPill.className = "text-[10px] px-1.5 py-0.5 rounded bg-zinc-700 text-zinc-300";
+      }
     }
 
-    document.getElementById("cr-hint-count").textContent = String(crState.hintsLeft);
-    document.getElementById("btn-cr-hint").disabled = crState.hintsLeft <= 0 || crState.gameOver;
-    document.getElementById("btn-cr-undo").disabled = undoStack.length === 0 || crState.gameOver;
+    const hintCntEl = document.getElementById("cr-hint-count");
+    const hintBtn = document.getElementById("btn-cr-hint");
+    const undoBtn = document.getElementById("btn-cr-undo");
+    if (hintCntEl) hintCntEl.textContent = String(crState.hintsLeft);
+    if (hintBtn) hintBtn.disabled = crState.hintsLeft <= 0 || crState.gameOver;
+    if (undoBtn) undoBtn.disabled = undoStack.length === 0 || crState.gameOver;
   }
 
   function renderBoard() {
@@ -802,12 +793,12 @@
           crState.autoXSources[i] = null;
           crState.hasUserInput = true;
           renderBoard();
-          persistState();
+          persistState(true);
         } else if (dragMarkMode === 0 && crState.cells[i] === 1) {
           crState.cells[i] = 0;
           crState.autoXSources[i] = null;
           renderBoard();
-          persistState();
+          persistState(true);
         }
       });
 
@@ -818,19 +809,6 @@
   function renderAll() {
     renderStatusBar();
     renderBoard();
-  }
-
-  function runWithForfeitGuard(actionFn, messageHtml) {
-    if (window.HubCore && typeof window.HubCore.runWithForfeitGuard === "function") {
-      window.HubCore.runWithForfeitGuard({
-        hasActiveGame: !crState.gameOver && crState.hasUserInput,
-        messageHtml,
-        onForfeit: () => recordOutcome(false),
-        onProceed: actionFn
-      });
-      return;
-    }
-    actionFn();
   }
 
   function bindEvents() {
@@ -844,18 +822,16 @@
       btn.addEventListener("click", () => {
         const nextD = btn.dataset.diff;
         if (nextD === crState.difficulty && !crState.gameOver && !crState.hasUserInput) return;
-        runWithForfeitGuard(
-          () => createFreshGame(nextD, true, true),
+        HUB.runWithForfeitGuard(
+          () => createFreshGame(nextD),
           "크라운즈에서 진행 중인 판이 있습니다. 계속하면 현재 판은 <strong>패배</strong>로 기록됩니다."
         );
       });
     });
 
-    document.getElementById("btn-new-game")?.addEventListener("click", () => {
-      runWithForfeitGuard(
-        () => createFreshGame(crState.difficulty, true, true),
-        "크라운즈에서 진행 중인 판이 있습니다. 새 게임을 시작하면 현재 판은 <strong>패배</strong>로 기록됩니다."
-      );
+    document.getElementById("btn-modal-next")?.addEventListener("click", () => {
+      HUB.closeAllModals();
+      createFreshGame(crState.difficulty);
     });
 
     document.getElementById("btn-cr-undo")?.addEventListener("click", () => {
@@ -864,13 +840,13 @@
       crState.cells = snap.cells;
       crState.autoXSources = snap.autoXSources;
       renderAll();
-      persistState();
+      persistState(true);
     });
 
     document.getElementById("btn-cr-autox")?.addEventListener("click", () => {
       crState.autoX = !crState.autoX;
       renderStatusBar();
-      persistState();
+      persistState(true);
     });
 
     document.getElementById("btn-cr-hint")?.addEventListener("click", handleHint);
@@ -882,36 +858,79 @@
       crState.cells = new Array(total).fill(0);
       crState.autoXSources = new Array(total).fill(null);
       renderAll();
-      persistState();
+      persistState(true);
     });
   }
 
-  window.CrownsGame = {
-    init() {
-      loadData();
-      bindEvents();
+  if (HUB.pageType === "crowns") {
+    bindEvents();
+    createFreshGame("easy");
+    if (!crState.gameOver) startTimer();
+  }
+
+  HUB.registerGame("crowns", {
+    needsForfeit: () => !crState.gameOver && crState.hasUserInput,
+    getForfeitMessage: (actionLabel) =>
+      `크라운즈에서 진행 중인 판이 있습니다. ${actionLabel}하면 현재 판은 <strong>패배</strong>로 기록됩니다.`,
+    onForfeitConfirmed: async () => {
+      stopTimer();
+      await recordOutcome(false);
+    },
+    startNewGame: async () => {
+      createFreshGame(crState.difficulty);
+    },
+    getSnapshot,
+    applySavedState,
+    onUserDataLoaded: ({ userId, records, savedGame }) => {
+      recomputeStatsFromRecords(records);
+      try {
+        const raw = localStorage.getItem(HUB.getStorageKey("crowns_local", userId));
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (!records?.length && parsed?.stats) crState.stats = parsed.stats;
+        }
+      } catch (_) {}
+
+      const localSnap = (() => {
+        try {
+          const raw = localStorage.getItem(HUB.getStorageKey("crowns_local", userId));
+          return raw ? JSON.parse(raw)?.snapshot : null;
+        } catch (_) { return null; }
+      })();
+
+      const bestSnap = HUB.parseTs(savedGame?.updatedAt) >= HUB.parseTs(localSnap?.updatedAt)
+        ? savedGame
+        : localSnap;
+
+      if (bestSnap) {
+        applySavedState(bestSnap);
+      }
       renderAll();
       if (!crState.gameOver) startTimer();
     },
-    getStatsSummary() {
-      return {
-        gameId: "crowns",
-        title: "크라운즈",
-        diffLabels: { easy: "6×6", medium: "8×8", hard: "10×10" },
-        stats: crState.stats
-      };
+    renderAll,
+    getActiveRankingFilter: () => crState.difficulty,
+    getHelpContent: () => ({
+      title: "크라운즈 규칙",
+      html: `
+        <p><strong>1. 한 줄 · 한 구역당 왕관 1개:</strong> 모든 가로줄, 세로줄, 색상 구역에 <strong>👑 왕관</strong>을 1개씩 놓습니다.</p>
+        <p><strong>2. 인접 금지:</strong> 왕관은 상하좌우 및 <strong>대각선(주변 8칸)</strong>으로도 서로 닿을 수 없습니다.</p>
+        <p><strong>3. 입력 방법:</strong> 1회 탭 <strong>×</strong>, 2회 탭 <strong>👑</strong>, 3회 탭 <strong>빈칸</strong>이며, 왕관 해제 시 해당 왕관으로 생긴 자동 ×도 원복됩니다(드래그로 × 연속 표시/지우기 가능).</p>
+        <p><strong>4. 유일해·논리 검증:</strong> 유일한 정답이 검증된 퍼즐만 생성됩니다.</p>
+      `
+    }),
+    onBeforeSignOut: () => {
+      stopTimer();
     },
-    hasInProgressGame() {
-      return !crState.gameOver && crState.hasUserInput;
-    },
-    forfeitCurrentGame() {
-      if (!crState.gameOver && crState.hasUserInput) {
-        recordOutcome(false);
+    updateLobbyBadge: (snap) => {
+      const badge = document.getElementById("badge-crowns");
+      if (!badge) return;
+      if (snap && !snap.gameOver && snap.hasUserInput) {
+        const lbl = CR_DIFF[snap.difficulty]?.label || "6×6";
+        badge.textContent = `진행 중 · ${lbl}`;
+      } else {
+        badge.textContent = "6×6 · 8×8 · 10×10";
       }
     }
-  };
-
-  if (document.body?.dataset.page === "crowns" && !window.__HUB_MANAGED__) {
-    window.CrownsGame.init();
-  }
+  });
 })();
