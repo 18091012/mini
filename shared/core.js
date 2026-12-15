@@ -420,23 +420,187 @@
     return "all";
   }
 
+  function summarizeRecords(recs) {
+    const list = recs || [];
+    const played = list.length;
+    const wins = list.filter((r) => Boolean(r.is_win)).length;
+    let totalAttempts = 0;
+    let winAttempts = 0;
+    let winSecSum = 0;
+    let winSecCount = 0;
+    let bestSec = null;
+    let bestTries = null;
+    let streak = 0;
+    let maxStreak = 0;
+
+    const sorted = [...list].sort((a, b) => parseTs(a.created_at) - parseTs(b.created_at));
+    for (const r of sorted) {
+      const att = Number(r.attempts) || 0;
+      totalAttempts += att;
+      if (Boolean(r.is_win)) {
+        streak += 1;
+        if (streak > maxStreak) maxStreak = streak;
+        if (att > 0) {
+          winAttempts += att;
+          if (bestTries === null || att < bestTries) bestTries = att;
+        }
+        const sec = Number(r.clear_seconds);
+        if (!Number.isNaN(sec) && sec >= 0) {
+          winSecSum += sec;
+          winSecCount += 1;
+          if (bestSec === null || sec < bestSec) bestSec = sec;
+        }
+      } else {
+        streak = 0;
+      }
+    }
+
+    return {
+      played,
+      wins,
+      winRate: getWinRate(wins, played),
+      avgAttempts: played > 0 ? (totalAttempts / played).toFixed(1) : "0.0",
+      avgWinAttempts: wins > 0 ? (winAttempts / wins).toFixed(1) : "-",
+      bestTries,
+      bestSec,
+      avgSec: winSecCount > 0 ? Math.round(winSecSum / winSecCount) : null,
+      maxStreak
+    };
+  }
+
   function renderMyStatsPanel(gType) {
     const nickname = getUserDisplayName(hubState.currentUser);
     const subCards = document.getElementById("stats-sub-cards");
     const distWrap = document.getElementById("word-dist-wrap");
     const userLabelEl = document.getElementById("stats-user-label");
-    if (userLabelEl) userLabelEl.textContent = nickname;
+    const titleEl = document.getElementById("stats-modal-title");
     if (!subCards || !distWrap) return;
 
+    distWrap.classList.add("hidden");
     const records = getUserRecordsByType(gType);
 
-    if (typeof gameModules[gType]?.renderMyStats === "function") {
-      gameModules[gType].renderMyStats({
-        nickname,
-        records,
-        getWinRate,
-        formatSec,
-        onJumpGame: (targetGame) => selectStatsGameTab(targetGame)
+    if (gType === "word") {
+      const s = summarizeRecords(records);
+      if (titleEl) titleEl.textContent = "단어추리 전적 및 랭킹";
+      if (userLabelEl) userLabelEl.textContent = `${nickname} · 총 ${s.played}전 ${s.wins}승`;
+      document.getElementById("st-wins").textContent = `${s.wins}승`;
+      document.getElementById("st-winrate").textContent = `${s.winRate}%`;
+      document.getElementById("st-metric3-lbl").textContent = "평균 시도";
+      document.getElementById("st-metric3").textContent = `${s.avgAttempts}회`;
+      document.getElementById("st-metric4-lbl").textContent = "최대 연승";
+      document.getElementById("st-metric4").textContent = `${s.maxStreak}연승`;
+
+      subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
+      subCards.innerHTML = "";
+      [
+        { id: "5", label: "5칸" },
+        { id: "6", label: "6칸" },
+        { id: "7", label: "7칸" }
+      ].forEach((cfg) => {
+        const sub = summarizeRecords(records.filter((r) => String(r.mode) === cfg.id));
+        const el = document.createElement("div");
+        el.className = "bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center";
+        el.innerHTML = `
+          <div class="font-black text-emerald-400 mb-1">${cfg.label}</div>
+          <div class="text-white font-bold">${sub.wins}승 / ${sub.played}전 (${sub.winRate}%)</div>
+          <div class="text-[10px] text-zinc-400 mt-0.5">평균 ${sub.played > 0 ? sub.avgAttempts + "회" : "-"} · 연승 ${sub.maxStreak}</div>
+        `;
+        subCards.appendChild(el);
+      });
+      return;
+    }
+
+    if (gType === "sudoku") {
+      const s = summarizeRecords(records);
+      if (titleEl) titleEl.textContent = "스도쿠 전적 및 랭킹";
+      if (userLabelEl) userLabelEl.textContent = `${nickname} · 총 ${s.played}전 ${s.wins}승`;
+      document.getElementById("st-wins").textContent = `${s.wins}승`;
+      document.getElementById("st-winrate").textContent = `${s.winRate}%`;
+      document.getElementById("st-metric3-lbl").textContent = "최단 시간";
+      document.getElementById("st-metric3").textContent = formatSec(s.bestSec);
+      document.getElementById("st-metric4-lbl").textContent = "평균 시간";
+      document.getElementById("st-metric4").textContent = formatSec(s.avgSec);
+
+      subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
+      subCards.innerHTML = "";
+      [
+        { id: "easy", label: "쉬움" },
+        { id: "medium", label: "보통" },
+        { id: "hard", label: "어려움" }
+      ].forEach((cfg) => {
+        const sub = summarizeRecords(records.filter((r) => String(r.mode) === cfg.id));
+        const el = document.createElement("div");
+        el.className = "bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center";
+        el.innerHTML = `
+          <div class="font-black text-sky-400 mb-1">${cfg.label}</div>
+          <div class="text-white font-bold">${sub.wins}승 / ${sub.played}전 (${sub.winRate}%)</div>
+          <div class="text-[10px] text-zinc-400 mt-0.5">최단 ${formatSec(sub.bestSec)} · 평균 ${formatSec(sub.avgSec)}</div>
+        `;
+        subCards.appendChild(el);
+      });
+      return;
+    }
+
+    if (gType === "baseball") {
+      const s = summarizeRecords(records);
+      if (titleEl) titleEl.textContent = "숫자야구 전적 및 랭킹";
+      if (userLabelEl) userLabelEl.textContent = `${nickname} · 총 ${s.played}전 ${s.wins}승`;
+      document.getElementById("st-wins").textContent = `${s.wins}승`;
+      document.getElementById("st-winrate").textContent = `${s.winRate}%`;
+      document.getElementById("st-metric3-lbl").textContent = "승리 평균";
+      document.getElementById("st-metric3").textContent = s.wins > 0 ? `${s.avgWinAttempts}회` : "-회";
+      document.getElementById("st-metric4-lbl").textContent = "총 판수";
+      document.getElementById("st-metric4").textContent = `${s.played}전`;
+
+      subCards.className = "grid grid-cols-2 gap-2 mb-3 text-xs";
+      subCards.innerHTML = "";
+      [
+        { id: "3_nodup", label: "3자리" },
+        { id: "3_dup", label: "3자리(중복)" },
+        { id: "4_nodup", label: "4자리" },
+        { id: "4_dup", label: "4자리(중복)" }
+      ].forEach((cfg) => {
+        const sub = summarizeRecords(records.filter((r) => String(r.mode) === cfg.id));
+        const bestLabel = sub.bestTries !== null ? `${sub.bestTries}회` : "-";
+        const el = document.createElement("div");
+        el.className = "bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center";
+        el.innerHTML = `
+          <div class="font-black text-amber-400 mb-1">${cfg.label}</div>
+          <div class="text-white font-bold">${sub.wins}승 / ${sub.played}전 (${sub.winRate}%)</div>
+          <div class="text-[10px] text-zinc-400 mt-0.5">평균 ${sub.avgWinAttempts}회 · 최소 ${bestLabel}</div>
+        `;
+        subCards.appendChild(el);
+      });
+      return;
+    }
+
+    if (gType === "nonogram") {
+      const s = summarizeRecords(records);
+      if (titleEl) titleEl.textContent = "노노그램 전적 및 랭킹";
+      if (userLabelEl) userLabelEl.textContent = `${nickname} · 총 ${s.played}전 ${s.wins}승`;
+      document.getElementById("st-wins").textContent = `${s.wins}승`;
+      document.getElementById("st-winrate").textContent = `${s.winRate}%`;
+      document.getElementById("st-metric3-lbl").textContent = "최단 시간";
+      document.getElementById("st-metric3").textContent = formatSec(s.bestSec);
+      document.getElementById("st-metric4-lbl").textContent = "평균 시간";
+      document.getElementById("st-metric4").textContent = formatSec(s.avgSec);
+
+      subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
+      subCards.innerHTML = "";
+      [
+        { id: "easy", label: "5×5" },
+        { id: "medium", label: "10×10" },
+        { id: "hard", label: "15×15" }
+      ].forEach((cfg) => {
+        const sub = summarizeRecords(records.filter((r) => String(r.mode) === cfg.id));
+        const el = document.createElement("div");
+        el.className = "bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center";
+        el.innerHTML = `
+          <div class="font-black text-purple-400 mb-1">${cfg.label}</div>
+          <div class="text-white font-bold">${sub.wins}승 / ${sub.played}전 (${sub.winRate}%)</div>
+          <div class="text-[10px] text-zinc-400 mt-0.5">최단 ${formatSec(sub.bestSec)} · 평균 ${formatSec(sub.avgSec)}</div>
+        `;
+        subCards.appendChild(el);
       });
       return;
     }
@@ -453,7 +617,7 @@
     const bWins = bRecs.filter((r) => Boolean(r.is_win)).length;
     const nWins = nRecs.filter((r) => Boolean(r.is_win)).length;
 
-    document.getElementById("stats-modal-title").textContent = "전체 게임 전적 및 랭킹";
+    if (titleEl) titleEl.textContent = "전체 게임 전적 및 랭킹";
     if (userLabelEl) userLabelEl.textContent = `${nickname} · 전체 ${totalPlayed}전 ${totalWins}승`;
     document.getElementById("st-wins").textContent = `${totalWins}승`;
     document.getElementById("st-winrate").textContent = `${getWinRate(totalWins, totalPlayed)}%`;
@@ -488,7 +652,6 @@
     subCards.querySelectorAll(".jump-stat-card").forEach((btn) => {
       btn.addEventListener("click", () => selectStatsGameTab(btn.dataset.jumpGame));
     });
-    distWrap.classList.add("hidden");
   }
 
   function getGameRankingFilters(gType) {
