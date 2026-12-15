@@ -408,6 +408,39 @@
     return true;
   }
 
+  function getDiffStatsFromRecords(records, diff) {
+    const out = createEmptyDiffStat();
+    const list = Array.isArray(records) ? records : [];
+    const sorted = [...list].sort((a, b) => HUB.parseTs(a.created_at) - HUB.parseTs(b.created_at));
+
+    for (const r of sorted) {
+      if ((r.game_type || "word") !== "crowns") continue;
+      if (String(r.mode) !== String(diff)) continue;
+      out.played += 1;
+      if (Boolean(r.is_win)) {
+        out.wins += 1;
+        const sec = Number(r.clear_seconds);
+        if (Number.isFinite(sec) && sec > 0) {
+          const sInt = Math.floor(sec);
+          out.winSecSum += sInt;
+          out.winSecCount += 1;
+          if (out.bestSec === null || sInt < out.bestSec) {
+            out.bestSec = sInt;
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  function recomputeStatsFromRecords(records) {
+    const next = createEmptyStats();
+    ["easy", "medium", "hard"].forEach((d) => {
+      next[d] = getDiffStatsFromRecords(records, d);
+    });
+    crState.stats = next;
+  }
+
   function normalizeStats(rawStats) {
     const base = createEmptyStats();
     if (!rawStats || typeof rawStats !== "object") return base;
@@ -566,21 +599,6 @@
     const crownCount = crState.cells.filter((v) => v === 2).length;
     const secVal = Math.max(0, Math.floor(Number(crState.elapsedSec) || 0));
 
-    crState.stats = normalizeStats(crState.stats);
-    const st = crState.stats[d];
-    st.played += 1;
-    if (won) {
-      st.wins += 1;
-      if (secVal > 0) {
-        st.winSecSum += secVal;
-        st.winSecCount += 1;
-        if (st.bestSec === null || secVal < st.bestSec) {
-          st.bestSec = secVal;
-        }
-      }
-    }
-    persistState(true);
-
     await HUB.insertRecordToSupabase({
       game_type: "crowns",
       mode: String(d),
@@ -589,9 +607,31 @@
       is_win: Boolean(won),
       clear_seconds: won ? secVal : 0
     });
+
+    if (typeof HUB.getUserRecordsByType === "function") {
+      recomputeStatsFromRecords(HUB.getUserRecordsByType("crowns"));
+    } else {
+      crState.stats = normalizeStats(crState.stats);
+      const st = crState.stats[d];
+      st.played += 1;
+      if (won) {
+        st.wins += 1;
+        if (secVal > 0) {
+          st.winSecSum += secVal;
+          st.winSecCount += 1;
+          if (st.bestSec === null || secVal < st.bestSec) {
+            st.bestSec = secVal;
+          }
+        }
+      }
+    }
+    persistState(true);
   }
 
   function openResultModal() {
+    if (typeof HUB.getUserRecordsByType === "function") {
+      recomputeStatsFromRecords(HUB.getUserRecordsByType("crowns"));
+    }
     const st = normalizeStats(crState.stats)[crState.difficulty];
     const wins = st.wins;
     const played = st.played;
@@ -841,14 +881,18 @@
     },
     getSnapshot,
     applySavedState,
-    onUserDataLoaded: ({ userId, savedGame }) => {
-      try {
-        const raw = localStorage.getItem(HUB.getStorageKey("crowns_local", userId));
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed?.stats) crState.stats = normalizeStats(parsed.stats);
-        }
-      } catch (_) {}
+    onUserDataLoaded: ({ userId, records, savedGame }) => {
+      if (Array.isArray(records) && records.length > 0) {
+        recomputeStatsFromRecords(records);
+      } else {
+        try {
+          const raw = localStorage.getItem(HUB.getStorageKey("crowns_local", userId));
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed?.stats) crState.stats = normalizeStats(parsed.stats);
+          }
+        } catch (_) {}
+      }
 
       const localSnap = (() => {
         try {
