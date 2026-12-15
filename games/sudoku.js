@@ -456,4 +456,285 @@
     for (let i = 0; i < 81; i++) {
       const r = Math.floor(i / 9);
       const c = i % 9;
-      const val = sudokuState.grid
+      const val = sudokuState.grid[i];
+      const isGiven = sudokuState.given[i];
+      const isSelected = i === selIdx;
+      const isSameNum = selVal !== 0 && val === selVal && !isSelected;
+      const isPeer = !isSelected && (r === selR || c === selC || (Math.floor(r / 3) === selBoxR && Math.floor(c / 3) === selBoxC));
+      const isWrong = val !== 0 && val !== sudokuState.solution[i];
+
+      let bgClass = "bg-[#18181b]";
+      if (isSelected) bgClass = "bg-sky-600/35 ring-2 ring-inset ring-sky-400";
+      else if (isSameNum) bgClass = "bg-emerald-600/25";
+      else if (isPeer) bgClass = "bg-zinc-800/75";
+
+      let textClass = "text-sky-300";
+      if (isGiven) textClass = "text-white font-black";
+      else if (isWrong) textClass = "text-rose-400 font-black";
+
+      const cell = document.createElement("div");
+      cell.id = `scell-${i}`;
+      cell.className = [
+        "sudoku-cell text-lg sm:text-2xl select-none",
+        bgClass,
+        textClass,
+        c === 2 || c === 5 ? "box-right" : "",
+        r === 2 || r === 5 ? "box-bottom" : ""
+      ].join(" ");
+
+      if (val !== 0) {
+        cell.textContent = String(val);
+      } else if (sudokuState.notes[i]?.length > 0) {
+        const notesWrap = document.createElement("div");
+        notesWrap.className = "notes-grid";
+        for (let n = 1; n <= 9; n++) {
+          const d = document.createElement("div");
+          d.className = "note-digit";
+          d.textContent = sudokuState.notes[i].includes(n) ? String(n) : "";
+          notesWrap.appendChild(d);
+        }
+        cell.appendChild(notesWrap);
+      }
+
+      cell.addEventListener("click", () => {
+        sudokuState.selectedIdx = i;
+        renderSudokuBoard();
+      });
+      boardEl.appendChild(cell);
+    }
+  }
+
+  function renderSudokuNumpad() {
+    const pad = document.getElementById("sudoku-numpad");
+    if (!pad) return;
+    pad.innerHTML = "";
+    for (let n = 1; n <= 9; n++) {
+      let count = 0;
+      for (let i = 0; i < 81; i++) {
+        if (sudokuState.grid[i] === n && sudokuState.grid[i] === sudokuState.solution[i]) count++;
+      }
+      const completed = count >= 9;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.disabled = completed || sudokuState.gameOver;
+      btn.className = completed
+        ? "h-11 sm:h-12 rounded-xl bg-zinc-900 text-zinc-600 font-black text-base sm:text-lg border border-zinc-800/70 opacity-45 cursor-not-allowed"
+        : "h-11 sm:h-12 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-white font-black text-base sm:text-lg border border-zinc-700 transition";
+      btn.innerHTML = `<div>${n}</div><div class="text-[9px] text-zinc-400 font-semibold leading-none">${9 - count}</div>`;
+      btn.addEventListener("click", () => handleSudokuNumberInput(n));
+      pad.appendChild(btn);
+    }
+  }
+
+  function renderSudokuAll() {
+    renderSudokuStatusBar();
+    renderSudokuBoard();
+    renderSudokuNumpad();
+  }
+
+  function applySavedSudokuState(saved) {
+    if (saved?.solution?.length === 81 && saved?.grid?.length === 81) {
+      Object.assign(sudokuState, {
+        difficulty: saved.difficulty || "medium",
+        solution: saved.solution,
+        puzzle: saved.puzzle || saved.grid,
+        given: saved.given || (saved.puzzle || saved.grid).map((v) => v !== 0),
+        grid: saved.grid,
+        notes: Array.isArray(saved.notes) && saved.notes.length === 81 ? saved.notes : Array.from({ length: 81 }, () => []),
+        selectedIdx: typeof saved.selectedIdx === "number" ? saved.selectedIdx : 40,
+        noteMode: Boolean(saved.noteMode),
+        mistakes: saved.mistakes || 0,
+        hintsLeft: typeof saved.hintsLeft === "number" ? saved.hintsLeft : 2,
+        elapsedSec: saved.elapsedSec || 0,
+        gameOver: Boolean(saved.gameOver),
+        won: Boolean(saved.won),
+        hasUserInput: Boolean(saved.hasUserInput),
+        updatedAt: hub.parseTs(saved.updatedAt) || Date.now()
+      });
+    } else {
+      createFreshSudokuGame("medium", false, false);
+    }
+  }
+
+  function bindSudokuPageEvents() {
+    if (hub.pageType !== "sudoku") return;
+    document.querySelectorAll(".diff-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextD = btn.dataset.diff;
+        if (nextD === sudokuState.difficulty && !sudokuState.gameOver && !sudokuState.hasUserInput) return;
+        hub.runWithForfeitGuard(
+          async () => createFreshSudokuGame(nextD, true, true),
+          "스도쿠에서 진행 중인 판이 있습니다. 계속하면 현재 판은 <strong>패배</strong>로 기록됩니다."
+        );
+      });
+    });
+
+    document.getElementById("btn-sudoku-erase")?.addEventListener("click", handleSudokuErase);
+    document.getElementById("btn-sudoku-note")?.addEventListener("click", () => {
+      sudokuState.noteMode = !sudokuState.noteMode;
+      renderSudokuStatusBar();
+    });
+    document.getElementById("btn-sudoku-hint")?.addEventListener("click", handleSudokuHint);
+
+    document.addEventListener("keydown", (e) => {
+      if (hub.pageType !== "sudoku") return;
+      if (!document.getElementById("modal-forfeit")?.classList.contains("hidden")) return;
+      if (!document.getElementById("modal-result")?.classList.contains("hidden")) return;
+      if (!document.getElementById("modal-help")?.classList.contains("hidden")) return;
+      if (!document.getElementById("modal-stats")?.classList.contains("hidden")) return;
+
+      if (e.key >= "1" && e.key <= "9") {
+        e.preventDefault();
+        handleSudokuNumberInput(Number(e.key));
+      } else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") {
+        e.preventDefault();
+        handleSudokuErase();
+      } else if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        sudokuState.noteMode = !sudokuState.noteMode;
+        renderSudokuStatusBar();
+      } else if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+        e.preventDefault();
+        const r = Math.floor(sudokuState.selectedIdx / 9);
+        const c = sudokuState.selectedIdx % 9;
+        if (e.key === "ArrowUp") sudokuState.selectedIdx = ((r + 8) % 9) * 9 + c;
+        if (e.key === "ArrowDown") sudokuState.selectedIdx = ((r + 1) % 9) * 9 + c;
+        if (e.key === "ArrowLeft") sudokuState.selectedIdx = r * 9 + ((c + 8) % 9);
+        if (e.key === "ArrowRight") sudokuState.selectedIdx = r * 9 + ((c + 1) % 9);
+        renderSudokuBoard();
+      }
+    });
+  }
+
+  bindSudokuPageEvents();
+
+  hub.registerGame("sudoku", {
+    onUserDataLoaded({ userId, records, savedGame }) {
+      try {
+        const raw = localStorage.getItem(hub.getStorageKey("sudoku_stats", userId));
+        if (raw) sudokuState.stats = { ...createSudokuStats(), ...JSON.parse(raw) };
+      } catch (_) {}
+      const sRecs = (records || []).filter((r) => r.game_type === "sudoku");
+      if (sRecs.length > 0) rebuildStatsFromRecords(sRecs);
+      applySavedSudokuState(savedGame);
+    },
+    applySavedState: applySavedSudokuState,
+    getSnapshot() {
+      return {
+        difficulty: sudokuState.difficulty,
+        solution: sudokuState.solution,
+        puzzle: sudokuState.puzzle,
+        given: sudokuState.given,
+        grid: sudokuState.grid,
+        notes: sudokuState.notes,
+        selectedIdx: sudokuState.selectedIdx,
+        noteMode: sudokuState.noteMode,
+        mistakes: sudokuState.mistakes,
+        hintsLeft: sudokuState.hintsLeft,
+        elapsedSec: sudokuState.elapsedSec,
+        gameOver: sudokuState.gameOver,
+        won: sudokuState.won,
+        hasUserInput: sudokuState.hasUserInput,
+        updatedAt: sudokuState.updatedAt
+      };
+    },
+    updateLobbyBadge(saved) {
+      const badge = document.getElementById("lobby-sudoku-status");
+      if (!badge) return;
+      const st = saved || sudokuState;
+      const diffLabel = SUDOKU_DIFF[st.difficulty]?.label || "보통";
+      if (!st.gameOver && st.hasUserInput) {
+        badge.textContent = `진행 중 (${diffLabel} · ${hub.formatSec(st.elapsedSec)})`;
+        badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-sky-600/25 text-sky-300 font-bold mb-1.5";
+      } else {
+        badge.textContent = `새 판 (${diffLabel})`;
+        badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5";
+      }
+    },
+    renderAll() {
+      renderSudokuAll();
+      if (!sudokuState.gameOver) startSudokuTimer();
+    },
+    onBeforeSignOut() {
+      stopSudokuTimer();
+    },
+    needsForfeit() {
+      return !sudokuState.gameOver && sudokuState.hasUserInput;
+    },
+    getForfeitMessage(actionLabel) {
+      return `스도쿠에서 진행 중인 판이 있습니다. ${actionLabel}하면 현재 판은 <strong>패배</strong>로 기록됩니다.`;
+    },
+    async onForfeitConfirmed() {
+      sudokuState.gameOver = true;
+      sudokuState.won = false;
+      stopSudokuTimer();
+      await recordSudokuOutcome(false);
+    },
+    async startNewGame() {
+      createFreshSudokuGame(sudokuState.difficulty, true, true);
+    },
+    getHelpContent() {
+      return {
+        title: "스도쿠 규칙",
+        html: `
+          <p>가로 9줄, 세로 9줄, 3×3 박스 9개에 <strong>1~9 숫자</strong>를 중복 없이 채우는 퍼즐입니다.</p>
+          <p><strong>메모 모드:</strong> 후보 숫자를 연필 메모로 적어둘 수 있습니다. <strong>힌트</strong>는 판당 2회 제공됩니다.</p>
+          <p><strong>실수 제한:</strong> 틀린 숫자를 입력하면 실수 1회가 올라가며, <strong>3회 실수</strong> 시 패배 처리됩니다.</p>
+        `
+      };
+    },
+    renderMyStats({ nickname, records, getWinRate, formatSec }) {
+      const sRecs = (records || []).filter((r) => r.game_type === "sudoku");
+      if (sRecs.length > 0) rebuildStatsFromRecords(sRecs);
+      const allD = ["easy", "medium", "hard"];
+      const totalWins = allD.reduce((a, k) => a + sudokuState.stats[k].wins, 0);
+      const totalPlayed = allD.reduce((a, k) => a + sudokuState.stats[k].played, 0);
+      const totalWinSec = allD.reduce((a, k) => a + (sudokuState.stats[k].winSecSum || 0), 0);
+      const bests = allD.map((k) => sudokuState.stats[k].bestSec).filter((v) => v !== null);
+      const bestOverall = bests.length > 0 ? Math.min(...bests) : null;
+      const avgOverall = totalWins > 0 ? Math.round(totalWinSec / totalWins) : null;
+
+      document.getElementById("stats-modal-title").textContent = "스도쿠 전적 및 랭킹";
+      document.getElementById("stats-user-label").textContent = `${nickname} · 총 ${totalPlayed}전 ${totalWins}승`;
+      document.getElementById("st-wins").textContent = `${totalWins}승`;
+      document.getElementById("st-winrate").textContent = `${getWinRate(totalWins, totalPlayed)}%`;
+      document.getElementById("st-metric3-lbl").textContent = "최단 시간";
+      document.getElementById("st-metric3").textContent = formatSec(bestOverall);
+      document.getElementById("st-metric4-lbl").textContent = "평균 시간";
+      document.getElementById("st-metric4").textContent = formatSec(avgOverall);
+
+      const subCards = document.getElementById("stats-sub-cards");
+      subCards.className = "grid grid-cols-3 gap-2 mb-4 text-xs";
+      subCards.innerHTML = "";
+      allD.forEach((d) => {
+        const s = sudokuState.stats[d];
+        const dAvg = s.wins > 0 ? Math.round((s.winSecSum || 0) / s.wins) : null;
+        const el = document.createElement("div");
+        el.className = "bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center";
+        el.innerHTML = `
+          <div class="font-black text-sky-400 mb-1">${SUDOKU_DIFF[d].label}</div>
+          <div class="text-white font-bold">${s.wins}승 / ${s.played}전 (${getWinRate(s.wins, s.played)}%)</div>
+          <div class="text-[10px] text-zinc-400 mt-0.5">최단 ${formatSec(s.bestSec)} · 평균 ${formatSec(dAvg)}</div>
+        `;
+        subCards.appendChild(el);
+      });
+      document.getElementById("word-dist-wrap")?.classList.add("hidden");
+    },
+    getRankingFilters() {
+      return [
+        { id: "all", label: "종합" },
+        { id: "easy", label: "쉬움" },
+        { id: "medium", label: "보통" },
+        { id: "hard", label: "어려움" }
+      ];
+    },
+    getRankingSorts() {
+      return [
+        { id: "wins", label: "승수 순" },
+        { id: "winrate", label: "승률 순" },
+        { id: "fastest", label: "최단시간 순" },
+        { id: "avg_time", label: "평균시간 순" }
+      ];
+    }
+  });
+})();
