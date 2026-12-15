@@ -9,6 +9,74 @@
   const PAGE_TYPE = document.body?.dataset?.page || "lobby";
   const gameModules = {};
 
+  const RANKING_DEFS = {
+    word: {
+      title: "단어추리",
+      filters: [
+        { id: "all", label: "종합" },
+        { id: "5", label: "5칸" },
+        { id: "6", label: "6칸" },
+        { id: "7", label: "7칸" }
+      ],
+      sorts: [
+        { id: "wins", label: "승수 순" },
+        { id: "winrate", label: "승률 순" },
+        { id: "avg", label: "평균시도 순" }
+      ],
+      matchFilter: (r, fid) => String(r.mode) === fid
+    },
+    sudoku: {
+      title: "스도쿠",
+      filters: [
+        { id: "all", label: "종합" },
+        { id: "easy", label: "쉬움" },
+        { id: "medium", label: "보통" },
+        { id: "hard", label: "어려움" }
+      ],
+      sorts: [
+        { id: "wins", label: "승수 순" },
+        { id: "winrate", label: "승률 순" },
+        { id: "fastest", label: "최단시간 순" },
+        { id: "avg_time", label: "평균시간 순" }
+      ],
+      matchFilter: (r, fid) => String(r.mode) === fid
+    },
+    baseball: {
+      title: "숫자야구",
+      filters: [
+        { id: "all", label: "종합" },
+        { id: "3_nodup", label: "3자리" },
+        { id: "4_nodup", label: "4자리" },
+        { id: "dup_all", label: "중복전용" }
+      ],
+      sorts: [
+        { id: "wins", label: "승수 순" },
+        { id: "winrate", label: "승률 순" },
+        { id: "avg", label: "평균시도 순" }
+      ],
+      matchFilter: (r, fid) => {
+        if (fid === "dup_all") return String(r.mode).endsWith("_dup");
+        return String(r.mode) === fid;
+      }
+    },
+    nonogram: {
+      title: "노노그램",
+      filters: [
+        { id: "all", label: "종합" },
+        { id: "easy", label: "5×5" },
+        { id: "medium", label: "10×10" },
+        { id: "hard", label: "15×15" }
+      ],
+      sorts: [
+        { id: "wins", label: "승수 순" },
+        { id: "winrate", label: "승률 순" },
+        { id: "fastest", label: "최단시간 순" },
+        { id: "avg_time", label: "평균시간 순" }
+      ],
+      matchFilter: (r, fid) => String(r.mode) === fid
+    }
+  };
+
   const hubState = {
     currentUser: null,
     pendingAction: null,
@@ -312,6 +380,46 @@
     });
   }
 
+  function detectCurrentPlayingFilter(gType) {
+    const def = RANKING_DEFS[gType];
+    if (!def) return "all";
+    const validIds = new Set(def.filters.map((f) => f.id));
+
+    if (typeof gameModules[gType]?.getActiveRankingFilter === "function") {
+      const hookFilter = gameModules[gType].getActiveRankingFilter();
+      if (hookFilter && validIds.has(hookFilter)) return hookFilter;
+    }
+
+    const snap = (PAGE_TYPE === gType && typeof gameModules[gType]?.getSnapshot === "function")
+      ? gameModules[gType].getSnapshot()
+      : hubState.activeBundle[gType];
+
+    if (!snap) return "all";
+
+    if (gType === "sudoku" || gType === "nonogram") {
+      const diff = String(snap.difficulty || "");
+      return validIds.has(diff) ? diff : "all";
+    }
+
+    if (gType === "baseball") {
+      const digits = Number(snap.digitsCount) || 3;
+      const dup = Boolean(snap.allowDuplicates);
+      if (dup) return validIds.has("dup_all") ? "dup_all" : "all";
+      const key = `${digits}_nodup`;
+      return validIds.has(key) ? key : "all";
+    }
+
+    if (gType === "word") {
+      const modeStr = String(snap.mode || "");
+      if (validIds.has(modeStr)) return modeStr;
+      const lenStr = String(snap.targetLength || "");
+      if (validIds.has(lenStr)) return lenStr;
+      return "all";
+    }
+
+    return "all";
+  }
+
   function renderMyStatsPanel(gType) {
     const nickname = getUserDisplayName(hubState.currentUser);
     const subCards = document.getElementById("stats-sub-cards");
@@ -383,34 +491,58 @@
     distWrap.classList.add("hidden");
   }
 
+  function getGameRankingFilters(gType) {
+    return RANKING_DEFS[gType]?.filters || [];
+  }
+
+  function getGameRankingSorts(gType) {
+    return RANKING_DEFS[gType]?.sorts || [
+      { id: "wins", label: "승수 순" },
+      { id: "winrate", label: "승률 순" }
+    ];
+  }
+
+  function matchesGameRankingFilter(r, gType, filterId) {
+    if (!filterId || filterId === "all") return true;
+    const fn = RANKING_DEFS[gType]?.matchFilter;
+    return typeof fn === "function" ? fn(r, filterId) : String(r.mode) === filterId;
+  }
+
   function renderRankingControls(gType) {
     const filterBar = document.getElementById("rank-filter-bar");
     const sortBar = document.getElementById("rank-sort-bar");
     if (!filterBar || !sortBar) return;
 
     if (gType === "lobby") {
-      filterBar.className = "grid grid-cols-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-xs font-extrabold";
       hubState.rankFilter = "all";
-      filterBar.innerHTML = '<div class="py-1.5 rounded-lg bg-zinc-700 text-white text-center">전체 게임 합산</div>';
-    } else {
-      const filters = gameModules[gType]?.getRankingFilters ? gameModules[gType].getRankingFilters() : [{ id: "all", label: "종합" }];
-      filterBar.className = "flex flex-wrap gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-[11px] sm:text-xs font-extrabold";
-      if (!filters.some((f) => f.id === hubState.rankFilter)) hubState.rankFilter = "all";
-
+      filterBar.className = "hidden";
       filterBar.innerHTML = "";
-      filters.forEach((f) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = f.id === hubState.rankFilter
-          ? "flex-1 min-w-[56px] py-1.5 px-2 rounded-lg bg-zinc-700 text-white transition whitespace-nowrap"
-          : "flex-1 min-w-[56px] py-1.5 px-2 rounded-lg text-zinc-400 hover:text-white transition whitespace-nowrap";
-        btn.textContent = f.label;
-        btn.addEventListener("click", () => {
-          hubState.rankFilter = f.id;
-          drawRankingForType(gType);
+    } else {
+      const filters = getGameRankingFilters(gType);
+      if (!filters.some((f) => f.id === hubState.rankFilter)) {
+        hubState.rankFilter = filters[0]?.id || "all";
+      }
+
+      if (filters.length <= 1) {
+        filterBar.className = "hidden";
+        filterBar.innerHTML = "";
+      } else {
+        filterBar.className = "flex flex-wrap gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-[11px] sm:text-xs font-extrabold";
+        filterBar.innerHTML = "";
+        filters.forEach((f) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = f.id === hubState.rankFilter
+            ? "flex-1 min-w-[56px] py-1.5 px-2 rounded-lg bg-zinc-700 text-white transition whitespace-nowrap"
+            : "flex-1 min-w-[56px] py-1.5 px-2 rounded-lg text-zinc-400 hover:text-white transition whitespace-nowrap";
+          btn.textContent = f.label;
+          btn.addEventListener("click", () => {
+            hubState.rankFilter = f.id;
+            drawRankingForType(gType);
+          });
+          filterBar.appendChild(btn);
         });
-        filterBar.appendChild(btn);
-      });
+      }
     }
 
     const sorts = gType === "lobby"
@@ -418,11 +550,11 @@
           { id: "wins", label: "승수 순" },
           { id: "winrate", label: "승률 순" }
         ]
-      : (gameModules[gType]?.getRankingSorts
-          ? gameModules[gType].getRankingSorts()
-          : [{ id: "wins", label: "승수 순" }, { id: "winrate", label: "승률 순" }]);
+      : getGameRankingSorts(gType);
 
-    if (!sorts.some((s) => s.id === hubState.rankSort)) hubState.rankSort = "wins";
+    if (!sorts.some((s) => s.id === hubState.rankSort)) {
+      hubState.rankSort = sorts[0]?.id || "wins";
+    }
 
     sortBar.className = "flex flex-wrap gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 font-extrabold";
     sortBar.innerHTML = "";
@@ -446,14 +578,11 @@
     const listEl = document.getElementById("ranking-list");
     if (!listEl) return;
 
-    const customFilterFn = gameModules[gType]?.matchRankingFilter;
     const filtered = hubState.cachedAllRecords.filter((r) => {
       const rType = r.game_type || "word";
       if (gType === "lobby") return true;
       if (rType !== gType) return false;
-      if (hubState.rankFilter === "all") return true;
-      if (typeof customFilterFn === "function") return customFilterFn(r, hubState.rankFilter);
-      return String(r.mode) === hubState.rankFilter;
+      return matchesGameRankingFilter(r, gType, hubState.rankFilter);
     });
 
     const map = new Map();
@@ -492,7 +621,7 @@
     const items = Array.from(map.values()).map((it) => ({
       ...it,
       winRate: getWinRate(it.wins, it.played),
-      avgAttempts: gType === "baseball"
+      avgAttempts: (gType === "baseball" || gType === "word")
         ? (it.wins > 0 ? Number((it.winAttempts / it.wins).toFixed(1)) : 99.9)
         : (it.played > 0 ? Number((it.totalAttempts / it.played).toFixed(1)) : 99.9),
       avgSec: it.winSecCount > 0 ? Math.round(it.winSecSum / it.winSecCount) : null
@@ -674,10 +803,11 @@
     }
   }
 
-  async function selectStatsGameTab(gType) {
+  async function selectStatsGameTab(gType, preferredFilter = null) {
     hubState.selectedStatsGame = gType;
     renderStatsGameTabs();
-    hubState.rankFilter = "all";
+    const detected = preferredFilter || detectCurrentPlayingFilter(gType);
+    hubState.rankFilter = detected;
     hubState.rankSort = "wins";
     document.getElementById("stats-sub-tabs")?.classList.remove("hidden");
     renderMyStatsPanel(gType);
@@ -688,9 +818,11 @@
   }
 
   async function openStatsModal() {
-    hubState.activeStatsSubTab = "my";
-    await selectStatsGameTab(PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE);
+    const initialGame = PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE;
+    hubState.activeStatsSubTab = "ranking";
+    await selectStatsGameTab(initialGame);
     document.getElementById("modal-stats")?.classList.remove("hidden");
+    await fetchAndDrawRanking(true);
   }
 
   async function startKakaoSignIn() {
