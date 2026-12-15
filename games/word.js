@@ -220,7 +220,6 @@
       currentStreak: 0,
       maxStreak: 0,
       totalAttempts: 0,
-      distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
       byLength: {
         5: { played: 0, wins: 0, totalAttempts: 0 },
         6: { played: 0, wins: 0, totalAttempts: 0 },
@@ -265,9 +264,6 @@
         nextStats.currentStreak += 1;
         if (nextStats.currentStreak > nextStats.maxStreak) {
           nextStats.maxStreak = nextStats.currentStreak;
-        }
-        if (att >= 1 && att <= 6) {
-          nextStats.distribution[att] = (nextStats.distribution[att] || 0) + 1;
         }
       } else {
         nextStats.currentStreak = 0;
@@ -493,7 +489,6 @@
       if (wordState.stats.currentStreak > wordState.stats.maxStreak) {
         wordState.stats.maxStreak = wordState.stats.currentStreak;
       }
-      wordState.stats.distribution[attemptsCount] = (wordState.stats.distribution[attemptsCount] || 0) + 1;
     } else {
       wordState.stats.currentStreak = 0;
     }
@@ -742,7 +737,7 @@
       document.getElementById("st-metric4").textContent = st.maxStreak;
 
       const subCards = document.getElementById("stats-sub-cards");
-      subCards.className = "grid grid-cols-3 gap-2 mb-4 text-xs";
+      subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
       subCards.innerHTML = "";
       [5, 6, 7].forEach((len) => {
         const s = st.byLength[len] || { played: 0, wins: 0, totalAttempts: 0 };
@@ -758,22 +753,10 @@
       });
 
       const distWrap = document.getElementById("word-dist-wrap");
-      distWrap.classList.remove("hidden");
-      const distEl = document.getElementById("guess-distribution");
-      distEl.innerHTML = "";
-      const maxVal = Math.max(1, ...Object.values(st.distribution));
-      for (let i = 1; i <= 6; i++) {
-        const cnt = st.distribution[i] || 0;
-        const pct = Math.max(8, Math.round((cnt / maxVal) * 100));
-        const row = document.createElement("div");
-        row.className = "flex items-center gap-2";
-        row.innerHTML = `
-          <span class="w-4 font-bold text-zinc-400">${i}</span>
-          <div class="flex-1 bg-zinc-950 rounded-md overflow-hidden h-5 flex items-center">
-            <div style="width: ${pct}%" class="h-full ${cnt > 0 ? "bg-emerald-600" : "bg-zinc-800"} flex items-center justify-end pr-2 font-bold text-white text-[11px]">${cnt}</div>
-          </div>
-        `;
-        distEl.appendChild(row);
+      if (distWrap) {
+        distWrap.classList.add("hidden");
+        const distEl = document.getElementById("guess-distribution");
+        if (distEl) distEl.innerHTML = "";
       }
     },
     getRankingFilters() {
