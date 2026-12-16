@@ -117,7 +117,6 @@
     ];
 
     while (unassigned > 0) {
-      // 가장 작은 구역 우선으로 성장시켜 한 구역이 과도하게 뭉치는 현상을 줄임
       const regOrder = Array.from({ length: n }, (_, i) => i)
         .sort((a, b) => (sizes[a] - sizes[b]) || (Math.random() - 0.5));
 
@@ -195,8 +194,7 @@
     return reg;
   }
 
-  // 제약 전파 + MRV(최소 남은 후보) 백트래킹으로 해 개수를 빠르게 판별 (limit 도달 시 즉시 중단)
-  function countSolutions(n, regions, limit = 2) {
+  function countSolutions(n, regions, limit = 2, maxSteps = 20000) {
     const total = n * n;
     const regCells = Array.from({ length: n }, () => []);
     for (let i = 0; i < total; i++) {
@@ -206,12 +204,13 @@
     }
     if (regCells.some((arr) => arr.length === 0)) return 0;
 
-    // 0: available, >0: blocked count
     const blocked = new Int16Array(total);
     const rowDone = new Uint8Array(n);
     const colDone = new Uint8Array(n);
     const regDone = new Uint8Array(n);
     let found = 0;
+    let steps = 0;
+    let aborted = false;
 
     function markArea(idx, delta) {
       const r = Math.floor(idx / n);
@@ -238,7 +237,7 @@
     }
 
     function selectNextUnit() {
-      let bestType = -1; // 0: row, 1: col, 2: reg
+      let bestType = -1;
       let bestId = -1;
       let bestCands = null;
       let bestLen = Infinity;
@@ -307,7 +306,12 @@
     }
 
     function dfs(placedCount) {
-      if (found >= limit) return;
+      if (found >= limit || aborted) return;
+      steps++;
+      if (steps > maxSteps) {
+        aborted = true;
+        return;
+      }
       if (placedCount === n) {
         found++;
         return;
@@ -334,51 +338,50 @@
         colDone[c] = 0;
         regDone[rg] = 0;
 
-        if (found >= limit) return;
+        if (found >= limit || aborted) return;
       }
     }
 
     dfs(0);
-    return found;
+    return aborted ? -1 : found;
   }
 
   function generateUniqueCrownsPuzzle(n) {
+    const maxTries = n >= 10 ? 70 : n >= 8 ? 140 : 300;
+    const maxSteps = n >= 10 ? 8000 : n >= 8 ? 14000 : 25000;
     const startMs = performance.now();
-    const maxMs = n >= 10 ? 900 : n >= 8 ? 600 : 400;
+    const maxMs = n >= 10 ? 350 : n >= 8 ? 250 : 200;
 
-    const tiers = [
-      { sizeMultiplier: 1.25, maxSingletons: 1, maxTries: n >= 10 ? 250 : n >= 8 ? 400 : 600 },
-      { sizeMultiplier: 1.45, maxSingletons: 2, maxTries: n >= 10 ? 400 : n >= 8 ? 600 : 800 },
-      { sizeMultiplier: Infinity, maxSingletons: Infinity, maxTries: Infinity }
-    ];
+    let bestCandidate = null;
 
-    for (const tier of tiers) {
-      let tries = 0;
-      while (tries < tier.maxTries) {
-        tries++;
-        if (tier.maxTries !== Infinity && performance.now() - startMs > maxMs) break;
+    for (let t = 0; t < maxTries; t++) {
+      if (t > 10 && performance.now() - startMs > maxMs) break;
 
-        const solution = generateValidQueenPlacement(n);
-        const regions = generateRegionsFromPlacement(n, solution, tier);
-        if (!regions) continue;
-
-        if (countSolutions(n, regions, 2) === 1) {
-          return { regions, solution };
-        }
-      }
-    }
-
-    while (true) {
       const solution = generateValidQueenPlacement(n);
       const regions = generateRegionsFromPlacement(n, solution, {
-        sizeMultiplier: Infinity,
-        maxSingletons: Infinity
+        sizeMultiplier: 1.3,
+        maxSingletons: 2
       });
       if (!regions) continue;
-      if (countSolutions(n, regions, 2) === 1) {
+
+      const cnt = countSolutions(n, regions, 2, maxSteps);
+      if (cnt === 1) {
         return { regions, solution };
       }
+      if (cnt > 0 && (!bestCandidate || cnt < bestCandidate.cnt)) {
+        bestCandidate = { regions, solution, cnt };
+      }
     }
+
+    if (bestCandidate) {
+      return { regions: bestCandidate.regions, solution: bestCandidate.solution };
+    }
+
+    const fallbackSolution = generateValidQueenPlacement(n);
+    const fallbackRegions =
+      generateRegionsFromPlacement(n, fallbackSolution, { sizeMultiplier: Infinity, maxSingletons: Infinity }) ||
+      new Array(n * n).fill(0);
+    return { regions: fallbackRegions, solution: fallbackSolution };
   }
 
   function stopTimer() {
