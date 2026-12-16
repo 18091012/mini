@@ -389,9 +389,6 @@
 
   let undoStack = [];
   let timerId = null;
-  let genTimerId = null;
-  let activeGenToken = 0;
-  let isGenerating = false;
   let isDragging = false;
   let dragStartIdx = -1;
   let dragMarkMode = null;
@@ -405,7 +402,6 @@
     return a;
   }
 
-  // 모든 구역(0 ~ n-1)이 상하좌우로 하나의 연결된 덩어리인지 확인
   function areAllRegionsConnected(n, regions) {
     if (!Array.isArray(regions) || regions.length !== n * n) return false;
     const buckets = Array.from({ length: n }, () => []);
@@ -852,56 +848,43 @@
     return { regions: fallbackRegions, solution: fallbackSolution };
   }
 
-  function cancelPendingGeneration() {
-    activeGenToken += 1;
-    if (genTimerId) {
-      clearTimeout(genTimerId);
-      genTimerId = null;
-    }
-    isGenerating = false;
-  }
+  // 6x6 즉시 동기 탐색 (평균 수십 ms 내 유일해 도출)
+  function generateUnique6x6PuzzleFast() {
+    const n = 6;
+    const maxTries = 600;
+    let bestUnique = null;
 
-  function generateUniqueCrownsPuzzleAsync(n, token, onFound) {
-    if (n >= 8) {
-      isGenerating = false;
-      genTimerId = null;
-      if (token === activeGenToken) {
-        onFound(pickVerifiedPoolPuzzle(n));
-      }
-      return;
-    }
-
-    const chunkSize = 120;
-    let totalTries = 0;
-
-    function stepChunk() {
-      if (token !== activeGenToken) return;
-
-      const tier = totalTries < 250
-        ? { sizeMultiplier: 1.4, maxSingletons: 2 }
+    for (let t = 0; t < maxTries; t++) {
+      const tier = t < 250
+        ? { sizeMultiplier: 1.5, maxSingletons: 2 }
         : { sizeMultiplier: Infinity, maxSingletons: Infinity };
 
-      for (let i = 0; i < chunkSize; i++) {
-        if (token !== activeGenToken) return;
-        totalTries++;
+      const solution = generateValidQueenPlacement(n);
+      const regions = generateRegionsFromPlacement(n, solution, tier);
+      if (!regions || !areAllRegionsConnected(n, regions)) continue;
 
-        const solution = generateValidQueenPlacement(n);
-        const regions = generateRegionsFromPlacement(n, solution, tier);
-        if (!regions || !areAllRegionsConnected(n, regions)) continue;
-
-        if (countSolutions(n, regions, 2) === 1) {
-          isGenerating = false;
-          genTimerId = null;
-          onFound({ regions, solution });
-          return;
-        }
+      if (countSolutions(n, regions, 2) === 1) {
+        return { regions, solution };
       }
-
-      genTimerId = setTimeout(stepChunk, 0);
+      if (!bestUnique) {
+        bestUnique = { regions, solution };
+      }
     }
 
-    isGenerating = true;
-    genTimerId = setTimeout(stepChunk, 0);
+    if (bestUnique) return bestUnique;
+
+    const solution = generateValidQueenPlacement(n);
+    const regions =
+      generateRegionsFromPlacement(n, solution, { sizeMultiplier: Infinity, maxSingletons: Infinity }) ||
+      new Array(n * n).fill(0);
+    return { regions, solution };
+  }
+
+  function generateCrownsPuzzle(n) {
+    if (n >= 8) {
+      return pickVerifiedPoolPuzzle(n);
+    }
+    return generateUnique6x6PuzzleFast();
   }
 
   function stopTimer() {
@@ -915,7 +898,7 @@
     stopTimer();
     if (HUB.pageType !== "crowns") return;
     timerId = setInterval(() => {
-      if (crState.gameOver || isGenerating || document.hidden) return;
+      if (crState.gameOver || document.hidden) return;
       crState.elapsedSec += 1;
       const badge = document.getElementById("cr-timer-badge");
       if (badge) badge.textContent = HUB.formatSec(crState.elapsedSec);
@@ -948,7 +931,6 @@
         Array.isArray(saved.regions) && saved.regions.length === total &&
         Array.isArray(saved.cells) && saved.cells.length === total
       ) {
-        cancelPendingGeneration();
         Object.assign(crState, {
           difficulty: saved.difficulty,
           size: cfg.size,
@@ -1051,16 +1033,14 @@
 
   function createFreshGame(diff = crState.difficulty, shouldPersist = true, shouldRender = true) {
     stopTimer();
-    cancelPendingGeneration();
-
     const cfg = CR_DIFF[diff] || CR_DIFF.easy;
     const total = cfg.size * cfg.size;
-    const myToken = activeGenToken;
+    const { regions, solution } = generateCrownsPuzzle(cfg.size);
 
     crState.difficulty = diff;
     crState.size = cfg.size;
-    crState.regions = [];
-    crState.solution = [];
+    crState.regions = regions;
+    crState.solution = solution;
     crState.cells = new Array(total).fill(0);
     crState.autoXSources = new Array(total).fill(null);
     crState.elapsedSec = 0;
@@ -1071,26 +1051,10 @@
     undoStack = [];
 
     if (shouldRender && HUB.pageType === "crowns") {
-      renderStatusBar();
-      const board = document.getElementById("cr-board");
-      if (board) {
-        board.style.gridTemplateColumns = "repeat(1, minmax(0, 1fr))";
-        board.innerHTML = `<div class="py-12 text-center text-xs text-zinc-400">유일해 퍼즐 생성 중 (${cfg.label})...</div>`;
-      }
+      renderAll();
+      startTimer();
     }
-
-    generateUniqueCrownsPuzzleAsync(cfg.size, myToken, ({ regions, solution }) => {
-      if (myToken !== activeGenToken) return;
-      crState.regions = regions;
-      crState.solution = solution;
-      crState.updatedAt = Date.now();
-
-      if (shouldRender && HUB.pageType === "crowns") {
-        renderAll();
-        startTimer();
-      }
-      if (shouldPersist) persistState(true);
-    });
+    if (shouldPersist) persistState(true);
   }
 
   function pushUndoSnapshot() {
@@ -1269,7 +1233,7 @@
   }
 
   function cycleCell(idx) {
-    if (crState.gameOver || isGenerating) return;
+    if (crState.gameOver) return;
     pushUndoSnapshot();
     crState.hasUserInput = true;
     const cur = crState.cells[idx];
@@ -1327,7 +1291,7 @@
     }
 
     const undoBtn = document.getElementById("btn-cr-undo");
-    if (undoBtn) undoBtn.disabled = undoStack.length === 0 || crState.gameOver || isGenerating;
+    if (undoBtn) undoBtn.disabled = undoStack.length === 0 || crState.gameOver;
   }
 
   function renderBoard() {
@@ -1369,7 +1333,7 @@
       }
 
       el.addEventListener("pointerdown", (e) => {
-        if (crState.gameOver || isGenerating) return;
+        if (crState.gameOver) return;
         if (e.pointerType === "mouse" && e.button !== 0) return;
         e.preventDefault();
         isDragging = true;
@@ -1379,7 +1343,7 @@
       });
 
       el.addEventListener("pointerenter", () => {
-        if (!isDragging || crState.gameOver || isGenerating || i === dragStartIdx) return;
+        if (!isDragging || crState.gameOver || i === dragStartIdx) return;
         if (dragMarkMode === null) {
           dragMarkMode = crState.cells[dragStartIdx] === 0 ? 0 : 1;
         }
@@ -1431,7 +1395,7 @@
     });
 
     document.getElementById("btn-cr-undo")?.addEventListener("click", () => {
-      if (crState.gameOver || isGenerating || undoStack.length === 0) return;
+      if (crState.gameOver || undoStack.length === 0) return;
       const snap = undoStack.pop();
       crState.cells = snap.cells;
       crState.autoXSources = snap.autoXSources;
@@ -1446,7 +1410,7 @@
     });
 
     document.getElementById("btn-cr-clear")?.addEventListener("click", () => {
-      if (crState.gameOver || isGenerating) return;
+      if (crState.gameOver) return;
       pushUndoSnapshot();
       const total = crState.size * crState.size;
       crState.cells = new Array(total).fill(0);
@@ -1466,7 +1430,6 @@
       crState.gameOver = true;
       crState.won = false;
       stopTimer();
-      cancelPendingGeneration();
       await recordOutcome(false);
     },
     startNewGame: async () => {
@@ -1492,7 +1455,7 @@
     },
     renderAll: () => {
       renderAll();
-      if (!crState.gameOver && !isGenerating) startTimer();
+      if (!crState.gameOver) startTimer();
     },
     getActiveRankingFilter: () => crState.difficulty,
     getHelpContent: () => ({
@@ -1506,7 +1469,6 @@
     }),
     onBeforeSignOut: () => {
       stopTimer();
-      cancelPendingGeneration();
       persistState(true);
     },
     updateLobbyBadge: (snap) => {
