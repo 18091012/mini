@@ -21,36 +21,10 @@
     "#5eead4"
   ];
 
-  // 검증 완료된 8x8 기준 보드 풀 (25개)
-  const VERIFIED_8X8_POOLS = [
-    [1,1,1,0,0,0,0,0,1,1,1,1,1,0,0,0,5,5,2,2,2,2,2,0,4,5,5,5,2,2,2,3,4,5,5,5,2,6,2,2,7,7,5,6,6,6,2,2,7,7,6,6,6,6,6,6,7,7,6,6,6,6,6,6],
-    [0,2,2,2,1,3,3,3,2,2,1,1,1,3,3,3,2,2,1,1,1,3,3,3,2,2,1,1,4,3,3,6,2,4,4,4,4,6,6,6,4,4,4,7,5,6,6,6,4,4,7,7,7,7,6,6,4,7,7,7,7,7,7,7],
-    [2,2,2,2,0,0,0,0,2,2,2,2,3,1,0,0,2,2,2,2,3,3,3,0,2,5,5,3,3,3,3,0,7,5,5,4,3,3,3,0,7,5,5,5,6,6,0,0,7,5,6,6,6,6,6,0,7,7,6,6,6,6,6,0],
-    [1,0,0,0,0,0,0,0,1,1,0,0,0,3,0,0,1,1,0,2,3,3,3,3,1,1,0,3,3,3,3,3,1,4,0,3,3,6,3,7,4,4,4,4,6,6,5,7,4,4,4,6,6,7,7,7,4,4,6,6,6,7,7,7],
-    [0,0,0,0,0,0,0,0,0,0,1,1,1,0,2,2,1,1,1,1,3,2,2,2,1,3,3,3,3,2,2,2,1,4,3,3,3,2,2,7,1,6,6,3,3,3,5,7,1,6,6,6,6,6,7,7,1,6,6,6,6,6,7,7],
-    [0,0,0,1,1,3,3,3,0,0,1,1,1,3,3,3,0,2,1,1,1,4,3,3,5,5,5,5,4,4,3,3,5,5,5,5,4,4,4,4,5,5,5,5,6,7,7,4,5,5,7,7,6,7,7,7,7,7,7,7,7,7,7,7],
-    [0,5,2,2,2,1,1,1,5,5,4,2,2,2,1,1,5,5,4,2,2,2,2,1,5,4,4,4,4,2,3,1,5,4,4,4,6,6,6,1,5,5,5,7,7,6,6,6,5,7,7,7,7,6,6,6,7,7,7,7,7,6,6,6],
-    [0,0,0,0,2,2,2,2,0,0,0,1,2,2,2,3,5,5,0,0,2,2,3,3,5,5,4,4,4,3,3,3,5,5,4,4,4,4,3,3,5,5,5,4,4,4,3,3,6,6,5,5,4,6,6,6,6,6,6,6,6,6,7,7],
-    [4,4,2,2,0,0,0,0,5,4,4,2,0,0,1,0,5,4,4,2,0,3,3,0,5,4,4,2,2,3,0,0,5,5,4,4,2,6,0,6,5,5,5,7,2,6,6,6,5,7,7,7,2,6,6,6,7,7,7,7,2,6,6,6],
-    [5,5,0,0,0,0,0,0,5,4,4,1,0,0,0,0,5,4,4,4,2,2,2,2,5,4,4,2,2,2,2,3,5,5,4,4,4,4,2,2,5,5,7,6,6,6,6,2,7,7,7,7,6,6,6,6,7,7,7,7,6,6,6,6],
-    [4,4,1,1,1,1,0,3,4,4,4,1,1,1,3,3,4,4,1,1,1,3,3,2,4,4,1,1,1,3,3,3,4,4,4,5,5,5,3,3,4,7,5,5,5,5,5,5,4,7,7,7,6,6,6,6,4,7,7,7,6,6,6,6],
-    [0,0,0,1,3,3,3,7,0,0,1,1,3,3,7,7,2,1,1,1,3,3,7,7,4,4,4,4,3,3,3,7,4,4,4,4,3,3,7,7,4,4,4,4,6,6,5,7,6,6,6,6,6,6,7,7,6,6,6,6,6,6,7,7],
-    [0,0,2,2,2,2,2,5,2,2,2,1,4,4,4,5,2,2,2,4,4,4,4,5,3,3,3,3,4,4,5,5,3,3,6,3,3,4,5,5,3,3,6,6,6,5,5,5,3,3,6,6,6,7,7,5,6,6,6,6,6,7,7,7],
-    [0,0,0,0,0,0,0,1,0,2,2,1,1,1,1,1,0,2,2,1,1,4,1,4,0,2,2,1,3,4,4,4,0,2,5,1,1,4,4,4,5,5,5,5,7,4,4,4,5,5,5,5,7,6,7,7,5,5,5,5,7,7,7,7],
-    [0,0,0,0,0,0,0,0,2,0,0,1,3,3,3,4,2,2,3,3,3,3,4,4,2,2,3,3,4,4,4,4,2,2,6,6,6,4,4,4,2,2,6,6,6,6,5,5,2,2,2,6,6,5,5,5,2,2,2,6,6,5,7,5],
-    [3,1,1,1,1,1,0,0,3,1,1,1,1,0,0,0,3,1,1,1,1,1,2,0,3,3,3,3,2,1,2,0,4,4,3,3,2,2,2,5,7,7,3,3,5,5,5,5,7,7,7,6,5,5,5,5,7,7,7,7,7,5,5,5],
-    [0,0,0,0,0,0,0,0,1,1,0,0,2,2,3,3,1,1,1,2,2,2,3,3,4,1,1,1,2,2,3,3,4,4,4,2,2,3,3,3,4,4,4,2,5,6,6,6,4,4,4,2,6,6,6,6,4,4,4,6,6,7,6,6],
-    [4,2,2,2,2,2,3,0,4,2,2,2,3,1,3,0,4,4,4,2,3,3,3,3,4,4,4,5,5,3,3,3,7,4,4,6,5,5,5,5,7,7,6,6,5,5,5,5,7,7,6,6,6,6,6,5,7,7,7,6,6,6,6,6],
-    [0,0,1,1,1,1,5,5,0,0,1,1,1,1,5,5,0,2,2,1,1,1,5,5,2,2,2,3,1,1,5,5,2,2,6,6,6,4,5,5,6,6,6,6,7,7,5,5,6,6,6,7,7,7,5,5,6,7,7,7,7,7,7,7],
-    [0,0,0,0,2,2,2,5,0,0,1,0,2,2,2,5,0,3,3,0,2,2,2,5,3,3,3,2,2,2,5,5,3,3,4,4,6,5,5,5,3,7,6,6,6,5,5,5,7,7,6,6,6,6,7,5,7,7,7,7,7,7,7,5],
-    [4,1,1,1,1,0,0,2,4,1,1,1,1,2,2,2,4,1,4,1,1,2,2,2,4,4,4,6,6,3,2,2,4,4,6,6,5,3,2,2,4,4,6,6,5,5,5,5,7,7,6,6,6,5,5,5,7,7,7,7,7,5,5,5],
-    [4,4,1,1,1,0,0,0,4,4,3,3,1,3,0,0,4,4,3,3,3,3,2,2,4,4,4,5,3,3,3,3,4,4,4,5,5,5,5,5,6,6,4,5,7,7,7,5,6,6,5,5,7,7,7,5,6,6,7,7,7,7,7,5],
-    [0,0,0,0,1,1,2,2,0,0,0,1,1,1,2,2,0,0,0,3,3,1,2,2,5,5,3,3,3,1,2,2,4,5,5,3,3,1,2,2,7,7,5,3,3,1,1,2,7,7,5,5,5,6,6,2,7,7,5,5,5,6,6,2],
-    [2,1,1,1,0,3,3,4,2,2,1,1,1,3,4,4,2,2,3,3,3,3,4,4,2,2,3,3,3,4,4,4,5,5,5,5,3,4,4,6,5,5,5,5,6,4,4,6,5,5,5,6,6,6,6,6,5,5,6,6,6,7,6,6],
-    [3,3,3,0,0,0,1,1,3,3,3,0,0,0,1,1,3,3,3,0,0,2,4,1,3,3,3,0,4,4,4,1,3,3,7,0,4,4,4,1,6,3,7,5,4,4,4,1,6,6,7,7,7,7,1,1,6,6,7,7,7,7,7,1]
-  ];
+  // 1·2칸 구역이 없는 8x8 검증 보드 풀 (기존 25개는 1·2칸 구역 포함으로 제외됨)
+  const VERIFIED_8X8_POOLS = [];
 
-  // 검증 완료된 10x10 기준 보드 풀 (수시로 이 배열 끝에 추가)
+  // 검증 완료된 10x10 기준 보드 풀
   const VERIFIED_10X10_POOLS = [
     [0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,3,3,3,2,2,1,1,1,1,3,3,3,3,2,2,2,1,1,3,3,3,3,3,4,2,2,2,1,3,3,3,6,6,4,4,4,2,1,2,6,6,6,5,4,4,4,2,2,2,6,6,6,5,4,4,4,4,8,6,6,6,7,5,4,4,8,8,8,8,6,6,7,7,8,8,8,8,8,8,8,9,9,9]
   ];
@@ -154,14 +128,21 @@
   }
 
   function hasMinimumRegionSize(n, regions, minSize) {
+    if (!Array.isArray(regions) || regions.length !== n * n) return false;
     const counts = new Uint16Array(n);
     for (let i = 0; i < regions.length; i++) {
-      counts[regions[i]]++;
+      const rg = regions[i];
+      if (rg < 0 || rg >= n) return false;
+      counts[rg]++;
     }
     for (let rg = 0; rg < n; rg++) {
       if (counts[rg] < minSize) return false;
     }
     return true;
+  }
+
+  function getMinRegionSizeForBoard(n) {
+    return n <= 8 ? 3 : 1;
   }
 
   function transformRegions(n, regions, symId, permuteColors = true) {
@@ -220,26 +201,21 @@
     return cols;
   }
 
-  // 6x6에서는 1칸짜리 공짜 구역이 생기지 않도록 모든 구역 최소 2칸 이상 보장
-  function generateConnectedRegions(n, queenCols) {
+  function generateConnectedRegions(n, queenCols, minSize = 3) {
     const total = n * n;
     const reg = new Int16Array(total).fill(-1);
     const frontiers = Array.from({ length: n }, () => []);
     const sizes = new Array(n).fill(1);
     const maxCap = new Array(n);
 
-    const smallCount = n === 6 ? 2 : (n === 8 ? 2 : 3);
+    const smallCount = n === 6 ? 1 : (n === 8 ? 2 : 3);
     const shuffledIds = shuffleArr(Array.from({ length: n }, (_, i) => i));
     const avgSize = Math.ceil(total / n);
 
     for (let i = 0; i < n; i++) {
       const id = shuffledIds[i];
-      if (n === 6) {
-        // 6x6은 최소 2칸 이상, 작은 단서 구역은 2~3칸, 나머지는 최대 8칸
-        maxCap[id] = i < smallCount ? (2 + Math.floor(Math.random() * 2)) : (avgSize + 2);
-      } else {
-        maxCap[id] = i < smallCount ? (1 + Math.floor(Math.random() * 3)) : (avgSize + 3);
-      }
+      const cap = i < smallCount ? minSize : (avgSize + 2);
+      maxCap[id] = Math.max(minSize, cap);
     }
 
     for (let r = 0; r < n; r++) {
@@ -270,8 +246,12 @@
 
       if (candidates.length === 0) break;
 
-      candidates.sort((a, b) => (sizes[a] - sizes[b]) || (Math.random() - 0.5));
-      let grew = false;
+      candidates.sort((a, b) => {
+        const aBelow = sizes[a] < minSize ? 0 : 1;
+        const bBelow = sizes[b] < minSize ? 0 : 1;
+        if (aBelow !== bBelow) return aBelow - bBelow;
+        return (sizes[a] - sizes[b]) || (Math.random() - 0.5);
+      });
 
       for (const id of candidates) {
         const frontier = frontiers[id];
@@ -299,11 +279,8 @@
         frontier.push(chosen);
         sizes[id]++;
         unassigned--;
-        grew = true;
         break;
       }
-
-      if (!grew) continue;
     }
 
     while (unassigned > 0) {
@@ -343,7 +320,7 @@
     }
 
     if (!areAllRegionsConnected(n, arr)) return null;
-    if (n === 6 && !hasMinimumRegionSize(6, arr, 2)) return null;
+    if (!hasMinimumRegionSize(n, arr, minSize)) return null;
     return arr;
   }
 
@@ -351,9 +328,7 @@
     const total = n * n;
     const regCells = Array.from({ length: n }, () => []);
     for (let i = 0; i < total; i++) {
-      const rg = regions[i];
-      if (rg < 0 || rg >= n) return 0;
-      regCells[rg].push(i);
+      regCells[regions[i]].push(i);
     }
     if (regCells.some((arr) => arr.length === 0)) return 0;
 
@@ -556,8 +531,12 @@
   function getValidatedPool(n) {
     if (CACHED_VALID_POOLS[n] !== null) return CACHED_VALID_POOLS[n];
     const rawPool = n === 10 ? VERIFIED_10X10_POOLS : VERIFIED_8X8_POOLS;
+    const minSz = getMinRegionSizeForBoard(n);
     const valid = rawPool.filter(
-      (board) => areAllRegionsConnected(n, board) && countSolutions(n, board, 2) === 1
+      (board) =>
+        areAllRegionsConnected(n, board) &&
+        hasMinimumRegionSize(n, board, minSz) &&
+        countSolutions(n, board, 2) === 1
     );
     CACHED_VALID_POOLS[n] = valid;
     return valid;
@@ -593,10 +572,12 @@
       }
     }
 
-    for (let i = 0; i < 600; i++) {
-      const solution = generateValidQueenPlacement(6);
-      const regions = generateConnectedRegions(6, solution);
-      if (regions && countSolutions(6, regions, 2) === 1) {
+    const minSz = getMinRegionSizeForBoard(n);
+
+    for (let i = 0; i < 800; i++) {
+      const solution = generateValidQueenPlacement(n);
+      const regions = generateConnectedRegions(n, solution, minSz);
+      if (regions && hasMinimumRegionSize(n, regions, minSz) && countSolutions(n, regions, 2) === 1) {
         isGenerating = false;
         genTimerId = null;
         onFound({ regions, solution });
@@ -612,8 +593,8 @@
       for (let i = 0; i < chunkSize; i++) {
         if (token !== activeGenToken) return;
         const solution = generateValidQueenPlacement(n);
-        const regions = generateConnectedRegions(n, solution);
-        if (!regions) continue;
+        const regions = generateConnectedRegions(n, solution, minSz);
+        if (!regions || !hasMinimumRegionSize(n, regions, minSz)) continue;
 
         if (countSolutions(n, regions, 2) === 1) {
           isGenerating = false;
@@ -673,12 +654,12 @@
     if (saved && CR_DIFF[saved.difficulty]) {
       const cfg = CR_DIFF[saved.difficulty];
       const total = cfg.size * cfg.size;
-      const minSizeOk = cfg.size !== 6 || hasMinimumRegionSize(6, saved.regions, 2);
+      const minSz = getMinRegionSizeForBoard(cfg.size);
       if (
         Array.isArray(saved.regions) && saved.regions.length === total &&
         Array.isArray(saved.cells) && saved.cells.length === total &&
         areAllRegionsConnected(cfg.size, saved.regions) &&
-        minSizeOk &&
+        hasMinimumRegionSize(cfg.size, saved.regions, minSz) &&
         countSolutions(cfg.size, saved.regions, 2) === 1
       ) {
         cancelPendingGeneration();
