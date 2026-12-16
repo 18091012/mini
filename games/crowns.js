@@ -389,6 +389,9 @@
 
   let undoStack = [];
   let timerId = null;
+  let genTimerId = null;
+  let activeGenToken = 0;
+  let isGenerating = false;
   let isDragging = false;
   let dragStartIdx = -1;
   let dragMarkMode = null;
@@ -414,30 +417,37 @@
     for (let rg = 0; rg < n; rg++) {
       const list = buckets[rg];
       if (!list.length) return false;
-      const visited = new Set([list[0]]);
+      const visited = new Uint8Array(n * n);
       const queue = [list[0]];
+      visited[list[0]] = 1;
+      let count = 0;
 
       while (queue.length > 0) {
         const cur = queue.shift();
+        count++;
         const r = Math.floor(cur / n);
         const c = cur % n;
-        const adj = [];
-        if (r > 0) adj.push((r - 1) * n + c);
-        if (r < n - 1) adj.push((r + 1) * n + c);
-        if (c > 0) adj.push(r * n + (c - 1));
-        if (c < n - 1) adj.push(r * n + (c + 1));
 
-        for (const nxt of adj) {
-          if (regions[nxt] === rg && !visited.has(nxt)) {
-            visited.add(nxt);
-            queue.push(nxt);
-          }
+        if (r > 0) {
+          const nxt = (r - 1) * n + c;
+          if (regions[nxt] === rg && !visited[nxt]) { visited[nxt] = 1; queue.push(nxt); }
+        }
+        if (r < n - 1) {
+          const nxt = (r + 1) * n + c;
+          if (regions[nxt] === rg && !visited[nxt]) { visited[nxt] = 1; queue.push(nxt); }
+        }
+        if (c > 0) {
+          const nxt = r * n + (c - 1);
+          if (regions[nxt] === rg && !visited[nxt]) { visited[nxt] = 1; queue.push(nxt); }
+        }
+        if (c < n - 1) {
+          const nxt = r * n + (c + 1);
+          if (regions[nxt] === rg && !visited[nxt]) { visited[nxt] = 1; queue.push(nxt); }
         }
       }
 
-      if (visited.size !== list.length) return false;
+      if (count !== list.length) return false;
     }
-
     return true;
   }
 
@@ -476,7 +486,7 @@
 
   function generateValidQueenPlacement(n) {
     const cols = new Array(n).fill(-1);
-    const usedCol = new Array(n).fill(false);
+    const usedCol = new Uint8Array(n);
 
     function dfs(r) {
       if (r === n) return true;
@@ -485,9 +495,9 @@
         if (usedCol[c]) continue;
         if (r > 0 && Math.abs(cols[r - 1] - c) <= 1) continue;
         cols[r] = c;
-        usedCol[c] = true;
+        usedCol[c] = 1;
         if (dfs(r + 1)) return true;
-        usedCol[c] = false;
+        usedCol[c] = 0;
         cols[r] = -1;
       }
       return false;
@@ -497,16 +507,25 @@
     return cols;
   }
 
-  function generateRegionsFromPlacement(n, queenCols, options = {}) {
-    const {
-      sizeMultiplier = 1.4,
-      maxSingletons = 2
-    } = options;
-
+  function generateBalancedRegions(n, queenCols) {
     const total = n * n;
     const reg = new Array(total).fill(-1);
     const frontiers = Array.from({ length: n }, () => []);
     const sizes = new Array(n).fill(1);
+    const maxCap = new Array(n);
+
+    const smallCount = n === 6 ? 1 : (n === 8 ? 2 : 3);
+    const shuffledIds = shuffleArr(Array.from({ length: n }, (_, i) => i));
+    const avgSize = Math.ceil(total / n);
+
+    for (let i = 0; i < n; i++) {
+      const id = shuffledIds[i];
+      if (i < smallCount) {
+        maxCap[id] = 1 + Math.floor(Math.random() * 3);
+      } else {
+        maxCap[id] = avgSize + 3;
+      }
+    }
 
     for (let r = 0; r < n; r++) {
       const idx = r * n + queenCols[r];
@@ -515,28 +534,32 @@
     }
 
     let unassigned = total - n;
-    const maxPerRegion = Number.isFinite(sizeMultiplier)
-      ? Math.max(4, Math.ceil((total / n) * sizeMultiplier))
-      : total;
-
-    const dirs = [
-      [-1, 0],
-      [1, 0],
-      [0, -1],
-      [0, 1]
-    ];
+    const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
     while (unassigned > 0) {
-      const regOrder = Array.from({ length: n }, (_, i) => i)
-        .sort((a, b) => (sizes[a] - sizes[b]) || (Math.random() - 0.5));
+      const candidates = [];
+      for (let i = 0; i < n; i++) {
+        if (frontiers[i].length > 0 && sizes[i] < maxCap[i]) {
+          candidates.push(i);
+        }
+      }
 
-      let grewAny = false;
+      if (candidates.length === 0) {
+        for (let i = 0; i < n; i++) {
+          if (frontiers[i].length > 0) {
+            maxCap[i] += 2;
+            candidates.push(i);
+          }
+        }
+      }
 
-      for (const id of regOrder) {
+      if (candidates.length === 0) break;
+
+      candidates.sort((a, b) => (sizes[a] - sizes[b]) || (Math.random() - 0.5));
+      let grew = false;
+
+      for (const id of candidates) {
         const frontier = frontiers[id];
-        if (!frontier.length) continue;
-        if (sizes[id] >= maxPerRegion && unassigned > n) continue;
-
         const pickPos = Math.floor(Math.random() * frontier.length);
         const cell = frontier[pickPos];
         const r = Math.floor(cell / n);
@@ -546,12 +569,13 @@
         for (let d = 0; d < 4; d++) {
           const nr = r + dirs[d][0];
           const nc = c + dirs[d][1];
-          if (nr < 0 || nr >= n || nc < 0 || nc >= n) continue;
-          const nIdx = nr * n + nc;
-          if (reg[nIdx] === -1) neighbors.push(nIdx);
+          if (nr >= 0 && nr < n && nc >= 0 && nc < n) {
+            const nIdx = nr * n + nc;
+            if (reg[nIdx] === -1) neighbors.push(nIdx);
+          }
         }
 
-        if (!neighbors.length) {
+        if (neighbors.length === 0) {
           frontier.splice(pickPos, 1);
           continue;
         }
@@ -561,51 +585,48 @@
         frontier.push(chosen);
         sizes[id]++;
         unassigned--;
-        grewAny = true;
+        grew = true;
         break;
       }
 
-      if (!grewAny) {
-        let attached = false;
-        for (let i = 0; i < total; i++) {
-          if (reg[i] !== -1) continue;
-          const r = Math.floor(i / n);
-          const c = i % n;
-          let bestReg = -1;
-          let bestSize = Infinity;
+      if (!grew) continue;
+    }
 
-          for (let d = 0; d < 4; d++) {
-            const nr = r + dirs[d][0];
-            const nc = c + dirs[d][1];
-            if (nr < 0 || nr >= n || nc < 0 || nc >= n) continue;
+    while (unassigned > 0) {
+      let attached = false;
+      for (let i = 0; i < total; i++) {
+        if (reg[i] !== -1) continue;
+        const r = Math.floor(i / n);
+        const c = i % n;
+        let bestReg = -1;
+        let bestSize = Infinity;
+
+        for (let d = 0; d < 4; d++) {
+          const nr = r + dirs[d][0];
+          const nc = c + dirs[d][1];
+          if (nr >= 0 && nr < n && nc >= 0 && nc < n) {
             const adjId = reg[nr * n + nc];
             if (adjId !== -1 && sizes[adjId] < bestSize) {
               bestSize = sizes[adjId];
               bestReg = adjId;
             }
           }
-
-          if (bestReg !== -1) {
-            reg[i] = bestReg;
-            sizes[bestReg]++;
-            unassigned--;
-            attached = true;
-          }
         }
-        if (!attached) return null;
+
+        if (bestReg !== -1) {
+          reg[i] = bestReg;
+          sizes[bestReg]++;
+          unassigned--;
+          attached = true;
+        }
       }
+      if (!attached) return null;
     }
 
-    const singletonCount = sizes.filter((sz) => sz <= 1).length;
-    if (Number.isFinite(maxSingletons) && singletonCount > maxSingletons) {
-      return null;
-    }
+    const colorPerm = shuffleArr(Array.from({ length: n }, (_, i) => i));
+    const finalReg = reg.map((rg) => colorPerm[rg]);
 
-    if (!areAllRegionsConnected(n, reg)) {
-      return null;
-    }
-
-    return reg;
+    return areAllRegionsConnected(n, finalReg) ? finalReg : null;
   }
 
   function countSolutions(n, regions, limit = 2) {
@@ -649,8 +670,6 @@
     }
 
     function selectNextUnit() {
-      let bestType = -1;
-      let bestId = -1;
       let bestCands = null;
       let bestLen = Infinity;
 
@@ -663,13 +682,11 @@
             cands.push(idx);
           }
         }
-        if (cands.length === 0) return { dead: true };
+        if (cands.length === 0) return null;
         if (cands.length < bestLen) {
           bestLen = cands.length;
-          bestType = 0;
-          bestId = r;
           bestCands = cands;
-          if (bestLen === 1) return { dead: false, type: bestType, id: bestId, cands: bestCands };
+          if (bestLen === 1) return bestCands;
         }
       }
 
@@ -682,13 +699,11 @@
             cands.push(idx);
           }
         }
-        if (cands.length === 0) return { dead: true };
+        if (cands.length === 0) return null;
         if (cands.length < bestLen) {
           bestLen = cands.length;
-          bestType = 1;
-          bestId = c;
           bestCands = cands;
-          if (bestLen === 1) return { dead: false, type: bestType, id: bestId, cands: bestCands };
+          if (bestLen === 1) return bestCands;
         }
       }
 
@@ -704,17 +719,15 @@
             cands.push(idx);
           }
         }
-        if (cands.length === 0) return { dead: true };
+        if (cands.length === 0) return null;
         if (cands.length < bestLen) {
           bestLen = cands.length;
-          bestType = 2;
-          bestId = rg;
           bestCands = cands;
-          if (bestLen === 1) return { dead: false, type: bestType, id: bestId, cands: bestCands };
+          if (bestLen === 1) return bestCands;
         }
       }
 
-      return { dead: false, type: bestType, id: bestId, cands: bestCands };
+      return bestCands;
     }
 
     function dfs(placedCount) {
@@ -724,11 +737,11 @@
         return;
       }
 
-      const pick = selectNextUnit();
-      if (pick.dead || pick.bestId === -1) return;
+      const cands = selectNextUnit();
+      if (!cands) return;
 
-      for (let i = 0; i < pick.cands.length; i++) {
-        const idx = pick.cands[i];
+      for (let i = 0; i < cands.length; i++) {
+        const idx = cands[i];
         const r = Math.floor(idx / n);
         const c = idx % n;
         const rg = regions[idx];
@@ -822,9 +835,10 @@
     return cols;
   }
 
-  function pickVerifiedPoolPuzzle(n) {
+  // 검증된 풀에서 연결성과 유일해(countSolutions === 1)를 통과한 변환 보드만 반환 (다중해 fallback 없음)
+  function tryPickVerifiedPoolPuzzle(n) {
     const pool = n === 10 ? VERIFIED_10X10_POOLS : VERIFIED_8X8_POOLS;
-    for (let attempt = 0; attempt < 50; attempt++) {
+    for (let attempt = 0; attempt < 80; attempt++) {
       const base = pool[Math.floor(Math.random() * pool.length)];
       if (!areAllRegionsConnected(n, base)) continue;
       const symId = Math.floor(Math.random() * 8);
@@ -834,57 +848,77 @@
         return { regions, solution: findSolutionCols(n, regions) };
       }
     }
-
-    for (const base of pool) {
-      if (areAllRegionsConnected(n, base) && countSolutions(n, base, 2) === 1) {
-        return { regions: base.slice(), solution: findSolutionCols(n, base) };
-      }
-    }
-
-    const fallbackSolution = generateValidQueenPlacement(n);
-    const fallbackRegions =
-      generateRegionsFromPlacement(n, fallbackSolution, { sizeMultiplier: Infinity, maxSingletons: Infinity }) ||
-      new Array(n * n).fill(0);
-    return { regions: fallbackRegions, solution: fallbackSolution };
+    return null;
   }
 
-  // 6x6 즉시 동기 탐색 (평균 수십 ms 내 유일해 도출)
-  function generateUnique6x6PuzzleFast() {
-    const n = 6;
-    const maxTries = 600;
-    let bestUnique = null;
-
-    for (let t = 0; t < maxTries; t++) {
-      const tier = t < 250
-        ? { sizeMultiplier: 1.5, maxSingletons: 2 }
-        : { sizeMultiplier: Infinity, maxSingletons: Infinity };
-
-      const solution = generateValidQueenPlacement(n);
-      const regions = generateRegionsFromPlacement(n, solution, tier);
-      if (!regions || !areAllRegionsConnected(n, regions)) continue;
-
-      if (countSolutions(n, regions, 2) === 1) {
-        return { regions, solution };
-      }
-      if (!bestUnique) {
-        bestUnique = { regions, solution };
-      }
+  function cancelPendingGeneration() {
+    activeGenToken += 1;
+    if (genTimerId) {
+      clearTimeout(genTimerId);
+      genTimerId = null;
     }
-
-    if (bestUnique) return bestUnique;
-
-    const solution = generateValidQueenPlacement(n);
-    const regions =
-      generateRegionsFromPlacement(n, solution, { sizeMultiplier: Infinity, maxSingletons: Infinity }) ||
-      new Array(n * n).fill(0);
-    return { regions, solution };
+    isGenerating = false;
   }
 
-  function generateCrownsPuzzle(n) {
+  // 오직 countSolutions === 1 (유일해) 검증을 통과한 보드만 반환
+  function generateStrictUniquePuzzleAsync(n, token, onFound) {
     if (n >= 8) {
-      return pickVerifiedPoolPuzzle(n);
+      const picked = tryPickVerifiedPoolPuzzle(n);
+      if (picked) {
+        isGenerating = false;
+        genTimerId = null;
+        if (token === activeGenToken) onFound(picked);
+        return;
+      }
     }
-    return generateUnique6x6PuzzleFast();
+
+    if (n === 6) {
+      for (let i = 0; i < 400; i++) {
+        const solution = generateValidQueenPlacement(6);
+        const regions = generateBalancedRegions(6, solution);
+        if (regions && countSolutions(6, regions, 2) === 1) {
+          isGenerating = false;
+          genTimerId = null;
+          onFound({ regions, solution });
+          return;
+        }
+      }
+    }
+
+    const chunkSize = n >= 8 ? 60 : 250;
+
+    function stepChunk() {
+      if (token !== activeGenToken) return;
+
+      if (n >= 8) {
+        const picked = tryPickVerifiedPoolPuzzle(n);
+        if (picked) {
+          isGenerating = false;
+          genTimerId = null;
+          onFound(picked);
+          return;
+        }
+      }
+
+      for (let i = 0; i < chunkSize; i++) {
+        if (token !== activeGenToken) return;
+        const solution = generateValidQueenPlacement(n);
+        const regions = generateBalancedRegions(n, solution);
+        if (!regions) continue;
+
+        if (countSolutions(n, regions, 2) === 1) {
+          isGenerating = false;
+          genTimerId = null;
+          onFound({ regions, solution });
+          return;
+        }
+      }
+
+      genTimerId = setTimeout(stepChunk, 0);
+    }
+
+    isGenerating = true;
+    genTimerId = setTimeout(stepChunk, 0);
   }
 
   function stopTimer() {
@@ -898,7 +932,7 @@
     stopTimer();
     if (HUB.pageType !== "crowns") return;
     timerId = setInterval(() => {
-      if (crState.gameOver || document.hidden) return;
+      if (crState.gameOver || isGenerating || document.hidden) return;
       crState.elapsedSec += 1;
       const badge = document.getElementById("cr-timer-badge");
       if (badge) badge.textContent = HUB.formatSec(crState.elapsedSec);
@@ -929,8 +963,11 @@
       const total = cfg.size * cfg.size;
       if (
         Array.isArray(saved.regions) && saved.regions.length === total &&
-        Array.isArray(saved.cells) && saved.cells.length === total
+        Array.isArray(saved.cells) && saved.cells.length === total &&
+        areAllRegionsConnected(cfg.size, saved.regions) &&
+        countSolutions(cfg.size, saved.regions, 2) === 1
       ) {
+        cancelPendingGeneration();
         Object.assign(crState, {
           difficulty: saved.difficulty,
           size: cfg.size,
@@ -1033,14 +1070,16 @@
 
   function createFreshGame(diff = crState.difficulty, shouldPersist = true, shouldRender = true) {
     stopTimer();
+    cancelPendingGeneration();
+
     const cfg = CR_DIFF[diff] || CR_DIFF.easy;
     const total = cfg.size * cfg.size;
-    const { regions, solution } = generateCrownsPuzzle(cfg.size);
+    const myToken = activeGenToken;
 
     crState.difficulty = diff;
     crState.size = cfg.size;
-    crState.regions = regions;
-    crState.solution = solution;
+    crState.regions = [];
+    crState.solution = [];
     crState.cells = new Array(total).fill(0);
     crState.autoXSources = new Array(total).fill(null);
     crState.elapsedSec = 0;
@@ -1051,10 +1090,26 @@
     undoStack = [];
 
     if (shouldRender && HUB.pageType === "crowns") {
-      renderAll();
-      startTimer();
+      renderStatusBar();
+      const board = document.getElementById("cr-board");
+      if (board) {
+        board.style.gridTemplateColumns = "repeat(1, minmax(0, 1fr))";
+        board.innerHTML = `<div class="py-12 text-center text-xs text-zinc-400">유일해 퍼즐 생성 중 (${cfg.label})...</div>`;
+      }
     }
-    if (shouldPersist) persistState(true);
+
+    generateStrictUniquePuzzleAsync(cfg.size, myToken, ({ regions, solution }) => {
+      if (myToken !== activeGenToken) return;
+      crState.regions = regions;
+      crState.solution = solution;
+      crState.updatedAt = Date.now();
+
+      if (shouldRender && HUB.pageType === "crowns") {
+        renderAll();
+        startTimer();
+      }
+      if (shouldPersist) persistState(true);
+    });
   }
 
   function pushUndoSnapshot() {
@@ -1233,7 +1288,7 @@
   }
 
   function cycleCell(idx) {
-    if (crState.gameOver) return;
+    if (crState.gameOver || isGenerating) return;
     pushUndoSnapshot();
     crState.hasUserInput = true;
     const cur = crState.cells[idx];
@@ -1291,7 +1346,7 @@
     }
 
     const undoBtn = document.getElementById("btn-cr-undo");
-    if (undoBtn) undoBtn.disabled = undoStack.length === 0 || crState.gameOver;
+    if (undoBtn) undoBtn.disabled = undoStack.length === 0 || crState.gameOver || isGenerating;
   }
 
   function renderBoard() {
@@ -1333,7 +1388,7 @@
       }
 
       el.addEventListener("pointerdown", (e) => {
-        if (crState.gameOver) return;
+        if (crState.gameOver || isGenerating) return;
         if (e.pointerType === "mouse" && e.button !== 0) return;
         e.preventDefault();
         isDragging = true;
@@ -1343,7 +1398,7 @@
       });
 
       el.addEventListener("pointerenter", () => {
-        if (!isDragging || crState.gameOver || i === dragStartIdx) return;
+        if (!isDragging || crState.gameOver || isGenerating || i === dragStartIdx) return;
         if (dragMarkMode === null) {
           dragMarkMode = crState.cells[dragStartIdx] === 0 ? 0 : 1;
         }
@@ -1395,7 +1450,7 @@
     });
 
     document.getElementById("btn-cr-undo")?.addEventListener("click", () => {
-      if (crState.gameOver || undoStack.length === 0) return;
+      if (crState.gameOver || isGenerating || undoStack.length === 0) return;
       const snap = undoStack.pop();
       crState.cells = snap.cells;
       crState.autoXSources = snap.autoXSources;
@@ -1410,7 +1465,7 @@
     });
 
     document.getElementById("btn-cr-clear")?.addEventListener("click", () => {
-      if (crState.gameOver) return;
+      if (crState.gameOver || isGenerating) return;
       pushUndoSnapshot();
       const total = crState.size * crState.size;
       crState.cells = new Array(total).fill(0);
@@ -1430,6 +1485,7 @@
       crState.gameOver = true;
       crState.won = false;
       stopTimer();
+      cancelPendingGeneration();
       await recordOutcome(false);
     },
     startNewGame: async () => {
@@ -1455,7 +1511,7 @@
     },
     renderAll: () => {
       renderAll();
-      if (!crState.gameOver) startTimer();
+      if (!crState.gameOver && !isGenerating) startTimer();
     },
     getActiveRankingFilter: () => crState.difficulty,
     getHelpContent: () => ({
@@ -1469,6 +1525,7 @@
     }),
     onBeforeSignOut: () => {
       stopTimer();
+      cancelPendingGeneration();
       persistState(true);
     },
     updateLobbyBadge: (snap) => {
