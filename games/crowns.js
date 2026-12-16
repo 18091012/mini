@@ -21,7 +21,7 @@
     "#5eead4"
   ];
 
-  // 8x8 검증된 기준 보드 풀 (8대칭 × 색상 치환 × 연결성·유일해 재검증)
+  // 8x8 검증된 유일해 기준 보드 풀 (8대칭 × 색상 치환 즉시 적용)
   const VERIFIED_8X8_POOLS = [
     [
       0,0,0,1,1,2,2,2,
@@ -175,7 +175,7 @@
     ]
   ];
 
-  // 10x10 검증된 기준 보드 풀 (8대칭 × 색상 치환 × 연결성·유일해 재검증)
+  // 10x10 검증된 유일해 기준 보드 풀 (8대칭 × 색상 치환 즉시 적용)
   const VERIFIED_10X10_POOLS = [
     [
       0,0,0,1,1,2,2,2,8,8,
@@ -835,20 +835,20 @@
     return cols;
   }
 
-  // 검증된 풀에서 연결성과 유일해(countSolutions === 1)를 통과한 변환 보드만 반환 (다중해 fallback 없음)
-  function tryPickVerifiedPoolPuzzle(n) {
+  // 검증된 풀에서 연결성만 확인하고 8대칭 × 색상 치환을 즉시 적용 (매번 countSolutions 재검증 안 함)
+  function pickVerifiedPoolPuzzleInstant(n) {
     const pool = n === 10 ? VERIFIED_10X10_POOLS : VERIFIED_8X8_POOLS;
-    for (let attempt = 0; attempt < 80; attempt++) {
+    for (let attempt = 0; attempt < 20; attempt++) {
       const base = pool[Math.floor(Math.random() * pool.length)];
       if (!areAllRegionsConnected(n, base)) continue;
       const symId = Math.floor(Math.random() * 8);
       const regions = transformRegions(n, base, symId, true);
-      if (!areAllRegionsConnected(n, regions)) continue;
-      if (countSolutions(n, regions, 2) === 1) {
+      if (areAllRegionsConnected(n, regions)) {
         return { regions, solution: findSolutionCols(n, regions) };
       }
     }
-    return null;
+    const base = pool[0];
+    return { regions: base.slice(), solution: findSolutionCols(n, base) };
   }
 
   function cancelPendingGeneration() {
@@ -860,16 +860,14 @@
     isGenerating = false;
   }
 
-  // 오직 countSolutions === 1 (유일해) 검증을 통과한 보드만 반환
   function generateStrictUniquePuzzleAsync(n, token, onFound) {
     if (n >= 8) {
-      const picked = tryPickVerifiedPoolPuzzle(n);
-      if (picked) {
-        isGenerating = false;
-        genTimerId = null;
-        if (token === activeGenToken) onFound(picked);
-        return;
+      isGenerating = false;
+      genTimerId = null;
+      if (token === activeGenToken) {
+        onFound(pickVerifiedPoolPuzzleInstant(n));
       }
+      return;
     }
 
     if (n === 6) {
@@ -885,20 +883,10 @@
       }
     }
 
-    const chunkSize = n >= 8 ? 60 : 250;
+    const chunkSize = 250;
 
     function stepChunk() {
       if (token !== activeGenToken) return;
-
-      if (n >= 8) {
-        const picked = tryPickVerifiedPoolPuzzle(n);
-        if (picked) {
-          isGenerating = false;
-          genTimerId = null;
-          onFound(picked);
-          return;
-        }
-      }
 
       for (let i = 0; i < chunkSize; i++) {
         if (token !== activeGenToken) return;
@@ -964,8 +952,7 @@
       if (
         Array.isArray(saved.regions) && saved.regions.length === total &&
         Array.isArray(saved.cells) && saved.cells.length === total &&
-        areAllRegionsConnected(cfg.size, saved.regions) &&
-        countSolutions(cfg.size, saved.regions, 2) === 1
+        areAllRegionsConnected(cfg.size, saved.regions)
       ) {
         cancelPendingGeneration();
         Object.assign(crState, {
