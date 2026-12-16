@@ -180,10 +180,13 @@
     return reg;
   }
 
-  function countSolutions(n, regions, limit = 2, maxNodes = 25000) {
+  // limit(기본 2)개 해가 나오면 즉시 멈추는 정확한 유일해 카운터
+  function countSolutions(n, regions, limit = 2) {
     const cellsByRegion = Array.from({ length: n }, () => []);
     for (let i = 0; i < n * n; i++) {
-      cellsByRegion[regions[i]].push(i);
+      const rg = regions[i];
+      if (rg < 0 || rg >= n) return 0;
+      cellsByRegion[rg].push(i);
     }
 
     if (cellsByRegion.some((arr) => arr.length === 0)) return 0;
@@ -195,23 +198,17 @@
     const usedCol = new Array(n).fill(false);
     const placed = [];
     let found = 0;
-    let nodes = 0;
-    let capped = false;
 
     function backtrack(step) {
-      if (found >= limit || capped) return;
-      nodes++;
-      if (nodes > maxNodes) {
-        capped = true;
-        return;
-      }
+      if (found >= limit) return;
       if (step === n) {
         found++;
         return;
       }
       const regId = regionOrder[step];
       const candidates = cellsByRegion[regId];
-      for (const idx of candidates) {
+      for (let idxPos = 0; idxPos < candidates.length; idxPos++) {
+        const idx = candidates[idxPos];
         const r = Math.floor(idx / n);
         const c = idx % n;
         if (usedRow[r] || usedCol[c]) continue;
@@ -231,12 +228,12 @@
         placed.pop();
         usedRow[r] = false;
         usedCol[c] = false;
-        if (found >= limit || capped) return;
+        if (found >= limit) return;
       }
     }
 
     backtrack(0);
-    return capped ? -1 : found;
+    return found;
   }
 
   function isSolubleByBasicLogic(n, regions) {
@@ -351,48 +348,37 @@
     return crownsPlaced === n;
   }
 
+  // countSolutions === 1 인 유일해 보드만 생성
   function generateUniqueCrownsPuzzle(n) {
-    const startTime = performance.now();
-    const maxBudgetMs = n >= 10 ? 450 : n >= 8 ? 350 : 250;
-    const maxNodes = n >= 10 ? 8000 : n >= 8 ? 15000 : 25000;
-
     const tiers = [
-      { sizeMultiplier: 1.25, maxSingletons: 1, requireBasicLogic: true },
-      { sizeMultiplier: 1.5,  maxSingletons: 2, requireBasicLogic: false },
-      { sizeMultiplier: Infinity, maxSingletons: Infinity, requireBasicLogic: false }
+      { sizeMultiplier: 1.25, maxSingletons: 1, maxTries: n >= 10 ? 100 : n >= 8 ? 200 : 350, requireLogic: true },
+      { sizeMultiplier: 1.45, maxSingletons: 2, maxTries: n >= 10 ? 150 : n >= 8 ? 300 : 500, requireLogic: false },
+      { sizeMultiplier: Infinity, maxSingletons: Infinity, maxTries: Infinity, requireLogic: false }
     ];
 
-    let uniqueFallback = null;
-
     for (const tier of tiers) {
-      let tierAttempts = 0;
-      const tierMaxAttempts = n >= 10 ? 120 : n >= 8 ? 220 : 400;
-
-      while (tierAttempts < tierMaxAttempts && performance.now() - startTime < maxBudgetMs) {
-        tierAttempts++;
+      let tries = 0;
+      while (tries < tier.maxTries) {
+        tries++;
         const solution = generateValidQueenPlacement(n);
         const regions = generateRegionsFromPlacement(n, solution, tier);
         if (!regions) continue;
 
-        const solCount = countSolutions(n, regions, 2, maxNodes);
-        if (solCount !== 1) continue;
+        if (countSolutions(n, regions, 2) !== 1) continue;
+        if (tier.requireLogic && !isSolubleByBasicLogic(n, regions)) continue;
 
-        if (!uniqueFallback) uniqueFallback = { regions, solution };
-
-        if (!tier.requireBasicLogic || isSolubleByBasicLogic(n, regions)) {
-          return { regions, solution };
-        }
+        return { regions, solution };
       }
-
-      if (uniqueFallback) return uniqueFallback;
     }
 
-    // 예산 내 유일해를 찾지 못한 경우에도 UI가 멈추지 않도록 유효한 배치 기반 구역 반환
-    const fallbackSolution = generateValidQueenPlacement(n);
-    const fallbackRegions =
-      generateRegionsFromPlacement(n, fallbackSolution, { sizeMultiplier: Infinity, maxSingletons: Infinity }) ||
-      new Array(n * n).fill(0);
-    return { regions: fallbackRegions, solution: fallbackSolution };
+    while (true) {
+      const solution = generateValidQueenPlacement(n);
+      const regions = generateRegionsFromPlacement(n, solution, { sizeMultiplier: Infinity, maxSingletons: Infinity });
+      if (!regions) continue;
+      if (countSolutions(n, regions, 2) === 1) {
+        return { regions, solution };
+      }
+    }
   }
 
   function stopTimer() {
@@ -404,6 +390,7 @@
 
   function startTimer() {
     stopTimer();
+    if (HUB.pageType !== "crowns") return;
     timerId = setInterval(() => {
       if (crState.gameOver || document.hidden) return;
       crState.elapsedSec += 1;
@@ -431,26 +418,31 @@
   }
 
   function applySavedState(saved) {
-    if (!saved?.regions?.length || !saved?.cells?.length || !CR_DIFF[saved.difficulty]) return false;
-    const cfg = CR_DIFF[saved.difficulty];
-    const total = cfg.size * cfg.size;
-    Object.assign(crState, {
-      difficulty: saved.difficulty,
-      size: cfg.size,
-      regions: saved.regions,
-      solution: saved.solution || [],
-      cells: saved.cells,
-      autoXSources: Array.isArray(saved.autoXSources) && saved.autoXSources.length === total
-        ? saved.autoXSources
-        : new Array(total).fill(null),
-      autoX: saved.autoX !== undefined ? Boolean(saved.autoX) : true,
-      elapsedSec: Number(saved.elapsedSec) || 0,
-      gameOver: Boolean(saved.gameOver),
-      won: Boolean(saved.won),
-      hasUserInput: Boolean(saved.hasUserInput),
-      updatedAt: Number(saved.updatedAt) || Date.now()
-    });
-    return true;
+    if (saved && CR_DIFF[saved.difficulty]) {
+      const cfg = CR_DIFF[saved.difficulty];
+      const total = cfg.size * cfg.size;
+      if (Array.isArray(saved.regions) && saved.regions.length === total &&
+          Array.isArray(saved.cells) && saved.cells.length === total) {
+        Object.assign(crState, {
+          difficulty: saved.difficulty,
+          size: cfg.size,
+          regions: saved.regions.slice(),
+          solution: Array.isArray(saved.solution) ? saved.solution.slice() : [],
+          cells: saved.cells.slice(),
+          autoXSources: Array.isArray(saved.autoXSources) && saved.autoXSources.length === total
+            ? saved.autoXSources.slice()
+            : new Array(total).fill(null),
+          autoX: saved.autoX !== undefined ? Boolean(saved.autoX) : true,
+          elapsedSec: Math.max(0, Number(saved.elapsedSec) || 0),
+          gameOver: Boolean(saved.gameOver),
+          won: Boolean(saved.won),
+          hasUserInput: Boolean(saved.hasUserInput),
+          updatedAt: HUB.parseTs(saved.updatedAt) || Date.now()
+        });
+        return;
+      }
+    }
+    createFreshGame(crState.difficulty || "easy", false, false);
   }
 
   function getDiffStatsFromRecords(records, diff) {
@@ -508,6 +500,15 @@
     return base;
   }
 
+  function readLocalBundle(uid) {
+    try {
+      const raw = localStorage.getItem(HUB.getStorageKey("crowns_local", uid || "guest"));
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function persistState(syncBundle = true) {
     crState.updatedAt = Date.now();
     const uid = HUB.getCurrentUser()?.id || "guest";
@@ -522,7 +523,7 @@
     }
   }
 
-  function createFreshGame(diff = crState.difficulty) {
+  function createFreshGame(diff = crState.difficulty, shouldPersist = true, shouldRender = true) {
     stopTimer();
     const cfg = CR_DIFF[diff] || CR_DIFF.easy;
     const total = cfg.size * cfg.size;
@@ -541,9 +542,11 @@
     crState.updatedAt = Date.now();
     undoStack = [];
 
-    renderAll();
-    startTimer();
-    persistState(true);
+    if (shouldRender && HUB.pageType === "crowns") {
+      renderAll();
+      startTimer();
+    }
+    if (shouldPersist) persistState(true);
   }
 
   function pushUndoSnapshot() {
@@ -746,6 +749,7 @@
   }
 
   function renderStatusBar() {
+    if (HUB.pageType !== "crowns") return;
     document.querySelectorAll(".cr-diff-btn").forEach((b) => {
       b.className = b.dataset.diff === crState.difficulty
         ? "cr-diff-btn px-2.5 py-1 rounded-lg bg-zinc-700 text-white whitespace-nowrap"
@@ -859,6 +863,7 @@
   }
 
   function bindEvents() {
+    if (HUB.pageType !== "crowns") return;
     window.addEventListener("pointerup", () => {
       isDragging = false;
       dragStartIdx = -1;
@@ -870,7 +875,7 @@
         const nextD = btn.dataset.diff;
         if (nextD === crState.difficulty && !crState.gameOver && !crState.hasUserInput) return;
         HUB.runWithForfeitGuard(
-          () => createFreshGame(nextD),
+          () => createFreshGame(nextD, true, true),
           "크라운즈에서 진행 중인 판이 있습니다. 계속하면 현재 판은 <strong>패배</strong>로 기록됩니다."
         );
       });
@@ -878,7 +883,7 @@
 
     document.getElementById("btn-modal-next")?.addEventListener("click", () => {
       HUB.closeAllModals();
-      createFreshGame(crState.difficulty);
+      createFreshGame(crState.difficulty, true, true);
     });
 
     document.getElementById("btn-cr-undo")?.addEventListener("click", () => {
@@ -907,56 +912,43 @@
     });
   }
 
-  if (HUB.pageType === "crowns") {
-    bindEvents();
-    createFreshGame("easy");
-    if (!crState.gameOver) startTimer();
-  }
+  bindEvents();
 
   HUB.registerGame("crowns", {
     needsForfeit: () => !crState.gameOver && crState.hasUserInput,
     getForfeitMessage: (actionLabel) =>
       `크라운즈에서 진행 중인 판이 있습니다. ${actionLabel}하면 현재 판은 <strong>패배</strong>로 기록됩니다.`,
     onForfeitConfirmed: async () => {
+      crState.gameOver = true;
+      crState.won = false;
       stopTimer();
       await recordOutcome(false);
     },
     startNewGame: async () => {
-      createFreshGame(crState.difficulty);
+      createFreshGame(crState.difficulty, true, true);
     },
     getSnapshot,
     applySavedState,
     onUserDataLoaded: ({ userId, records, savedGame }) => {
+      const localBundle = readLocalBundle(userId);
+      if (localBundle?.stats) {
+        crState.stats = normalizeStats(localBundle.stats);
+      }
       if (Array.isArray(records) && records.length > 0) {
         recomputeStatsFromRecords(records);
-      } else {
-        try {
-          const raw = localStorage.getItem(HUB.getStorageKey("crowns_local", userId));
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed?.stats) crState.stats = normalizeStats(parsed.stats);
-          }
-        } catch (_) {}
       }
 
-      const localSnap = (() => {
-        try {
-          const raw = localStorage.getItem(HUB.getStorageKey("crowns_local", userId));
-          return raw ? JSON.parse(raw)?.snapshot : null;
-        } catch (_) { return null; }
-      })();
-
+      const localSnap = localBundle?.snapshot || null;
       const bestSnap = HUB.parseTs(savedGame?.updatedAt) >= HUB.parseTs(localSnap?.updatedAt)
         ? savedGame
         : localSnap;
 
-      if (bestSnap) {
-        applySavedState(bestSnap);
-      }
+      applySavedState(bestSnap);
+    },
+    renderAll: () => {
       renderAll();
       if (!crState.gameOver) startTimer();
     },
-    renderAll,
     getActiveRankingFilter: () => crState.difficulty,
     getHelpContent: () => ({
       title: "크라운즈 규칙",
@@ -969,6 +961,7 @@
     }),
     onBeforeSignOut: () => {
       stopTimer();
+      persistState(true);
     },
     updateLobbyBadge: (snap) => {
       const badge = document.getElementById("badge-crowns");
