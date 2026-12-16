@@ -82,6 +82,7 @@
       }
       return false;
     }
+
     dfs(0);
     return cols;
   }
@@ -104,72 +105,86 @@
     }
 
     let unassigned = total - n;
-    const avgSize = total / n;
     const maxPerRegion = Number.isFinite(sizeMultiplier)
-      ? Math.max(4, Math.ceil(avgSize * sizeMultiplier))
+      ? Math.max(4, Math.ceil((total / n) * sizeMultiplier))
       : total;
 
+    const dirs = [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1]
+    ];
+
     while (unassigned > 0) {
-      const order = Array.from({ length: n }, (_, i) => i)
+      // 가장 작은 구역 우선으로 성장시켜 한 구역이 과도하게 뭉치는 현상을 줄임
+      const regOrder = Array.from({ length: n }, (_, i) => i)
         .sort((a, b) => (sizes[a] - sizes[b]) || (Math.random() - 0.5));
+
       let grewAny = false;
 
-      for (const id of order) {
-        if (frontiers[id].length === 0) continue;
+      for (const id of regOrder) {
+        const frontier = frontiers[id];
+        if (!frontier.length) continue;
         if (sizes[id] >= maxPerRegion && unassigned > n) continue;
 
-        const pickIdx = Math.floor(Math.random() * frontiers[id].length);
-        const cell = frontiers[id][pickIdx];
+        const pickPos = Math.floor(Math.random() * frontier.length);
+        const cell = frontier[pickPos];
         const r = Math.floor(cell / n);
         const c = cell % n;
 
         const neighbors = [];
-        if (r > 0 && reg[(r - 1) * n + c] === -1) neighbors.push((r - 1) * n + c);
-        if (r < n - 1 && reg[(r + 1) * n + c] === -1) neighbors.push((r + 1) * n + c);
-        if (c > 0 && reg[r * n + (c - 1)] === -1) neighbors.push(r * n + (c - 1));
-        if (c < n - 1 && reg[r * n + (c + 1)] === -1) neighbors.push(r * n + (c + 1));
+        for (let d = 0; d < 4; d++) {
+          const nr = r + dirs[d][0];
+          const nc = c + dirs[d][1];
+          if (nr < 0 || nr >= n || nc < 0 || nc >= n) continue;
+          const nIdx = nr * n + nc;
+          if (reg[nIdx] === -1) neighbors.push(nIdx);
+        }
 
-        if (neighbors.length === 0) {
-          frontiers[id].splice(pickIdx, 1);
+        if (!neighbors.length) {
+          frontier.splice(pickPos, 1);
           continue;
         }
 
         const chosen = neighbors[Math.floor(Math.random() * neighbors.length)];
         reg[chosen] = id;
-        frontiers[id].push(chosen);
+        frontier.push(chosen);
         sizes[id]++;
         unassigned--;
         grewAny = true;
-        if (n >= 10) break;
+        break;
       }
 
       if (!grewAny) {
-        let attachedAny = false;
+        let attached = false;
         for (let i = 0; i < total; i++) {
           if (reg[i] !== -1) continue;
           const r = Math.floor(i / n);
           const c = i % n;
-          const adjRegs = [];
-          if (r > 0 && reg[(r - 1) * n + c] !== -1) adjRegs.push(reg[(r - 1) * n + c]);
-          if (r < n - 1 && reg[(r + 1) * n + c] !== -1) adjRegs.push(reg[(r + 1) * n + c]);
-          if (c > 0 && reg[r * n + (c - 1)] !== -1) adjRegs.push(reg[r * n + (c - 1)]);
-          if (c < n - 1 && reg[r * n + (c + 1)] !== -1) adjRegs.push(reg[r * n + (c + 1)]);
-          if (adjRegs.length > 0) {
-            adjRegs.sort((a, b) => sizes[a] - sizes[b]);
-            const targetReg = adjRegs[0];
-            reg[i] = targetReg;
-            sizes[targetReg]++;
+          let bestReg = -1;
+          let bestSize = Infinity;
+
+          for (let d = 0; d < 4; d++) {
+            const nr = r + dirs[d][0];
+            const nc = c + dirs[d][1];
+            if (nr < 0 || nr >= n || nc < 0 || nc >= n) continue;
+            const adjId = reg[nr * n + nc];
+            if (adjId !== -1 && sizes[adjId] < bestSize) {
+              bestSize = sizes[adjId];
+              bestReg = adjId;
+            }
+          }
+
+          if (bestReg !== -1) {
+            reg[i] = bestReg;
+            sizes[bestReg]++;
             unassigned--;
-            attachedAny = true;
+            attached = true;
           }
         }
-        if (!attachedAny) return null;
+        if (!attached) return null;
       }
-    }
-
-    const usedIds = new Set(reg);
-    if (usedIds.size !== n || reg.some((v) => v < 0 || v >= n)) {
-      return null;
     }
 
     const singletonCount = sizes.filter((sz) => sz <= 1).length;
@@ -180,200 +195,185 @@
     return reg;
   }
 
-  // limit(기본 2)개 해가 나오면 즉시 멈추는 정확한 유일해 카운터
+  // 제약 전파 + MRV(최소 남은 후보) 백트래킹으로 해 개수를 빠르게 판별 (limit 도달 시 즉시 중단)
   function countSolutions(n, regions, limit = 2) {
-    const cellsByRegion = Array.from({ length: n }, () => []);
-    for (let i = 0; i < n * n; i++) {
+    const total = n * n;
+    const regCells = Array.from({ length: n }, () => []);
+    for (let i = 0; i < total; i++) {
       const rg = regions[i];
       if (rg < 0 || rg >= n) return 0;
-      cellsByRegion[rg].push(i);
+      regCells[rg].push(i);
     }
+    if (regCells.some((arr) => arr.length === 0)) return 0;
 
-    if (cellsByRegion.some((arr) => arr.length === 0)) return 0;
-
-    const regionOrder = Array.from({ length: n }, (_, i) => i)
-      .sort((a, b) => cellsByRegion[a].length - cellsByRegion[b].length);
-
-    const usedRow = new Array(n).fill(false);
-    const usedCol = new Array(n).fill(false);
-    const placed = [];
+    // 0: available, >0: blocked count
+    const blocked = new Int16Array(total);
+    const rowDone = new Uint8Array(n);
+    const colDone = new Uint8Array(n);
+    const regDone = new Uint8Array(n);
     let found = 0;
 
-    function backtrack(step) {
-      if (found >= limit) return;
-      if (step === n) {
-        found++;
-        return;
-      }
-      const regId = regionOrder[step];
-      const candidates = cellsByRegion[regId];
-      for (let idxPos = 0; idxPos < candidates.length; idxPos++) {
-        const idx = candidates[idxPos];
-        const r = Math.floor(idx / n);
-        const c = idx % n;
-        if (usedRow[r] || usedCol[c]) continue;
-        let touches = false;
-        for (let k = 0; k < placed.length; k++) {
-          if (Math.abs(placed[k][0] - r) <= 1 && Math.abs(placed[k][1] - c) <= 1) {
-            touches = true;
-            break;
-          }
-        }
-        if (touches) continue;
-
-        usedRow[r] = true;
-        usedCol[c] = true;
-        placed.push([r, c]);
-        backtrack(step + 1);
-        placed.pop();
-        usedRow[r] = false;
-        usedCol[c] = false;
-        if (found >= limit) return;
-      }
-    }
-
-    backtrack(0);
-    return found;
-  }
-
-  function isSolubleByBasicLogic(n, regions) {
-    const total = n * n;
-    const s = new Array(total).fill(0);
-    let crownsPlaced = 0;
-
-    function eliminate(idx) {
-      if (idx < 0 || idx >= total || s[idx] !== 0) return false;
-      s[idx] = 1;
-      return true;
-    }
-
-    function placeCrown(idx) {
-      if (idx < 0 || idx >= total || s[idx] !== 0) return false;
-      s[idx] = 2;
-      crownsPlaced++;
+    function markArea(idx, delta) {
       const r = Math.floor(idx / n);
       const c = idx % n;
-      const reg = regions[idx];
+      const rg = regions[idx];
 
-      for (let i = 0; i < total; i++) {
-        if (i === idx || s[i] !== 0) continue;
-        const ir = Math.floor(i / n);
-        const ic = i % n;
-        const adj = Math.abs(ir - r) <= 1 && Math.abs(ic - c) <= 1;
-        if (ir === r || ic === c || regions[i] === reg || adj) {
-          eliminate(i);
+      for (let k = 0; k < n; k++) {
+        blocked[r * n + k] += delta;
+        blocked[k * n + c] += delta;
+      }
+      const list = regCells[rg];
+      for (let k = 0; k < list.length; k++) {
+        blocked[list[k]] += delta;
+      }
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const nr = r + dr;
+          const nc = c + dc;
+          if (nr >= 0 && nr < n && nc >= 0 && nc < n) {
+            blocked[nr * n + nc] += delta;
+          }
         }
       }
-      return true;
     }
 
-    let progressed = true;
-    while (progressed && crownsPlaced < n) {
-      progressed = false;
+    function selectNextUnit() {
+      let bestType = -1; // 0: row, 1: col, 2: reg
+      let bestId = -1;
+      let bestCands = null;
+      let bestLen = Infinity;
 
       for (let r = 0; r < n; r++) {
+        if (rowDone[r]) continue;
         const cands = [];
-        let hasCrown = false;
         for (let c = 0; c < n; c++) {
-          const v = s[r * n + c];
-          if (v === 2) hasCrown = true;
-          else if (v === 0) cands.push(r * n + c);
-        }
-        if (!hasCrown && cands.length === 1) {
-          if (placeCrown(cands[0])) progressed = true;
-        } else if (!hasCrown && cands.length > 1) {
-          const regs = new Set(cands.map((idx) => regions[idx]));
-          if (regs.size === 1) {
-            const onlyReg = [...regs][0];
-            for (let i = 0; i < total; i++) {
-              if (regions[i] === onlyReg && Math.floor(i / n) !== r && eliminate(i)) progressed = true;
-            }
+          const idx = r * n + c;
+          if (blocked[idx] === 0 && !colDone[c] && !regDone[regions[idx]]) {
+            cands.push(idx);
           }
+        }
+        if (cands.length === 0) return { dead: true };
+        if (cands.length < bestLen) {
+          bestLen = cands.length;
+          bestType = 0;
+          bestId = r;
+          bestCands = cands;
+          if (bestLen === 1) return { dead: false, type: bestType, id: bestId, cands: bestCands };
         }
       }
 
       for (let c = 0; c < n; c++) {
+        if (colDone[c]) continue;
         const cands = [];
-        let hasCrown = false;
         for (let r = 0; r < n; r++) {
-          const v = s[r * n + c];
-          if (v === 2) hasCrown = true;
-          else if (v === 0) cands.push(r * n + c);
-        }
-        if (!hasCrown && cands.length === 1) {
-          if (placeCrown(cands[0])) progressed = true;
-        } else if (!hasCrown && cands.length > 1) {
-          const regs = new Set(cands.map((idx) => regions[idx]));
-          if (regs.size === 1) {
-            const onlyReg = [...regs][0];
-            for (let i = 0; i < total; i++) {
-              if (regions[i] === onlyReg && (i % n) !== c && eliminate(i)) progressed = true;
-            }
+          const idx = r * n + c;
+          if (blocked[idx] === 0 && !rowDone[r] && !regDone[regions[idx]]) {
+            cands.push(idx);
           }
+        }
+        if (cands.length === 0) return { dead: true };
+        if (cands.length < bestLen) {
+          bestLen = cands.length;
+          bestType = 1;
+          bestId = c;
+          bestCands = cands;
+          if (bestLen === 1) return { dead: false, type: bestType, id: bestId, cands: bestCands };
         }
       }
 
-      for (let reg = 0; reg < n; reg++) {
+      for (let rg = 0; rg < n; rg++) {
+        if (regDone[rg]) continue;
         const cands = [];
-        let hasCrown = false;
-        for (let i = 0; i < total; i++) {
-          if (regions[i] !== reg) continue;
-          if (s[i] === 2) hasCrown = true;
-          else if (s[i] === 0) cands.push(i);
-        }
-        if (hasCrown) continue;
-        if (cands.length === 1) {
-          if (placeCrown(cands[0])) progressed = true;
-        } else if (cands.length > 1) {
-          const rows = new Set(cands.map((idx) => Math.floor(idx / n)));
-          const cols = new Set(cands.map((idx) => idx % n));
-          if (rows.size === 1) {
-            const onlyRow = [...rows][0];
-            for (let c = 0; c < n; c++) {
-              const idx = onlyRow * n + c;
-              if (regions[idx] !== reg && eliminate(idx)) progressed = true;
-            }
-          }
-          if (cols.size === 1) {
-            const onlyCol = [...cols][0];
-            for (let r = 0; r < n; r++) {
-              const idx = r * n + onlyCol;
-              if (regions[idx] !== reg && eliminate(idx)) progressed = true;
-            }
+        const list = regCells[rg];
+        for (let k = 0; k < list.length; k++) {
+          const idx = list[k];
+          const r = Math.floor(idx / n);
+          const c = idx % n;
+          if (blocked[idx] === 0 && !rowDone[r] && !colDone[c]) {
+            cands.push(idx);
           }
         }
+        if (cands.length === 0) return { dead: true };
+        if (cands.length < bestLen) {
+          bestLen = cands.length;
+          bestType = 2;
+          bestId = rg;
+          bestCands = cands;
+          if (bestLen === 1) return { dead: false, type: bestType, id: bestId, cands: bestCands };
+        }
+      }
+
+      return { dead: false, type: bestType, id: bestId, cands: bestCands };
+    }
+
+    function dfs(placedCount) {
+      if (found >= limit) return;
+      if (placedCount === n) {
+        found++;
+        return;
+      }
+
+      const pick = selectNextUnit();
+      if (pick.dead || pick.bestId === -1) return;
+
+      for (let i = 0; i < pick.cands.length; i++) {
+        const idx = pick.cands[i];
+        const r = Math.floor(idx / n);
+        const c = idx % n;
+        const rg = regions[idx];
+
+        rowDone[r] = 1;
+        colDone[c] = 1;
+        regDone[rg] = 1;
+        markArea(idx, 1);
+
+        dfs(placedCount + 1);
+
+        markArea(idx, -1);
+        rowDone[r] = 0;
+        colDone[c] = 0;
+        regDone[rg] = 0;
+
+        if (found >= limit) return;
       }
     }
 
-    return crownsPlaced === n;
+    dfs(0);
+    return found;
   }
 
-  // countSolutions === 1 인 유일해 보드만 생성
   function generateUniqueCrownsPuzzle(n) {
+    const startMs = performance.now();
+    const maxMs = n >= 10 ? 900 : n >= 8 ? 600 : 400;
+
     const tiers = [
-      { sizeMultiplier: 1.25, maxSingletons: 1, maxTries: n >= 10 ? 100 : n >= 8 ? 200 : 350, requireLogic: true },
-      { sizeMultiplier: 1.45, maxSingletons: 2, maxTries: n >= 10 ? 150 : n >= 8 ? 300 : 500, requireLogic: false },
-      { sizeMultiplier: Infinity, maxSingletons: Infinity, maxTries: Infinity, requireLogic: false }
+      { sizeMultiplier: 1.25, maxSingletons: 1, maxTries: n >= 10 ? 250 : n >= 8 ? 400 : 600 },
+      { sizeMultiplier: 1.45, maxSingletons: 2, maxTries: n >= 10 ? 400 : n >= 8 ? 600 : 800 },
+      { sizeMultiplier: Infinity, maxSingletons: Infinity, maxTries: Infinity }
     ];
 
     for (const tier of tiers) {
       let tries = 0;
       while (tries < tier.maxTries) {
         tries++;
+        if (tier.maxTries !== Infinity && performance.now() - startMs > maxMs) break;
+
         const solution = generateValidQueenPlacement(n);
         const regions = generateRegionsFromPlacement(n, solution, tier);
         if (!regions) continue;
 
-        if (countSolutions(n, regions, 2) !== 1) continue;
-        if (tier.requireLogic && !isSolubleByBasicLogic(n, regions)) continue;
-
-        return { regions, solution };
+        if (countSolutions(n, regions, 2) === 1) {
+          return { regions, solution };
+        }
       }
     }
 
     while (true) {
       const solution = generateValidQueenPlacement(n);
-      const regions = generateRegionsFromPlacement(n, solution, { sizeMultiplier: Infinity, maxSingletons: Infinity });
+      const regions = generateRegionsFromPlacement(n, solution, {
+        sizeMultiplier: Infinity,
+        maxSingletons: Infinity
+      });
       if (!regions) continue;
       if (countSolutions(n, regions, 2) === 1) {
         return { regions, solution };
@@ -421,8 +421,10 @@
     if (saved && CR_DIFF[saved.difficulty]) {
       const cfg = CR_DIFF[saved.difficulty];
       const total = cfg.size * cfg.size;
-      if (Array.isArray(saved.regions) && saved.regions.length === total &&
-          Array.isArray(saved.cells) && saved.cells.length === total) {
+      if (
+        Array.isArray(saved.regions) && saved.regions.length === total &&
+        Array.isArray(saved.cells) && saved.cells.length === total
+      ) {
         Object.assign(crState, {
           difficulty: saved.difficulty,
           size: cfg.size,
