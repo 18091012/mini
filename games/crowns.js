@@ -21,7 +21,7 @@
     "#5eead4"
   ];
 
-  // 8x8 검증된 유일해 기준 보드 풀 (8대칭 × 색상 치환 즉시 적용)
+  // 8x8 검증된 기준 보드 풀 (단일 연결 구역 + 유일해 검증)
   const VERIFIED_8X8_POOLS = [
     [
       0,0,0,1,1,2,2,2,
@@ -175,7 +175,7 @@
     ]
   ];
 
-  // 10x10 검증된 유일해 기준 보드 풀 (8대칭 × 색상 치환 즉시 적용)
+  // 10x10 검증된 기준 보드 풀 (단일 연결 구역 + 유일해 검증)
   const VERIFIED_10X10_POOLS = [
     [
       0,0,0,1,1,2,2,2,8,8,
@@ -405,49 +405,66 @@
     return a;
   }
 
+  // 모든 구역(0 ~ n-1)이 상하좌우로 하나의 연결된 덩어리인지 확인
   function areAllRegionsConnected(n, regions) {
-    if (!Array.isArray(regions) || regions.length !== n * n) return false;
+    const total = n * n;
+    if (!Array.isArray(regions) || regions.length !== total) return false;
+
     const buckets = Array.from({ length: n }, () => []);
-    for (let i = 0; i < n * n; i++) {
+    for (let i = 0; i < total; i++) {
       const rg = regions[i];
       if (rg < 0 || rg >= n) return false;
       buckets[rg].push(i);
     }
 
+    const visited = new Uint8Array(total);
     for (let rg = 0; rg < n; rg++) {
       const list = buckets[rg];
       if (!list.length) return false;
-      const visited = new Uint8Array(n * n);
+
+      visited.fill(0);
       const queue = [list[0]];
       visited[list[0]] = 1;
-      let count = 0;
+      let head = 0;
 
-      while (queue.length > 0) {
-        const cur = queue.shift();
-        count++;
+      while (head < queue.length) {
+        const cur = queue[head++];
         const r = Math.floor(cur / n);
         const c = cur % n;
 
         if (r > 0) {
-          const nxt = (r - 1) * n + c;
-          if (regions[nxt] === rg && !visited[nxt]) { visited[nxt] = 1; queue.push(nxt); }
+          const up = (r - 1) * n + c;
+          if (!visited[up] && regions[up] === rg) {
+            visited[up] = 1;
+            queue.push(up);
+          }
         }
         if (r < n - 1) {
-          const nxt = (r + 1) * n + c;
-          if (regions[nxt] === rg && !visited[nxt]) { visited[nxt] = 1; queue.push(nxt); }
+          const down = (r + 1) * n + c;
+          if (!visited[down] && regions[down] === rg) {
+            visited[down] = 1;
+            queue.push(down);
+          }
         }
         if (c > 0) {
-          const nxt = r * n + (c - 1);
-          if (regions[nxt] === rg && !visited[nxt]) { visited[nxt] = 1; queue.push(nxt); }
+          const left = r * n + (c - 1);
+          if (!visited[left] && regions[left] === rg) {
+            visited[left] = 1;
+            queue.push(left);
+          }
         }
         if (c < n - 1) {
-          const nxt = r * n + (c + 1);
-          if (regions[nxt] === rg && !visited[nxt]) { visited[nxt] = 1; queue.push(nxt); }
+          const right = r * n + (c + 1);
+          if (!visited[right] && regions[right] === rg) {
+            visited[right] = 1;
+            queue.push(right);
+          }
         }
       }
 
-      if (count !== list.length) return false;
+      if (queue.length !== list.length) return false;
     }
+
     return true;
   }
 
@@ -507,9 +524,9 @@
     return cols;
   }
 
-  function generateBalancedRegions(n, queenCols) {
+  function generateConnectedRegions(n, queenCols) {
     const total = n * n;
-    const reg = new Array(total).fill(-1);
+    const reg = new Int16Array(total).fill(-1);
     const frontiers = Array.from({ length: n }, () => []);
     const sizes = new Array(n).fill(1);
     const maxCap = new Array(n);
@@ -520,11 +537,7 @@
 
     for (let i = 0; i < n; i++) {
       const id = shuffledIds[i];
-      if (i < smallCount) {
-        maxCap[id] = 1 + Math.floor(Math.random() * 3);
-      } else {
-        maxCap[id] = avgSize + 3;
-      }
+      maxCap[id] = i < smallCount ? (1 + Math.floor(Math.random() * 3)) : (avgSize + 3);
     }
 
     for (let r = 0; r < n; r++) {
@@ -569,10 +582,9 @@
         for (let d = 0; d < 4; d++) {
           const nr = r + dirs[d][0];
           const nc = c + dirs[d][1];
-          if (nr >= 0 && nr < n && nc >= 0 && nc < n) {
-            const nIdx = nr * n + nc;
-            if (reg[nIdx] === -1) neighbors.push(nIdx);
-          }
+          if (nr < 0 || nr >= n || nc < 0 || nc >= n) continue;
+          const nIdx = nr * n + nc;
+          if (reg[nIdx] === -1) neighbors.push(nIdx);
         }
 
         if (neighbors.length === 0) {
@@ -604,12 +616,11 @@
         for (let d = 0; d < 4; d++) {
           const nr = r + dirs[d][0];
           const nc = c + dirs[d][1];
-          if (nr >= 0 && nr < n && nc >= 0 && nc < n) {
-            const adjId = reg[nr * n + nc];
-            if (adjId !== -1 && sizes[adjId] < bestSize) {
-              bestSize = sizes[adjId];
-              bestReg = adjId;
-            }
+          if (nr < 0 || nr >= n || nc < 0 || nc >= n) continue;
+          const adjId = reg[nr * n + nc];
+          if (adjId !== -1 && sizes[adjId] < bestSize) {
+            bestSize = sizes[adjId];
+            bestReg = adjId;
           }
         }
 
@@ -624,9 +635,12 @@
     }
 
     const colorPerm = shuffleArr(Array.from({ length: n }, (_, i) => i));
-    const finalReg = reg.map((rg) => colorPerm[rg]);
+    const arr = new Array(total);
+    for (let i = 0; i < total; i++) {
+      arr[i] = colorPerm[reg[i]];
+    }
 
-    return areAllRegionsConnected(n, finalReg) ? finalReg : null;
+    return areAllRegionsConnected(n, arr) ? arr : null;
   }
 
   function countSolutions(n, regions, limit = 2) {
@@ -835,20 +849,25 @@
     return cols;
   }
 
-  // 검증된 풀에서 연결성만 확인하고 8대칭 × 색상 치환을 즉시 적용 (매번 countSolutions 재검증 안 함)
-  function pickVerifiedPoolPuzzleInstant(n) {
-    const pool = n === 10 ? VERIFIED_10X10_POOLS : VERIFIED_8X8_POOLS;
-    for (let attempt = 0; attempt < 20; attempt++) {
-      const base = pool[Math.floor(Math.random() * pool.length)];
-      if (!areAllRegionsConnected(n, base)) continue;
+  // 검증된 풀에서 연결성 + 유일해(countSolutions === 1)를 모두 만족하는 유효 보드만 반환
+  function tryPickVerifiedPoolPuzzle(n) {
+    const rawPool = n === 10 ? VERIFIED_10X10_POOLS : VERIFIED_8X8_POOLS;
+    const validBases = rawPool.filter(
+      (board) => areAllRegionsConnected(n, board) && countSolutions(n, board, 2) === 1
+    );
+    if (!validBases.length) return null;
+
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const base = validBases[Math.floor(Math.random() * validBases.length)];
       const symId = Math.floor(Math.random() * 8);
       const regions = transformRegions(n, base, symId, true);
-      if (areAllRegionsConnected(n, regions)) {
+      if (areAllRegionsConnected(n, regions) && countSolutions(n, regions, 2) === 1) {
         return { regions, solution: findSolutionCols(n, regions) };
       }
     }
-    const base = pool[0];
-    return { regions: base.slice(), solution: findSolutionCols(n, base) };
+
+    const fallbackBase = validBases[0];
+    return { regions: fallbackBase.slice(), solution: findSolutionCols(n, fallbackBase) };
   }
 
   function cancelPendingGeneration() {
@@ -860,39 +879,48 @@
     isGenerating = false;
   }
 
-  function generateStrictUniquePuzzleAsync(n, token, onFound) {
+  function generateConnectedUniquePuzzleAsync(n, token, onFound) {
     if (n >= 8) {
-      isGenerating = false;
-      genTimerId = null;
-      if (token === activeGenToken) {
-        onFound(pickVerifiedPoolPuzzleInstant(n));
-      }
-      return;
-    }
-
-    if (n === 6) {
-      for (let i = 0; i < 400; i++) {
-        const solution = generateValidQueenPlacement(6);
-        const regions = generateBalancedRegions(6, solution);
-        if (regions && countSolutions(6, regions, 2) === 1) {
-          isGenerating = false;
-          genTimerId = null;
-          onFound({ regions, solution });
-          return;
-        }
+      const picked = tryPickVerifiedPoolPuzzle(n);
+      if (picked) {
+        isGenerating = false;
+        genTimerId = null;
+        if (token === activeGenToken) onFound(picked);
+        return;
       }
     }
 
-    const chunkSize = 250;
+    for (let i = 0; i < 400; i++) {
+      const solution = generateValidQueenPlacement(6);
+      const regions = generateConnectedRegions(6, solution);
+      if (regions && areAllRegionsConnected(6, regions) && countSolutions(6, regions, 2) === 1) {
+        isGenerating = false;
+        genTimerId = null;
+        onFound({ regions, solution });
+        return;
+      }
+    }
+
+    const chunkSize = n >= 8 ? 60 : 250;
 
     function stepChunk() {
       if (token !== activeGenToken) return;
 
+      if (n >= 8) {
+        const picked = tryPickVerifiedPoolPuzzle(n);
+        if (picked) {
+          isGenerating = false;
+          genTimerId = null;
+          onFound(picked);
+          return;
+        }
+      }
+
       for (let i = 0; i < chunkSize; i++) {
         if (token !== activeGenToken) return;
         const solution = generateValidQueenPlacement(n);
-        const regions = generateBalancedRegions(n, solution);
-        if (!regions) continue;
+        const regions = generateConnectedRegions(n, solution);
+        if (!regions || !areAllRegionsConnected(n, regions)) continue;
 
         if (countSolutions(n, regions, 2) === 1) {
           isGenerating = false;
@@ -952,7 +980,8 @@
       if (
         Array.isArray(saved.regions) && saved.regions.length === total &&
         Array.isArray(saved.cells) && saved.cells.length === total &&
-        areAllRegionsConnected(cfg.size, saved.regions)
+        areAllRegionsConnected(cfg.size, saved.regions) &&
+        countSolutions(cfg.size, saved.regions, 2) === 1
       ) {
         cancelPendingGeneration();
         Object.assign(crState, {
@@ -1085,7 +1114,7 @@
       }
     }
 
-    generateStrictUniquePuzzleAsync(cfg.size, myToken, ({ regions, solution }) => {
+    generateConnectedUniquePuzzleAsync(cfg.size, myToken, ({ regions, solution }) => {
       if (myToken !== activeGenToken) return;
       crState.regions = regions;
       crState.solution = solution;
