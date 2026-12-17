@@ -3,9 +3,9 @@
   if (!HUB) return;
 
   const NL_DIFF = {
-    easy:   { label: "6×6",   size: 6,  pairs: 5, minDist: 3, minTurns: 1, nodeBudget: 2500, spec: "6×6 · 5쌍 · 전칸 채우기" },
-    medium: { label: "8×8",   size: 8,  pairs: 7, minDist: 4, minTurns: 2, nodeBudget: 3500, spec: "8×8 · 7쌍 · 전칸 채우기" },
-    hard:   { label: "10×10", size: 10, pairs: 9, minDist: 5, minTurns: 2, nodeBudget: 4500, spec: "10×10 · 9쌍 · 전칸 채우기" }
+    easy:   { label: "6×6",   size: 6,  pairs: 4, minDist: 2, spec: "6×6 · 4쌍 · 전칸 채우기" },
+    medium: { label: "8×8",   size: 8,  pairs: 6, minDist: 2, spec: "8×8 · 6쌍 · 전칸 채우기" },
+    hard:   { label: "10×10", size: 10, pairs: 8, minDist: 2, spec: "10×10 · 8쌍 · 전칸 채우기" }
   };
 
   const PALETTE = [
@@ -36,7 +36,7 @@
   const nlState = {
     difficulty: "easy",
     size: 6,
-    pairCount: 5,
+    pairCount: 4,
     endpoints: [],
     paths: [],
     elapsedSec: 0,
@@ -72,35 +72,36 @@
     return Math.abs(r1 - r2) + Math.abs(c1 - c2);
   }
 
-  function countPathTurns(n, seg) {
-    if (!Array.isArray(seg) || seg.length < 3) return 0;
-    let turns = 0;
-    let prevDr = null;
-    let prevDc = null;
-    for (let i = 1; i < seg.length; i++) {
-      const [r0, c0] = rcOf(n, seg[i - 1]);
-      const [r1, c1] = rcOf(n, seg[i]);
-      const dr = r1 - r0;
-      const dc = c1 - c0;
-      if (prevDr !== null && (dr !== prevDr || dc !== prevDc)) {
-        turns++;
-      }
-      prevDr = dr;
-      prevDc = dc;
-    }
-    return turns;
-  }
-
   function isAdj(n, i1, i2) {
     return manhattanDist(n, i1, i2) === 1;
   }
 
-  function transformGridPath(n, rawPath) {
+  // 전칸(n*n)을 덮는 경로를 만든 뒤 회전/반사로 변형
+  function buildFullGridPath(n) {
+    const path = [];
+    const transpose = Math.random() < 0.5;
+
+    for (let a = 0; a < n; a++) {
+      if (a % 2 === 0) {
+        for (let b = 0; b < n; b++) {
+          const r = transpose ? b : a;
+          const c = transpose ? a : b;
+          path.push(r * n + c);
+        }
+      } else {
+        for (let b = n - 1; b >= 0; b--) {
+          const r = transpose ? b : a;
+          const c = transpose ? a : b;
+          path.push(r * n + c);
+        }
+      }
+    }
+
     const rot = Math.floor(Math.random() * 4);
     const flipX = Math.random() < 0.5;
     const flipY = Math.random() < 0.5;
 
-    const out = rawPath.map((idx) => {
+    const transformed = path.map((idx) => {
       let r = Math.floor(idx / n);
       let c = idx % n;
       for (let k = 0; k < rot; k++) {
@@ -113,85 +114,15 @@
       return r * n + c;
     });
 
-    if (Math.random() < 0.5) out.reverse();
-    return out;
+    if (Math.random() < 0.5) transformed.reverse();
+    return transformed;
   }
 
-  function buildBlockSnakePath(n) {
-    const path = [];
-    const transpose = Math.random() < 0.5;
-
-    for (let bandStart = 0; bandStart < n; bandStart += 2) {
-      const bandEnd = Math.min(n - 1, bandStart + 1);
-      const forwardBand = Math.floor(bandStart / 2) % 2 === 0;
-
-      if (bandStart === bandEnd) {
-        if (forwardBand) {
-          for (let k = 0; k < n; k++) {
-            const r = transpose ? k : bandStart;
-            const c = transpose ? bandStart : k;
-            path.push(r * n + c);
-          }
-        } else {
-          for (let k = n - 1; k >= 0; k--) {
-            const r = transpose ? k : bandStart;
-            const c = transpose ? bandStart : k;
-            path.push(r * n + c);
-          }
-        }
-        continue;
-      }
-
-      if (forwardBand) {
-        for (let k = 0; k < n; k++) {
-          const rA = transpose ? k : bandStart;
-          const cA = transpose ? bandStart : k;
-          const rB = transpose ? k : bandEnd;
-          const cB = transpose ? bandEnd : k;
-          if (k % 2 === 0) {
-            path.push(rA * n + cA, rB * n + cB);
-          } else {
-            path.push(rB * n + cB, rA * n + cA);
-          }
-        }
-      } else {
-        for (let k = n - 1; k >= 0; k--) {
-          const rA = transpose ? k : bandStart;
-          const cA = transpose ? bandStart : k;
-          const rB = transpose ? k : bandEnd;
-          const cB = transpose ? bandEnd : k;
-          if ((n - 1 - k) % 2 === 0) {
-            path.push(rB * n + cB, rA * n + cA);
-          } else {
-            path.push(rA * n + cA, rB * n + cB);
-          }
-        }
-      }
-    }
-
-    return transformGridPath(n, path);
-  }
-
-  function buildFullGridPath(n) {
-    let bestPath = buildBlockSnakePath(n);
-    let bestTurns = countPathTurns(n, bestPath);
-
-    for (let i = 0; i < 8; i++) {
-      const cand = buildBlockSnakePath(n);
-      const t = countPathTurns(n, cand);
-      if (t > bestTurns) {
-        bestTurns = t;
-        bestPath = cand;
-      }
-    }
-    return bestPath;
-  }
-
-  function splitOnce(n, path, totalPairs, minDist) {
+  function buildCandidateSplit(path, totalPairs, minLen) {
     const total = path.length;
-    const minLen = Math.max(3, minDist);
-    const lengths = new Array(totalPairs).fill(minLen);
-    let remain = Math.max(0, total - totalPairs * minLen);
+    const safeMinLen = Math.max(2, Math.min(minLen, Math.floor(total / totalPairs)));
+    const lengths = new Array(totalPairs).fill(safeMinLen);
+    let remain = Math.max(0, total - totalPairs * safeMinLen);
     const order = shuffleArr(Array.from({ length: totalPairs }, (_, i) => i));
 
     while (remain > 0) {
@@ -213,159 +144,34 @@
     return segs;
   }
 
-  function evaluateSplitScore(n, segs, cfg) {
+  function scoreSplit(n, segs, minDist) {
     let score = 0;
     for (const seg of segs) {
       const a = seg[0];
       const b = seg[seg.length - 1];
-      const [r1, c1] = rcOf(n, a);
-      const [r2, c2] = rcOf(n, b);
-      const dist = Math.abs(r1 - r2) + Math.abs(c1 - c2);
-      const turns = countPathTurns(n, seg);
-
-      score += Math.min(dist, cfg.minDist + 3) * 3;
-      score += Math.min(turns, cfg.minTurns + 3) * 4;
-
-      if (dist < cfg.minDist) score -= 18;
-      if (turns < cfg.minTurns) score -= 12;
-
-      if (c1 === c2) score -= 14;
-      else if (Math.abs(c1 - c2) === 1 && Math.abs(r1 - r2) <= 2) score -= 10;
-
-      if (r1 === r2 && Math.abs(c1 - c2) <= 2) score -= 8;
+      const dist = manhattanDist(n, a, b);
+      if (seg.length < 3) score -= 12;
+      if (dist <= 1) score -= 20;
+      else if (dist < minDist) score -= 8;
+      else score += Math.min(dist, minDist + 4) * 2;
     }
     return score;
   }
 
-  // 전칸(n*n)을 채우며 모든 끝점 쌍을 잇는 유효 해가 존재하는지 예산 내 탐색
-  function canSolveFullGrid(n, pairList, nodeBudget = 3500) {
-    const total = n * n;
-    const owner = new Int8Array(total).fill(-1);
-    const startIdx = new Int16Array(pairList.length);
-    const targetIdx = new Int16Array(pairList.length);
-
-    for (let i = 0; i < pairList.length; i++) {
-      startIdx[i] = pairList[i].a;
-      targetIdx[i] = pairList[i].b;
-      owner[pairList[i].a] = i;
-      owner[pairList[i].b] = i;
-    }
-
-    const curHead = startIdx.slice();
-    const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-    let nodes = 0;
-
-    function allConnected() {
-      for (let i = 0; i < pairList.length; i++) {
-        if (curHead[i] !== targetIdx[i]) return false;
-      }
-      return true;
-    }
-
-    function hasDeadEndEmptyCell() {
-      for (let idx = 0; idx < total; idx++) {
-        if (owner[idx] !== -1) continue;
-        const r = Math.floor(idx / n);
-        const c = idx % n;
-        let open = 0;
-        for (const [dr, dc] of dirs) {
-          const nr = r + dr;
-          const nc = c + dc;
-          if (nr >= 0 && nr < n && nc >= 0 && nc < n) {
-            const nIdx = nr * n + nc;
-            if (owner[nIdx] === -1) open++;
-            else {
-              for (let p = 0; p < pairList.length; p++) {
-                if (curHead[p] === nIdx && targetIdx[p] !== nIdx) open++;
-              }
-            }
-          }
-        }
-        if (open === 0) return true;
-      }
-      return false;
-    }
-
-    function dfs(filledCount) {
-      if (++nodes > nodeBudget) return false;
-      if (filledCount === total) return allConnected();
-      if (hasDeadEndEmptyCell()) return false;
-
-      let bestPair = -1;
-      let bestMoves = null;
-
-      for (let p = 0; p < pairList.length; p++) {
-        const h = curHead[p];
-        const goal = targetIdx[p];
-        if (h === goal) continue;
-
-        const r = Math.floor(h / n);
-        const c = h % n;
-        const moves = [];
-        for (const [dr, dc] of dirs) {
-          const nr = r + dr;
-          const nc = c + dc;
-          if (nr < 0 || nr >= n || nc < 0 || nc < n) continue;
-          const nIdx = nr * n + nc;
-          if (nIdx === goal || owner[nIdx] === -1) {
-            moves.push(nIdx);
-          }
-        }
-
-        if (moves.length === 0) return false;
-        if (!bestMoves || moves.length < bestMoves.length) {
-          bestMoves = moves;
-          bestPair = p;
-          if (bestMoves.length === 1) break;
-        }
-      }
-
-      if (bestPair === -1) return false;
-
-      const prevHead = curHead[bestPair];
-      const goal = targetIdx[bestPair];
-
-      for (const nxt of bestMoves) {
-        const reachedGoal = nxt === goal;
-        if (!reachedGoal) owner[nxt] = bestPair;
-        curHead[bestPair] = reachedGoal ? goal : nxt;
-
-        if (dfs(filledCount + (reachedGoal ? 0 : 1))) return true;
-
-        curHead[bestPair] = prevHead;
-        if (!reachedGoal) owner[nxt] = -1;
-      }
-      return false;
-    }
-
-    return dfs(pairList.length * 2);
-  }
-
-  function splitFullPathIntoPairs(n, path, cfg) {
+  function splitFullPathIntoPairs(n, path, totalPairs, minDist = 2) {
     let bestSegs = null;
     let bestScore = -Infinity;
-    let verifiedSegs = null;
-    let verifiedScore = -Infinity;
 
-    for (let attempt = 0; attempt < 36; attempt++) {
-      const segs = splitOnce(n, path, cfg.pairs, cfg.minDist);
-      const sc = evaluateSplitScore(n, segs, cfg);
-
+    for (let i = 0; i < 24; i++) {
+      const segs = buildCandidateSplit(path, totalPairs, 3);
+      const sc = scoreSplit(n, segs, minDist);
       if (sc > bestScore) {
         bestScore = sc;
         bestSegs = segs;
       }
-
-      if (sc > verifiedScore) {
-        const pairList = segs.map((seg) => ({ a: seg[0], b: seg[seg.length - 1] }));
-        if (canSolveFullGrid(n, pairList, cfg.nodeBudget)) {
-          verifiedScore = sc;
-          verifiedSegs = segs;
-        }
-      }
     }
 
-    const chosenSegs = verifiedSegs || bestSegs || splitOnce(n, path, cfg.pairs, 2);
+    const chosenSegs = bestSegs || buildCandidateSplit(path, totalPairs, 2);
     const shuffledSegs = shuffleArr(chosenSegs);
     return shuffledSegs.map((seg, id) => {
       const pal = PALETTE[id % PALETTE.length];
@@ -385,7 +191,7 @@
 
   function generatePuzzle(cfg) {
     const path = buildFullGridPath(cfg.size);
-    return splitFullPathIntoPairs(cfg.size, path, cfg);
+    return splitFullPathIntoPairs(cfg.size, path, cfg.pairs, cfg.minDist);
   }
 
   function rebuildEndpointMap() {
