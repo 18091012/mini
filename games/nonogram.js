@@ -119,6 +119,46 @@
     return { size, solution, rowClues, colClues };
   }
 
+  function isRowComplete(r) {
+    const size = nonoState.size;
+    for (let c = 0; c < size; c++) {
+      const i = r * size + c;
+      if (nonoState.solution[i] === 1 && nonoState.board[i] !== 1) return false;
+    }
+    return true;
+  }
+
+  function isColComplete(c) {
+    const size = nonoState.size;
+    for (let r = 0; r < size; r++) {
+      const i = r * size + c;
+      if (nonoState.solution[i] === 1 && nonoState.board[i] !== 1) return false;
+    }
+    return true;
+  }
+
+  function autoFillCompletedLines() {
+    const size = nonoState.size;
+    for (let r = 0; r < size; r++) {
+      if (!isRowComplete(r)) continue;
+      for (let c = 0; c < size; c++) {
+        const i = r * size + c;
+        if (nonoState.solution[i] !== 1 && nonoState.board[i] === 0) {
+          nonoState.board[i] = 2;
+        }
+      }
+    }
+    for (let c = 0; c < size; c++) {
+      if (!isColComplete(c)) continue;
+      for (let r = 0; r < size; r++) {
+        const i = r * size + c;
+        if (nonoState.solution[i] !== 1 && nonoState.board[i] === 0) {
+          nonoState.board[i] = 2;
+        }
+      }
+    }
+  }
+
   function rebuildStatsFromRecords(rows) {
     const nextStats = createNonogramStats();
     for (const r of rows) {
@@ -270,7 +310,6 @@
     nonoState.hasUserInput = true;
     nonoState.updatedAt = Date.now();
 
-    // 칠하기(1)를 했는데 정답(1)이 아닌 경우 실수 카운트 증가
     let hitMaxMistakes = false;
     if (desiredVal === 1 && nonoState.solution[idx] !== 1) {
       if (!Array.isArray(nonoState.mistakeCells)) nonoState.mistakeCells = [];
@@ -283,6 +322,7 @@
       }
     }
 
+    autoFillCompletedLines();
     renderNonoBoard();
     renderNonoStatusBar();
 
@@ -311,8 +351,8 @@
     if (mBadge) {
       mBadge.textContent = `실수 ${nonoState.mistakes || 0}/${MAX_MISTAKES}`;
       mBadge.className = (nonoState.mistakes || 0) >= MAX_MISTAKES - 1
-        ? "px-2.5 py-1 rounded-lg bg-rose-950/80 border border-rose-500/50 text-rose-300 font-bold tabular-nums"
-        : "px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-rose-400 font-bold tabular-nums";
+        ? "px-1.5 py-1 rounded-lg bg-rose-950/80 border border-rose-500/50 text-rose-300 text-[11px] font-bold tabular-nums whitespace-nowrap"
+        : "px-1.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 text-[11px] font-bold tabular-nums whitespace-nowrap";
     }
 
     const pBadge = document.getElementById("nono-progress-badge");
@@ -362,10 +402,12 @@
 
     const clueFontCls = size >= 15 ? "text-[9px]" : size >= 10 ? "text-[10px]" : "text-xs";
     for (let c = 0; c < size; c++) {
+      const colDone = isColComplete(c);
       const colEl = document.createElement("div");
       colEl.className = [
         "clue-col",
         clueFontCls,
+        colDone ? "text-zinc-600 line-through opacity-50" : "text-zinc-200",
         (c + 1) % 5 === 0 && c !== size - 1 ? "bold-right" : "",
         c === size - 1 ? "last-col" : ""
       ].filter(Boolean).join(" ");
@@ -375,10 +417,12 @@
 
     const cellTextCls = size >= 15 ? "text-xs" : size >= 10 ? "text-sm" : "text-lg sm:text-xl";
     for (let r = 0; r < size; r++) {
+      const rowDone = isRowComplete(r);
       const rowEl = document.createElement("div");
       rowEl.className = [
         "clue-row",
         clueFontCls,
+        rowDone ? "text-zinc-600 line-through opacity-50" : "text-zinc-200",
         (r + 1) % 5 === 0 && r !== size - 1 ? "bold-bottom" : "",
         r === size - 1 ? "last-row" : ""
       ].filter(Boolean).join(" ");
@@ -464,6 +508,7 @@
         hasUserInput: Boolean(saved.hasUserInput),
         updatedAt: hub.parseTs(saved.updatedAt) || Date.now()
       });
+      autoFillCompletedLines();
     } else {
       createFreshNonogramGame("medium", false, false);
     }
@@ -575,6 +620,7 @@
         title: "노노그램 규칙",
         html: `
           <p>가로·세로 줄 끝에 적힌 숫자 힌트를 보고 연속으로 칠할 칸 수를 맞춰 그림을 완성하는 퍼즐입니다.</p>
+          <p><strong>자동 완성 표시:</strong> 한 줄의 정답 칸을 모두 칠하면 남은 빈 칸은 자동으로 <strong>×</strong>로 채워지고 해당 줄 숫자가 흐리게 표시됩니다.</p>
           <p><strong>실수 제한:</strong> 정답이 아닌 칸을 칠하면 실수가 올라가며, 실수 <strong>${MAX_MISTAKES}회</strong>가 되면 패배합니다.</p>
         `
       };
