@@ -191,16 +191,65 @@
     return segs;
   }
 
+  function analyzeSegmentGeometry(n, seg) {
+    let turns = 0;
+    let run = 1;
+    let maxRun = 1;
+    let prevDr = null;
+    let prevDc = null;
+
+    for (let i = 1; i < seg.length; i++) {
+      const [r0, c0] = rcOf(n, seg[i - 1]);
+      const [r1, c1] = rcOf(n, seg[i]);
+      const dr = r1 - r0;
+      const dc = c1 - c0;
+      if (prevDr !== null && (dr !== prevDr || dc !== prevDc)) {
+        turns++;
+        run = 1;
+      } else {
+        run++;
+        if (run > maxRun) maxRun = run;
+      }
+      prevDr = dr;
+      prevDc = dc;
+    }
+    return { turns, maxRun };
+  }
+
   function scoreSegments(n, segs) {
     let score = 0;
+    let combLikePairs = 0;
+
     for (const seg of segs) {
       const [r1, c1] = rcOf(n, seg[0]);
       const [r2, c2] = rcOf(n, seg[seg.length - 1]);
       const dist = Math.abs(r1 - r2) + Math.abs(c1 - c2);
-      if (dist <= 1) score -= 20;
+      const { turns, maxRun } = analyzeSegmentGeometry(n, seg);
+
+      if (dist <= 1) score -= 24;
       else score += Math.min(dist, 6) * 2;
-      if (seg.length >= 4 && seg.length <= 18) score += 3;
+
+      score += Math.min(turns, 5) * 3;
+      if (turns === 0) score -= 12;
+
+      // 한 줄/한 열을 길게 쭉 뻗는 빗살/직선 구간 감점
+      if (maxRun >= Math.max(5, Math.floor(n * 0.65))) {
+        score -= (maxRun - 4) * 5;
+      }
+
+      // 같은 열 또는 바로 옆 열에서 수직으로 나란히 서는 쌍 감점
+      if (c1 === c2 && Math.abs(r1 - r2) >= 2) {
+        score -= 14;
+        combLikePairs++;
+      } else if (Math.abs(c1 - c2) === 1 && Math.abs(r1 - r2) >= 2) {
+        score -= 9;
+        combLikePairs++;
+      }
+
+      if (seg.length >= 4 && seg.length <= 16) score += 2;
     }
+
+    if (combLikePairs >= 3) score -= (combLikePairs - 2) * 10;
     return score;
   }
 
@@ -357,10 +406,24 @@
     }
   }
 
+  function pickBestNonCombSplit(size, pairs, winding, samples = 8) {
+    let bestSegs = null;
+    let bestScore = -Infinity;
+    for (let i = 0; i < samples; i++) {
+      const basePath = winding ? buildWindingHamiltonian(size, 3) : buildEasyPath(size);
+      const segs = splitSegments(basePath, pairs, size === 6);
+      const sc = scoreSegments(size, segs);
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestSegs = segs;
+      }
+    }
+    return bestSegs;
+  }
+
   function generatePuzzleAsync(cfg, token, onFound) {
     if (!cfg.requireUnique) {
-      const basePath = cfg.winding ? buildWindingHamiltonian(cfg.size, 3) : buildEasyPath(cfg.size);
-      const segs = splitSegments(basePath, cfg.pairs, cfg.size === 6);
+      const segs = pickBestNonCombSplit(cfg.size, cfg.pairs, cfg.winding, cfg.winding ? 6 : 8);
       isGenerating = false;
       genTimerId = null;
       if (token === activeGenToken) onFound(segsToEndpoints(segs));
@@ -393,7 +456,10 @@
       if (attempts < cfg.maxAttempts) {
         genTimerId = setTimeout(stepChunk, 0);
       } else {
-        const finalSegs = bestFallbackSegs || splitSegments(buildWindingHamiltonian(cfg.size, 3), cfg.pairs, false);
+        const extraSegs = pickBestNonCombSplit(cfg.size, cfg.pairs, true, 5);
+        const extraScore = extraSegs ? scoreSegments(cfg.size, extraSegs) : -Infinity;
+        const finalSegs = (extraScore > bestFallbackScore ? extraSegs : bestFallbackSegs)
+          || splitSegments(buildWindingHamiltonian(cfg.size, 3), cfg.pairs, false);
         isGenerating = false;
         genTimerId = null;
         if (token === activeGenToken) onFound(segsToEndpoints(finalSegs));
