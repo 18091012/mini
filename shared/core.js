@@ -90,6 +90,22 @@
         { id: "avg_time", label: "평균시간 순" }
       ],
       matchFilter: (r, fid) => String(r.mode) === fid
+    },
+    numberlink: {
+      title: "넘버링크",
+      filters: [
+        { id: "all", label: "종합" },
+        { id: "easy", label: "6×6" },
+        { id: "medium", label: "8×8" },
+        { id: "hard", label: "10×10" }
+      ],
+      sorts: [
+        { id: "wins", label: "승수 순" },
+        { id: "winrate", label: "승률 순" },
+        { id: "fastest", label: "최단시간 순" },
+        { id: "avg_time", label: "평균시간 순" }
+      ],
+      matchFilter: (r, fid) => String(r.mode) === fid
     }
   };
 
@@ -103,7 +119,8 @@
       sudoku: null,
       baseball: null,
       nonogram: null,
-      crowns: null
+      crowns: null,
+      numberlink: null
     },
     selectedStatsGame: PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE,
     activeStatsSubTab: "my",
@@ -191,10 +208,11 @@
       sudoku: gameModules.sudoku?.getSnapshot ? gameModules.sudoku.getSnapshot() : hubState.activeBundle.sudoku,
       baseball: gameModules.baseball?.getSnapshot ? gameModules.baseball.getSnapshot() : hubState.activeBundle.baseball,
       nonogram: gameModules.nonogram?.getSnapshot ? gameModules.nonogram.getSnapshot() : hubState.activeBundle.nonogram,
-      crowns: gameModules.crowns?.getSnapshot ? gameModules.crowns.getSnapshot() : hubState.activeBundle.crowns
+      crowns: gameModules.crowns?.getSnapshot ? gameModules.crowns.getSnapshot() : hubState.activeBundle.crowns,
+      numberlink: gameModules.numberlink?.getSnapshot ? gameModules.numberlink.getSnapshot() : hubState.activeBundle.numberlink
     };
 
-    ["word", "sudoku", "baseball", "nonogram", "crowns"].forEach((k) => {
+    ["word", "sudoku", "baseball", "nonogram", "crowns", "numberlink"].forEach((k) => {
       if (nextBundle[k] && !nextBundle[k].updatedAt) nextBundle[k].updatedAt = nowMs;
     });
 
@@ -288,7 +306,8 @@
       sudoku: chosen?.sudoku || null,
       baseball: chosen?.baseball || null,
       nonogram: chosen?.nonogram || null,
-      crowns: chosen?.crowns || null
+      crowns: chosen?.crowns || null,
+      numberlink: chosen?.numberlink || null
     };
 
     Object.entries(gameModules).forEach(([gType, mod]) => {
@@ -353,10 +372,11 @@
       { id: "sudoku", label: "스도쿠" },
       { id: "baseball", label: "숫자야구" },
       { id: "nonogram", label: "노노그램" },
-      { id: "crowns", label: "크라운즈" }
+      { id: "crowns", label: "크라운즈" },
+      { id: "numberlink", label: "넘버링크" }
     ];
 
-    tabsWrap.className = "grid grid-cols-3 sm:grid-cols-6 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[10px] sm:text-xs font-extrabold";
+    tabsWrap.className = "grid grid-cols-3 sm:grid-cols-7 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[10px] sm:text-xs font-extrabold";
     tabsWrap.innerHTML = "";
     tabItems.forEach((t) => {
       const btn = document.createElement("button");
@@ -377,6 +397,7 @@
         <p><strong>숫자야구:</strong> 3자리·4자리 숫자의 스트라이크(S)·볼(B) 단서로 정답을 추리합니다.</p>
         <p><strong>노노그램:</strong> 가로·세로 숫자 힌트로 칸을 칠하거나 X 표시해 그림을 완성하는 논리 퍼즐입니다.</p>
         <p><strong>크라운즈:</strong> 각 행·열·색상 구역에 왕관 1개씩을 배치하고 인접(대각선 포함)을 피하는 퍼즐입니다.</p>
+        <p><strong>넘버링크:</strong> 같은 번호/색 양끝을 선으로 잇고 보드의 모든 칸을 빈칸 없이 채우는 퍼즐입니다.</p>
         <p>진행 중인 판은 자동 저장되며, 1회 이상 진행한 판을 중간에 이동·초기화하면 패배로 기록됩니다.</p>
       `;
     } else if (typeof gameModules[gameKey]?.getHelpContent === "function") {
@@ -417,7 +438,7 @@
 
     if (!snap) return "all";
 
-    if (gType === "sudoku" || gType === "nonogram" || gType === "crowns") {
+    if (gType === "sudoku" || gType === "nonogram" || gType === "crowns" || gType === "numberlink") {
       const diff = String(snap.difficulty || "");
       return validIds.has(diff) ? diff : "all";
     }
@@ -640,6 +661,37 @@
       subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
       subCards.innerHTML = "";
       [
+        { id: "easy", label: "5×5" },
+        { id: "medium", label: "7×7" },
+        { id: "hard", label: "9×9" }
+      ].forEach((cfg) => {
+        const sub = summarizeRecords(records.filter((r) => String(r.mode) === cfg.id));
+        const el = document.createElement("div");
+        el.className = "bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center";
+        el.innerHTML = `
+          <div class="font-black text-amber-300 mb-1">${cfg.label}</div>
+          <div class="text-white font-bold">${sub.wins}승 / ${sub.played}전 (${sub.winRate}%)</div>
+          <div class="text-[10px] text-zinc-400 mt-0.5">최단 ${formatSec(sub.bestSec)} · 평균 ${formatSec(sub.avgSec)}</div>
+        `;
+        subCards.appendChild(el);
+      });
+      return;
+    }
+
+    if (gType === "numberlink") {
+      const s = summarizeRecords(records);
+      if (titleEl) titleEl.textContent = "넘버링크 전적 및 랭킹";
+      if (userLabelEl) userLabelEl.textContent = `${nickname} · 총 ${s.played}전 ${s.wins}승`;
+      document.getElementById("st-wins").textContent = `${s.wins}승`;
+      document.getElementById("st-winrate").textContent = `${s.winRate}%`;
+      document.getElementById("st-metric3-lbl").textContent = "최단 시간";
+      document.getElementById("st-metric3").textContent = formatSec(s.bestSec);
+      document.getElementById("st-metric4-lbl").textContent = "평균 시간";
+      document.getElementById("st-metric4").textContent = formatSec(s.avgSec);
+
+      subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
+      subCards.innerHTML = "";
+      [
         { id: "easy", label: "6×6" },
         { id: "medium", label: "8×8" },
         { id: "hard", label: "10×10" }
@@ -648,7 +700,7 @@
         const el = document.createElement("div");
         el.className = "bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center";
         el.innerHTML = `
-          <div class="font-black text-amber-300 mb-1">${cfg.label}</div>
+          <div class="font-black text-cyan-300 mb-1">${cfg.label}</div>
           <div class="text-white font-bold">${sub.wins}승 / ${sub.played}전 (${sub.winRate}%)</div>
           <div class="text-[10px] text-zinc-400 mt-0.5">최단 ${formatSec(sub.bestSec)} · 평균 ${formatSec(sub.avgSec)}</div>
         `;
@@ -664,12 +716,14 @@
     const bRecs = records.filter((r) => r.game_type === "baseball");
     const nRecs = records.filter((r) => r.game_type === "nonogram");
     const cRecs = records.filter((r) => r.game_type === "crowns");
+    const nlRecs = records.filter((r) => r.game_type === "numberlink");
 
     const wWins = wRecs.filter((r) => Boolean(r.is_win)).length;
     const sWins = sRecs.filter((r) => Boolean(r.is_win)).length;
     const bWins = bRecs.filter((r) => Boolean(r.is_win)).length;
     const nWins = nRecs.filter((r) => Boolean(r.is_win)).length;
     const cWins = cRecs.filter((r) => Boolean(r.is_win)).length;
+    const nlWins = nlRecs.filter((r) => Boolean(r.is_win)).length;
 
     if (titleEl) titleEl.textContent = "전체 게임 전적 및 랭킹";
     if (userLabelEl) userLabelEl.textContent = `${nickname} · 전체 ${totalPlayed}전 ${totalWins}승`;
@@ -680,7 +734,7 @@
     document.getElementById("st-metric4-lbl").textContent = "총 패배";
     document.getElementById("st-metric4").textContent = `${Math.max(0, totalPlayed - totalWins)}패`;
 
-    subCards.className = "grid grid-cols-2 sm:grid-cols-5 gap-2 mb-3 text-xs";
+    subCards.className = "grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3 text-xs";
     subCards.innerHTML = `
       <button type="button" data-jump-game="word" class="jump-stat-card bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/50 rounded-xl p-2 text-center transition">
         <div class="font-black text-emerald-400 mb-1">단어추리</div>
@@ -706,6 +760,11 @@
         <div class="font-black text-amber-300 mb-1">크라운즈</div>
         <div class="text-white font-bold">${cWins}승 / ${cRecs.length}전</div>
         <div class="text-[11px] text-zinc-400 mt-0.5">승률 ${getWinRate(cWins, cRecs.length)}%</div>
+      </button>
+      <button type="button" data-jump-game="numberlink" class="jump-stat-card bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-cyan-400/50 rounded-xl p-2 text-center transition">
+        <div class="font-black text-cyan-300 mb-1">넘버링크</div>
+        <div class="text-white font-bold">${nlWins}승 / ${nlRecs.length}전</div>
+        <div class="text-[11px] text-zinc-400 mt-0.5">승률 ${getWinRate(nlWins, nlRecs.length)}%</div>
       </button>
     `;
     subCards.querySelectorAll(".jump-stat-card").forEach((btn) => {
@@ -861,7 +920,7 @@
         return b.played - a.played;
       }
 
-      if (gType === "sudoku" || gType === "nonogram" || gType === "crowns") {
+      if (gType === "sudoku" || gType === "nonogram" || gType === "crowns" || gType === "numberlink") {
         if (hubState.rankSort === "fastest") {
           const aSec = a.bestSec ?? 999999;
           const bSec = b.bestSec ?? 999999;
@@ -919,7 +978,7 @@
           rightMain = `${p.winRate}%`;
           rightColor = "text-emerald-400";
         }
-      } else if (gType === "sudoku" || gType === "nonogram" || gType === "crowns") {
+      } else if (gType === "sudoku" || gType === "nonogram" || gType === "crowns" || gType === "numberlink") {
         subInfo += ` · 최단 ${formatSec(p.bestSec)} · 평균 ${formatSec(p.avgSec)}`;
         if (hubState.rankSort === "fastest") {
           rightMain = formatSec(p.bestSec);
@@ -993,9 +1052,10 @@
       { id: "sudoku", label: "스도쿠" },
       { id: "baseball", label: "숫자야구" },
       { id: "nonogram", label: "노노그램" },
-      { id: "crowns", label: "크라운즈" }
+      { id: "crowns", label: "크라운즈" },
+      { id: "numberlink", label: "넘버링크" }
     ];
-    wrap.className = "grid grid-cols-3 sm:grid-cols-6 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[10px] sm:text-xs font-extrabold";
+    wrap.className = "grid grid-cols-3 sm:grid-cols-7 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[10px] sm:text-xs font-extrabold";
     wrap.innerHTML = "";
     items.forEach((it) => {
       const btn = document.createElement("button");
@@ -1089,6 +1149,7 @@
     document.getElementById("card-select-baseball")?.addEventListener("click", () => { location.href = `${gamePrefix}/baseball.html`; });
     document.getElementById("card-select-nonogram")?.addEventListener("click", () => { location.href = `${gamePrefix}/nonogram.html`; });
     document.getElementById("card-select-crowns")?.addEventListener("click", () => { location.href = `${gamePrefix}/crowns.html`; });
+    document.getElementById("card-select-numberlink")?.addEventListener("click", () => { location.href = `${gamePrefix}/numberlink.html`; });
 
     document.getElementById("btn-new-game")?.addEventListener("click", () => {
       const mod = gameModules[PAGE_TYPE];
