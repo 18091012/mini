@@ -3,9 +3,9 @@
   if (!HUB) return;
 
   const NL_DIFF = {
-    easy:   { label: "6×6",   size: 6,  pairs: 4, requireUnique: false, winding: false, spec: "6×6 · 4쌍 · 전칸 채우기" },
-    medium: { label: "8×8",   size: 8,  pairs: 7, requireUnique: false, winding: true,  spec: "8×8 · 7쌍 · 전칸 채우기" },
-    hard:   { label: "10×10", size: 10, pairs: 8, requireUnique: true,  winding: true,  spec: "10×10 · 8쌍 · 유일해 검증" }
+    easy:   { label: "6×6",   size: 6,  pairs: 4, requireUnique: false, winding: false, maxAttempts: 1,  chunkSize: 1, nodeBudget: 0,    spec: "6×6 · 4쌍 · 전칸 채우기" },
+    medium: { label: "8×8",   size: 8,  pairs: 7, requireUnique: false, winding: true,  maxAttempts: 1,  chunkSize: 1, nodeBudget: 0,    spec: "8×8 · 7쌍 · 전칸 채우기" },
+    hard:   { label: "10×10", size: 10, pairs: 8, requireUnique: true,  winding: true,  maxAttempts: 80, chunkSize: 6, nodeBudget: 2800, spec: "10×10 · 8쌍 · 전칸 채우기" }
   };
 
   const PALETTE = [
@@ -98,63 +98,66 @@
     });
   }
 
-  function buildWindingHamiltonian(n) {
+  function buildWindingHamiltonian(n, retries = 3) {
     const total = n * n;
-    const visited = new Uint8Array(total);
     const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-    const start = Math.floor(Math.random() * total);
-    const path = [start];
-    visited[start] = 1;
+    const maxNodes = n === 8 ? 55000 : 50000;
 
-    let nodes = 0;
-    const maxNodes = n === 8 ? 45000 : 35000;
+    for (let attempt = 0; attempt < retries; attempt++) {
+      const visited = new Uint8Array(total);
+      const start = Math.floor(Math.random() * total);
+      const path = [start];
+      visited[start] = 1;
+      let nodes = 0;
 
-    function getOpenDeg(r, c) {
-      let deg = 0;
-      for (const [dr, dc] of dirs) {
-        const nr = r + dr;
-        const nc = c + dc;
-        if (nr >= 0 && nr < n && nc >= 0 && nc < n && !visited[nr * n + nc]) deg++;
+      function getOpenDeg(r, c) {
+        let deg = 0;
+        for (const [dr, dc] of dirs) {
+          const nr = r + dr;
+          const nc = c + dc;
+          if (nr >= 0 && nr < n && nc >= 0 && nc < n && !visited[nr * n + nc]) deg++;
+        }
+        return deg;
       }
-      return deg;
+
+      function dfs(prevDir) {
+        if (path.length === total) return true;
+        if (++nodes > maxNodes) return false;
+
+        const cur = path[path.length - 1];
+        const [r, c] = rcOf(n, cur);
+        const nexts = [];
+
+        for (let d = 0; d < dirs.length; d++) {
+          const [dr, dc] = dirs[d];
+          const nr = r + dr;
+          const nc = c + dc;
+          if (nr < 0 || nr >= n || nc < 0 || nc >= n) continue;
+          const nIdx = nr * n + nc;
+          if (visited[nIdx]) continue;
+          const turnBonus = prevDir !== -1 && prevDir !== d ? -0.45 : 0.3;
+          nexts.push({
+            idx: nIdx,
+            dir: d,
+            score: getOpenDeg(nr, nc) + turnBonus + Math.random() * 0.7
+          });
+        }
+
+        nexts.sort((a, b) => a.score - b.score);
+
+        for (const nxt of nexts) {
+          visited[nxt.idx] = 1;
+          path.push(nxt.idx);
+          if (dfs(nxt.dir)) return true;
+          path.pop();
+          visited[nxt.idx] = 0;
+        }
+        return false;
+      }
+
+      if (dfs(-1)) return path;
     }
 
-    function dfs(prevDir) {
-      if (path.length === total) return true;
-      if (++nodes > maxNodes) return false;
-
-      const cur = path[path.length - 1];
-      const [r, c] = rcOf(n, cur);
-      const nexts = [];
-
-      for (let d = 0; d < dirs.length; d++) {
-        const [dr, dc] = dirs[d];
-        const nr = r + dr;
-        const nc = c + dc;
-        if (nr < 0 || nr >= n || nc < 0 || nc >= n) continue;
-        const nIdx = nr * n + nc;
-        if (visited[nIdx]) continue;
-        const turnBonus = prevDir !== -1 && prevDir !== d ? -0.35 : 0.25;
-        nexts.push({
-          idx: nIdx,
-          dir: d,
-          score: getOpenDeg(nr, nc) + turnBonus + Math.random() * 0.6
-        });
-      }
-
-      nexts.sort((a, b) => a.score - b.score);
-
-      for (const nxt of nexts) {
-        visited[nxt.idx] = 1;
-        path.push(nxt.idx);
-        if (dfs(nxt.dir)) return true;
-        path.pop();
-        visited[nxt.idx] = 0;
-      }
-      return false;
-    }
-
-    if (dfs(-1)) return path;
     return buildEasyPath(n);
   }
 
@@ -168,13 +171,12 @@
     const lengths = new Array(totalPairs).fill(minLen);
     let remain = total - totalPairs * minLen;
     const order = shuffleArr(Array.from({ length: totalPairs }, (_, i) => i));
+    const maxAdd = easyMode ? 2 : 3;
 
     while (remain > 0) {
       for (const id of order) {
         if (remain <= 0) break;
-        const add = easyMode
-          ? Math.min(remain, 1 + Math.floor(Math.random() * 2))
-          : Math.min(remain, 1 + Math.floor(Math.random() * 4));
+        const add = Math.min(remain, 1 + Math.floor(Math.random() * maxAdd));
         lengths[id] += add;
         remain -= add;
       }
@@ -189,7 +191,20 @@
     return segs;
   }
 
-  function countUniqueSolutions(n, pairList, nodeBudget = 5000) {
+  function scoreSegments(n, segs) {
+    let score = 0;
+    for (const seg of segs) {
+      const [r1, c1] = rcOf(n, seg[0]);
+      const [r2, c2] = rcOf(n, seg[seg.length - 1]);
+      const dist = Math.abs(r1 - r2) + Math.abs(c1 - c2);
+      if (dist <= 1) score -= 20;
+      else score += Math.min(dist, 6) * 2;
+      if (seg.length >= 4 && seg.length <= 18) score += 3;
+    }
+    return score;
+  }
+
+  function countUniqueSolutions(n, pairList, nodeBudget = 2800) {
     const total = n * n;
     const owner = new Int8Array(total).fill(-1);
     const startIdx = new Int16Array(pairList.length);
@@ -338,13 +353,13 @@
   function renderGeneratingPlaceholder(label) {
     const svg = document.getElementById("nl-svg");
     if (svg) {
-      svg.innerHTML = `<text x="50" y="50" text-anchor="middle" dominant-baseline="central" fill="#a1a1aa" font-size="3.5" font-weight="700">유일해 퍼즐 생성 중 (${label})...</text>`;
+      svg.innerHTML = `<text x="50" y="50" text-anchor="middle" dominant-baseline="central" fill="#a1a1aa" font-size="3.5" font-weight="700">퍼즐 생성 중 (${label})...</text>`;
     }
   }
 
   function generatePuzzleAsync(cfg, token, onFound) {
     if (!cfg.requireUnique) {
-      const basePath = cfg.winding ? buildWindingHamiltonian(cfg.size) : buildEasyPath(cfg.size);
+      const basePath = cfg.winding ? buildWindingHamiltonian(cfg.size, 3) : buildEasyPath(cfg.size);
       const segs = splitSegments(basePath, cfg.pairs, cfg.size === 6);
       isGenerating = false;
       genTimerId = null;
@@ -353,15 +368,21 @@
     }
 
     let attempts = 0;
-    const maxAttempts = 250;
+    let bestFallbackSegs = null;
+    let bestFallbackScore = -Infinity;
 
     function stepChunk() {
       if (token !== activeGenToken) return;
-      for (let k = 0; k < 4 && attempts < maxAttempts; k++, attempts++) {
-        const basePath = buildWindingHamiltonian(cfg.size);
+      for (let k = 0; k < cfg.chunkSize && attempts < cfg.maxAttempts; k++, attempts++) {
+        const basePath = buildWindingHamiltonian(cfg.size, 2);
         const segs = splitSegments(basePath, cfg.pairs, false);
+        const sc = scoreSegments(cfg.size, segs);
+        if (sc > bestFallbackScore) {
+          bestFallbackScore = sc;
+          bestFallbackSegs = segs;
+        }
         const candidatePairs = segs.map((seg) => ({ a: seg[0], b: seg[seg.length - 1] }));
-        if (countUniqueSolutions(cfg.size, candidatePairs, 5000) === 1) {
+        if (countUniqueSolutions(cfg.size, candidatePairs, cfg.nodeBudget) === 1) {
           isGenerating = false;
           genTimerId = null;
           if (token === activeGenToken) onFound(segsToEndpoints(segs));
@@ -369,14 +390,13 @@
         }
       }
 
-      if (attempts < maxAttempts) {
+      if (attempts < cfg.maxAttempts) {
         genTimerId = setTimeout(stepChunk, 0);
       } else {
-        const basePath = buildWindingHamiltonian(cfg.size);
-        const segs = splitSegments(basePath, cfg.pairs, false);
+        const finalSegs = bestFallbackSegs || splitSegments(buildWindingHamiltonian(cfg.size, 3), cfg.pairs, false);
         isGenerating = false;
         genTimerId = null;
-        if (token === activeGenToken) onFound(segsToEndpoints(segs));
+        if (token === activeGenToken) onFound(segsToEndpoints(finalSegs));
       }
     }
 
@@ -622,8 +642,8 @@
         if (secVal > 0) {
           st.winSecSum += secVal;
           st.winSecCount += 1;
-          if (st.bestSec === null || sInt < st.bestSec) {
-            st.bestSec = sInt;
+          if (st.bestSec === null || secVal < st.bestSec) {
+            st.bestSec = secVal;
           }
         }
       }
