@@ -21,6 +21,20 @@
     "#5eead4"
   ];
 
+  // 검증 완료된 7x7 기준 보드 풀 (수시로 이 배열 끝에 추가)
+  const VERIFIED_7X7_POOLS = [
+    [0,0,0,0,1,1,1,0,2,0,0,1,1,1,0,2,0,0,4,1,1,0,2,3,3,4,4,1,2,2,5,3,3,4,1,2,5,5,6,6,4,4,2,5,5,6,6,4,4],
+    [1,1,0,0,3,3,3,1,0,0,2,3,4,4,1,2,2,2,3,4,4,5,2,3,3,3,4,4,5,5,3,3,6,4,4,5,5,3,6,6,6,4,5,5,6,6,6,6,4],
+    [0,0,0,0,0,1,1,0,0,0,0,0,1,1,2,2,2,2,2,1,1,2,2,3,3,2,4,4,2,2,3,6,4,4,4,3,3,3,6,5,5,5,3,3,3,6,6,5,5],
+    [0,0,0,0,0,0,1,0,0,0,2,1,1,1,2,2,2,2,1,1,1,3,3,4,2,1,1,1,3,3,4,2,2,2,2,6,4,4,4,4,5,5,6,6,6,4,5,5,5],
+    [0,0,0,0,0,1,1,0,0,0,0,0,1,1,0,0,2,2,2,1,1,3,2,2,2,2,4,1,3,3,2,6,4,4,5,3,2,2,6,4,5,5,3,3,2,6,6,5,5],
+    [6,2,2,0,1,1,1,6,6,2,0,0,0,1,6,4,2,3,3,3,3,6,4,4,4,5,3,3,6,4,4,4,5,3,3,6,4,6,4,5,5,5,6,6,6,4,4,5,5],
+    [0,0,0,0,0,0,0,0,0,0,0,1,1,1,2,2,2,0,1,1,1,2,3,3,1,1,1,1,3,3,4,4,4,1,5,3,3,6,6,4,5,5,3,3,6,6,6,5,5],
+    [2,2,0,0,0,0,1,2,2,0,3,1,1,1,2,4,3,3,5,5,5,2,4,3,3,5,5,5,4,4,6,3,5,5,5,4,6,6,3,5,5,5,4,6,6,3,5,5,5],
+    [2,0,0,0,0,0,0,2,0,0,1,1,1,1,2,2,2,1,1,1,1,2,2,1,1,3,3,3,2,2,3,3,3,4,4,2,5,5,5,6,4,4,5,5,5,5,6,6,6],
+    [2,0,0,0,1,1,1,2,2,0,3,3,3,1,2,4,4,3,3,3,1,2,4,4,5,5,3,3,4,4,6,5,5,3,3,4,6,6,6,5,6,6,4,6,6,6,6,6,6]
+  ];
+
   // 검증 완료된 9x9 기준 보드 풀 (수시로 이 배열 끝에 추가)
   const VERIFIED_9X9_POOLS = [
     [0,0,0,0,0,0,0,0,4,0,1,1,1,0,2,0,0,4,1,1,3,3,2,2,2,4,4,1,3,3,3,2,4,4,4,4,1,3,3,2,2,4,4,5,5,1,3,3,2,2,4,6,6,5,1,3,3,2,2,4,6,6,5,7,7,7,6,6,6,6,8,8,7,7,7,6,6,6,6,8,8],
@@ -28,7 +42,7 @@
     [1,1,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,1,1,1,2,2,2,2,2,2,1,3,2,2,2,2,4,4,4,3,3,3,2,2,4,4,4,4,3,3,3,2,4,4,6,6,5,3,3,3,4,4,7,6,5,5,3,3,4,4,7,7,6,8,5,3,3,4,7,7,7,8,8,8]
   ];
 
-  const CACHED_VALID_POOLS = { 9: null };
+  const CACHED_VALID_POOLS = { 7: null, 9: null };
 
   function createEmptyDiffStat() {
     return { played: 0, wins: 0, bestSec: null, winSecSum: 0, winSecCount: 0 };
@@ -141,9 +155,7 @@
   }
 
   function getMinRegionSizeForBoard(n) {
-    if (n === 5) return 3;
-    if (n === 7) return 4;
-    return 1;
+    return n === 5 ? 3 : 1;
   }
 
   function transformRegions(n, regions, symId, permuteColors = true) {
@@ -209,7 +221,7 @@
     const sizes = new Array(n).fill(1);
     const maxCap = new Array(n);
 
-    const smallCount = n === 5 ? 1 : (n === 7 ? 1 : 3);
+    const smallCount = n === 5 ? 1 : (n === 7 ? 2 : 3);
     const shuffledIds = shuffleArr(Array.from({ length: n }, (_, i) => i));
     const avgSize = Math.ceil(total / n);
 
@@ -530,16 +542,17 @@
   }
 
   function getValidatedPool(n) {
-    if (n !== 9) return [];
-    if (CACHED_VALID_POOLS[9] !== null) return CACHED_VALID_POOLS[9];
-    const minSz = getMinRegionSizeForBoard(9);
-    const valid = VERIFIED_9X9_POOLS.filter(
+    if (n !== 7 && n !== 9) return [];
+    if (CACHED_VALID_POOLS[n] !== null) return CACHED_VALID_POOLS[n];
+    const rawPool = n === 9 ? VERIFIED_9X9_POOLS : VERIFIED_7X7_POOLS;
+    const minSz = getMinRegionSizeForBoard(n);
+    const valid = rawPool.filter(
       (board) =>
-        areAllRegionsConnected(9, board) &&
-        hasMinimumRegionSize(9, board, minSz) &&
-        countSolutions(9, board, 2) === 1
+        areAllRegionsConnected(n, board) &&
+        hasMinimumRegionSize(n, board, minSz) &&
+        countSolutions(n, board, 2) === 1
     );
-    CACHED_VALID_POOLS[9] = valid;
+    CACHED_VALID_POOLS[n] = valid;
     return valid;
   }
 
@@ -565,24 +578,9 @@
   function generateConnectedUniquePuzzleAsync(n, token, onFound) {
     const minSz = getMinRegionSizeForBoard(n);
 
-    // 5x5(최소 3칸)와 7x7(최소 4칸)은 즉시 동기 탐색으로 바로 생성
-    if (n === 5 || n === 7) {
-      const syncTries = n === 5 ? 1200 : 2500;
-      for (let i = 0; i < syncTries; i++) {
-        const solution = generateValidQueenPlacement(n);
-        const regions = generateConnectedRegions(n, solution, minSz);
-        if (regions && hasMinimumRegionSize(n, regions, minSz) && countSolutions(n, regions, 2) === 1) {
-          isGenerating = false;
-          genTimerId = null;
-          if (token === activeGenToken) onFound({ regions, solution });
-          return;
-        }
-      }
-    }
-
-    // 9x9는 검증된 풀에서 우선 추출
-    if (n === 9) {
-      const picked = tryPickVerifiedPoolPuzzle(9);
+    // 7x7, 9x9는 검증된 풀에서 우선 추출
+    if (n === 7 || n === 9) {
+      const picked = tryPickVerifiedPoolPuzzle(n);
       if (picked) {
         isGenerating = false;
         genTimerId = null;
@@ -591,7 +589,21 @@
       }
     }
 
-    const chunkSize = n === 5 ? 250 : (n === 7 ? 120 : 60);
+    // 5x5는 즉시 동기 탐색으로 바로 생성 (최소 3칸 이상 강제)
+    if (n === 5) {
+      for (let i = 0; i < 1200; i++) {
+        const solution = generateValidQueenPlacement(5);
+        const regions = generateConnectedRegions(5, solution, minSz);
+        if (regions && hasMinimumRegionSize(5, regions, minSz) && countSolutions(5, regions, 2) === 1) {
+          isGenerating = false;
+          genTimerId = null;
+          if (token === activeGenToken) onFound({ regions, solution });
+          return;
+        }
+      }
+    }
+
+    const chunkSize = n === 5 ? 250 : 60;
 
     function stepChunk() {
       if (token !== activeGenToken) return;
@@ -605,8 +617,8 @@
         if (countSolutions(n, regions, 2) === 1) {
           isGenerating = false;
           genTimerId = null;
-          if (n === 9 && CACHED_VALID_POOLS[9]) {
-            CACHED_VALID_POOLS[9].push(regions.slice());
+          if ((n === 7 || n === 9) && CACHED_VALID_POOLS[n]) {
+            CACHED_VALID_POOLS[n].push(regions.slice());
           }
           onFound({ regions, solution });
           return;
