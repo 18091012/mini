@@ -3,9 +3,9 @@
   if (!HUB) return;
 
   const CR_DIFF = {
-    easy:   { label: "6×6",   size: 6,  fontCls: "text-xl sm:text-2xl" },
-    medium: { label: "8×8",   size: 8,  fontCls: "text-lg sm:text-xl" },
-    hard:   { label: "10×10", size: 10, fontCls: "text-base sm:text-lg" }
+    easy:   { label: "5×5", size: 5, fontCls: "text-xl sm:text-2xl" },
+    medium: { label: "7×7", size: 7, fontCls: "text-lg sm:text-xl" },
+    hard:   { label: "9×9", size: 9, fontCls: "text-base sm:text-lg" }
   };
 
   const REGION_COLORS = [
@@ -21,21 +21,14 @@
     "#5eead4"
   ];
 
-  // 1·2칸 구역이 없는 8x8 검증 보드 풀 (기존 25개는 1·2칸 구역 포함으로 제외됨)
-  const VERIFIED_8X8_POOLS = [
-    [0,0,0,0,0,0,1,1,0,0,1,1,1,1,1,1,2,2,2,1,1,1,1,1,2,3,3,3,1,4,4,4,2,3,4,4,4,4,4,4,2,2,4,4,5,4,4,4,2,2,2,5,5,7,6,6,2,2,2,5,5,7,7,6],
-    [0,0,0,0,0,0,0,2,0,0,1,1,1,1,0,2,0,0,1,1,1,1,0,2,1,1,1,1,3,3,0,2,4,4,5,5,3,3,2,2,6,4,4,5,3,3,2,2,6,6,6,5,5,3,2,2,7,7,7,5,5,3,3,2],
-    [1,1,1,1,1,1,0,0,3,3,1,1,1,1,2,0,3,3,1,1,1,2,2,0,3,3,3,3,2,2,2,0,4,5,3,3,3,3,2,0,4,5,5,3,6,2,2,0,4,7,7,6,6,6,2,0,7,7,7,6,6,6,6,6],
-    [0,0,0,0,0,0,0,1,0,2,2,0,0,1,1,1,0,2,2,2,2,1,3,1,2,2,2,2,2,3,3,3,4,4,4,6,6,3,3,3,4,5,5,6,6,6,3,3,7,5,6,6,6,3,3,3,7,7,7,6,6,6,6,6],
-    [0,0,2,1,1,1,1,1,3,0,2,1,1,1,5,5,3,0,2,1,1,4,5,5,3,0,2,4,1,4,5,5,4,4,4,4,4,4,5,5,4,6,6,6,6,6,5,7,4,6,6,7,6,5,5,7,6,6,6,7,7,7,7,7]
+  // 검증 완료된 9x9 기준 보드 풀 (수시로 이 배열 끝에 추가)
+  const VERIFIED_9X9_POOLS = [
+    [0,0,0,0,0,0,0,0,4,0,1,1,1,0,2,0,0,4,1,1,3,3,2,2,2,4,4,1,3,3,3,2,4,4,4,4,1,3,3,2,2,4,4,5,5,1,3,3,2,2,4,6,6,5,1,3,3,2,2,4,6,6,5,7,7,7,6,6,6,6,8,8,7,7,7,6,6,6,6,8,8],
+    [1,1,1,1,0,0,2,2,2,1,1,1,1,0,0,2,2,2,1,1,1,1,2,2,2,3,3,7,1,7,7,4,4,4,3,3,7,7,7,6,4,6,5,5,5,7,7,6,6,6,6,6,5,5,7,7,7,6,6,6,6,6,5,7,8,8,8,6,6,8,8,8,8,8,8,8,8,8,8,8,8],
+    [1,1,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,1,1,1,2,2,2,2,2,2,1,3,2,2,2,2,4,4,4,3,3,3,2,2,4,4,4,4,3,3,3,2,4,4,6,6,5,3,3,3,4,4,7,6,5,5,3,3,4,4,7,7,6,8,5,3,3,4,7,7,7,8,8,8]
   ];
 
-  // 검증 완료된 10x10 기준 보드 풀
-  const VERIFIED_10X10_POOLS = [
-    [0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,3,3,3,2,2,1,1,1,1,3,3,3,3,2,2,2,1,1,3,3,3,3,3,4,2,2,2,1,3,3,3,6,6,4,4,4,2,1,2,6,6,6,5,4,4,4,2,2,2,6,6,6,5,4,4,4,4,8,6,6,6,7,5,4,4,8,8,8,8,6,6,7,7,8,8,8,8,8,8,8,9,9,9]
-  ];
-
-  const CACHED_VALID_POOLS = { 8: null, 10: null };
+  const CACHED_VALID_POOLS = { 9: null };
 
   function createEmptyDiffStat() {
     return { played: 0, wins: 0, bestSec: null, winSecSum: 0, winSecCount: 0 };
@@ -51,7 +44,7 @@
 
   const crState = {
     difficulty: "easy",
-    size: 6,
+    size: 5,
     regions: [],
     solution: [],
     cells: [],
@@ -148,7 +141,9 @@
   }
 
   function getMinRegionSizeForBoard(n) {
-    return n <= 8 ? 3 : 1;
+    if (n === 5) return 3;
+    if (n === 7) return 4;
+    return 1;
   }
 
   function transformRegions(n, regions, symId, permuteColors = true) {
@@ -207,20 +202,20 @@
     return cols;
   }
 
-  function generateConnectedRegions(n, queenCols, minSize = 3) {
+  function generateConnectedRegions(n, queenCols, minSize = 1) {
     const total = n * n;
     const reg = new Int16Array(total).fill(-1);
     const frontiers = Array.from({ length: n }, () => []);
     const sizes = new Array(n).fill(1);
     const maxCap = new Array(n);
 
-    const smallCount = n === 6 ? 1 : (n === 8 ? 2 : 3);
+    const smallCount = n === 5 ? 1 : (n === 7 ? 1 : 3);
     const shuffledIds = shuffleArr(Array.from({ length: n }, (_, i) => i));
     const avgSize = Math.ceil(total / n);
 
     for (let i = 0; i < n; i++) {
       const id = shuffledIds[i];
-      const cap = i < smallCount ? minSize : (avgSize + 2);
+      const cap = i < smallCount ? Math.max(minSize, 2) : (avgSize + 2);
       maxCap[id] = Math.max(minSize, cap);
     }
 
@@ -535,16 +530,16 @@
   }
 
   function getValidatedPool(n) {
-    if (CACHED_VALID_POOLS[n] !== null) return CACHED_VALID_POOLS[n];
-    const rawPool = n === 10 ? VERIFIED_10X10_POOLS : VERIFIED_8X8_POOLS;
-    const minSz = getMinRegionSizeForBoard(n);
-    const valid = rawPool.filter(
+    if (n !== 9) return [];
+    if (CACHED_VALID_POOLS[9] !== null) return CACHED_VALID_POOLS[9];
+    const minSz = getMinRegionSizeForBoard(9);
+    const valid = VERIFIED_9X9_POOLS.filter(
       (board) =>
-        areAllRegionsConnected(n, board) &&
-        hasMinimumRegionSize(n, board, minSz) &&
-        countSolutions(n, board, 2) === 1
+        areAllRegionsConnected(9, board) &&
+        hasMinimumRegionSize(9, board, minSz) &&
+        countSolutions(9, board, 2) === 1
     );
-    CACHED_VALID_POOLS[n] = valid;
+    CACHED_VALID_POOLS[9] = valid;
     return valid;
   }
 
@@ -568,8 +563,26 @@
   }
 
   function generateConnectedUniquePuzzleAsync(n, token, onFound) {
-    if (n >= 8) {
-      const picked = tryPickVerifiedPoolPuzzle(n);
+    const minSz = getMinRegionSizeForBoard(n);
+
+    // 5x5(최소 3칸)와 7x7(최소 4칸)은 즉시 동기 탐색으로 바로 생성
+    if (n === 5 || n === 7) {
+      const syncTries = n === 5 ? 1200 : 2500;
+      for (let i = 0; i < syncTries; i++) {
+        const solution = generateValidQueenPlacement(n);
+        const regions = generateConnectedRegions(n, solution, minSz);
+        if (regions && hasMinimumRegionSize(n, regions, minSz) && countSolutions(n, regions, 2) === 1) {
+          isGenerating = false;
+          genTimerId = null;
+          if (token === activeGenToken) onFound({ regions, solution });
+          return;
+        }
+      }
+    }
+
+    // 9x9는 검증된 풀에서 우선 추출
+    if (n === 9) {
+      const picked = tryPickVerifiedPoolPuzzle(9);
       if (picked) {
         isGenerating = false;
         genTimerId = null;
@@ -578,20 +591,7 @@
       }
     }
 
-    const minSz = getMinRegionSizeForBoard(n);
-
-    for (let i = 0; i < 800; i++) {
-      const solution = generateValidQueenPlacement(n);
-      const regions = generateConnectedRegions(n, solution, minSz);
-      if (regions && hasMinimumRegionSize(n, regions, minSz) && countSolutions(n, regions, 2) === 1) {
-        isGenerating = false;
-        genTimerId = null;
-        onFound({ regions, solution });
-        return;
-      }
-    }
-
-    const chunkSize = n >= 8 ? 60 : 250;
+    const chunkSize = n === 5 ? 250 : (n === 7 ? 120 : 60);
 
     function stepChunk() {
       if (token !== activeGenToken) return;
@@ -605,8 +605,8 @@
         if (countSolutions(n, regions, 2) === 1) {
           isGenerating = false;
           genTimerId = null;
-          if (n >= 8 && CACHED_VALID_POOLS[n]) {
-            CACHED_VALID_POOLS[n].push(regions.slice());
+          if (n === 9 && CACHED_VALID_POOLS[9]) {
+            CACHED_VALID_POOLS[9].push(regions.slice());
           }
           onFound({ regions, solution });
           return;
@@ -1233,10 +1233,10 @@
       const badge = document.getElementById("badge-crowns");
       if (!badge) return;
       if (snap && !snap.gameOver && snap.hasUserInput) {
-        const lbl = CR_DIFF[snap.difficulty]?.label || "6×6";
+        const lbl = CR_DIFF[snap.difficulty]?.label || "5×5";
         badge.textContent = `진행 중 · ${lbl}`;
       } else {
-        badge.textContent = "6×6 · 8×8 · 10×10";
+        badge.textContent = "5×5 · 7×7 · 9×9";
       }
     }
   });
