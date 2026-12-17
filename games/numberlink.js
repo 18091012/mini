@@ -3,9 +3,9 @@
   if (!HUB) return;
 
   const NL_DIFF = {
-    easy:   { label: "6×6",   size: 6,  pairs: 4, spec: "6×6 · 4쌍 · 전칸 채우기" },
-    medium: { label: "8×8",   size: 8,  pairs: 6, spec: "8×8 · 6쌍 · 전칸 채우기" },
-    hard:   { label: "10×10", size: 10, pairs: 8, spec: "10×10 · 8쌍 · 전칸 채우기" }
+    easy:   { label: "6×6",   size: 6,  pairs: 5, minDist: 3, minTurns: 1, spec: "6×6 · 5쌍 · 전칸 채우기" },
+    medium: { label: "8×8",   size: 8,  pairs: 7, minDist: 4, minTurns: 2, spec: "8×8 · 7쌍 · 전칸 채우기" },
+    hard:   { label: "10×10", size: 10, pairs: 9, minDist: 5, minTurns: 2, spec: "10×10 · 9쌍 · 전칸 채우기" }
   };
 
   const PALETTE = [
@@ -36,7 +36,7 @@
   const nlState = {
     difficulty: "easy",
     size: 6,
-    pairCount: 4,
+    pairCount: 5,
     endpoints: [],
     paths: [],
     elapsedSec: 0,
@@ -66,38 +66,41 @@
     return [Math.floor(idx / n), idx % n];
   }
 
-  function isAdj(n, i1, i2) {
+  function manhattanDist(n, i1, i2) {
     const [r1, c1] = rcOf(n, i1);
     const [r2, c2] = rcOf(n, i2);
-    return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
+    return Math.abs(r1 - r2) + Math.abs(c1 - c2);
   }
 
-  // 전칸(n*n)을 덮는 경로를 확실하게 만든 뒤 회전/반사로 변형
-  function buildFullGridPath(n) {
-    const path = [];
-    const transpose = Math.random() < 0.5;
-
-    for (let a = 0; a < n; a++) {
-      if (a % 2 === 0) {
-        for (let b = 0; b < n; b++) {
-          const r = transpose ? b : a;
-          const c = transpose ? a : b;
-          path.push(r * n + c);
-        }
-      } else {
-        for (let b = n - 1; b >= 0; b--) {
-          const r = transpose ? b : a;
-          const c = transpose ? a : b;
-          path.push(r * n + c);
-        }
+  function countPathTurns(n, seg) {
+    if (!Array.isArray(seg) || seg.length < 3) return 0;
+    let turns = 0;
+    let prevDr = null;
+    let prevDc = null;
+    for (let i = 1; i < seg.length; i++) {
+      const [r0, c0] = rcOf(n, seg[i - 1]);
+      const [r1, c1] = rcOf(n, seg[i]);
+      const dr = r1 - r0;
+      const dc = c1 - c0;
+      if (prevDr !== null && (dr !== prevDr || dc !== prevDc)) {
+        turns++;
       }
+      prevDr = dr;
+      prevDc = dc;
     }
+    return turns;
+  }
 
+  function isAdj(n, i1, i2) {
+    return manhattanDist(n, i1, i2) === 1;
+  }
+
+  function transformGridPath(n, rawPath) {
     const rot = Math.floor(Math.random() * 4);
     const flipX = Math.random() < 0.5;
     const flipY = Math.random() < 0.5;
 
-    const transformed = path.map((idx) => {
+    const out = rawPath.map((idx) => {
       let r = Math.floor(idx / n);
       let c = idx % n;
       for (let k = 0; k < rot; k++) {
@@ -110,13 +113,86 @@
       return r * n + c;
     });
 
-    if (Math.random() < 0.5) transformed.reverse();
-    return transformed;
+    if (Math.random() < 0.5) out.reverse();
+    return out;
   }
 
-  function splitFullPathIntoPairs(path, totalPairs) {
+  // 2행 단위 스네이크 블록으로 전칸을 채워 단순 세로 U턴 줄바꿈을 줄임
+  function buildBlockSnakePath(n) {
+    const path = [];
+    const transpose = Math.random() < 0.5;
+
+    for (let bandStart = 0; bandStart < n; bandStart += 2) {
+      const bandEnd = Math.min(n - 1, bandStart + 1);
+      const forwardBand = Math.floor(bandStart / 2) % 2 === 0;
+
+      if (bandStart === bandEnd) {
+        if (forwardBand) {
+          for (let k = 0; k < n; k++) {
+            const r = transpose ? k : bandStart;
+            const c = transpose ? bandStart : k;
+            path.push(r * n + c);
+          }
+        } else {
+          for (let k = n - 1; k >= 0; k--) {
+            const r = transpose ? k : bandStart;
+            const c = transpose ? bandStart : k;
+            path.push(r * n + c);
+          }
+        }
+        continue;
+      }
+
+      if (forwardBand) {
+        for (let k = 0; k < n; k++) {
+          const rA = transpose ? k : bandStart;
+          const cA = transpose ? bandStart : k;
+          const rB = transpose ? k : bandEnd;
+          const cB = transpose ? bandEnd : k;
+          if (k % 2 === 0) {
+            path.push(rA * n + cA, rB * n + cB);
+          } else {
+            path.push(rB * n + cB, rA * n + cA);
+          }
+        }
+      } else {
+        for (let k = n - 1; k >= 0; k--) {
+          const rA = transpose ? k : bandStart;
+          const cA = transpose ? bandStart : k;
+          const rB = transpose ? k : bandEnd;
+          const cB = transpose ? bandEnd : k;
+          if ((n - 1 - k) % 2 === 0) {
+            path.push(rB * n + cB, rA * n + cA);
+          } else {
+            path.push(rA * n + cA, rB * n + cB);
+          }
+        }
+      }
+    }
+
+    return transformGridPath(n, path);
+  }
+
+  function buildFullGridPath(n) {
+    // 짧은 시간 내에 꺾임이 많은 경로 후보를 몇 개 뽑아 가장 꼬불꼬불한 경로 채택
+    let bestPath = buildBlockSnakePath(n);
+    let bestTurns = countPathTurns(n, bestPath);
+
+    const candidates = 8;
+    for (let i = 0; i < candidates; i++) {
+      const cand = buildBlockSnakePath(n);
+      const t = countPathTurns(n, cand);
+      if (t > bestTurns) {
+        bestTurns = t;
+        bestPath = cand;
+      }
+    }
+    return bestPath;
+  }
+
+  function splitOnce(n, path, totalPairs, minDist) {
     const total = path.length;
-    const minLen = 3;
+    const minLen = Math.max(3, minDist);
     const lengths = new Array(totalPairs).fill(minLen);
     let remain = Math.max(0, total - totalPairs * minLen);
     const order = shuffleArr(Array.from({ length: totalPairs }, (_, i) => i));
@@ -137,8 +213,49 @@
       segs.push(path.slice(cursor, cursor + len));
       cursor += len;
     }
+    return segs;
+  }
 
-    const shuffledSegs = shuffleArr(segs);
+  // 같은 번호의 양끝점이 같은 열/인접 열에서 세로로 나란히 놓이는 빈도를 낮추는 점수 계산
+  function evaluateSplitScore(n, segs, cfg) {
+    let score = 0;
+    for (const seg of segs) {
+      const a = seg[0];
+      const b = seg[seg.length - 1];
+      const [r1, c1] = rcOf(n, a);
+      const [r2, c2] = rcOf(n, b);
+      const dist = Math.abs(r1 - r2) + Math.abs(c1 - c2);
+      const turns = countPathTurns(n, seg);
+
+      score += Math.min(dist, cfg.minDist + 3) * 3;
+      score += Math.min(turns, cfg.minTurns + 3) * 4;
+
+      if (dist < cfg.minDist) score -= 18;
+      if (turns < cfg.minTurns) score -= 12;
+
+      // 세로 한 줄이나 바로 옆 열에 수직으로 나란히 서는 쌍은 감점
+      if (c1 === c2) score -= 14;
+      else if (Math.abs(c1 - c2) === 1 && Math.abs(r1 - r2) <= 2) score -= 10;
+
+      if (r1 === r2 && Math.abs(c1 - c2) <= 2) score -= 8;
+    }
+    return score;
+  }
+
+  function splitFullPathIntoPairs(n, path, cfg) {
+    let bestSegs = null;
+    let bestScore = -Infinity;
+
+    for (let attempt = 0; attempt < 36; attempt++) {
+      const segs = splitOnce(n, path, cfg.pairs, cfg.minDist);
+      const sc = evaluateSplitScore(n, segs, cfg);
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestSegs = segs;
+      }
+    }
+
+    const shuffledSegs = shuffleArr(bestSegs || splitOnce(n, path, cfg.pairs, 2));
     return shuffledSegs.map((seg, id) => {
       const pal = PALETTE[id % PALETTE.length];
       const reverseEnds = Math.random() < 0.5;
@@ -157,7 +274,7 @@
 
   function generatePuzzle(cfg) {
     const path = buildFullGridPath(cfg.size);
-    return splitFullPathIntoPairs(path, cfg.pairs);
+    return splitFullPathIntoPairs(cfg.size, path, cfg);
   }
 
   function rebuildEndpointMap() {
