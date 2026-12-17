@@ -3,9 +3,9 @@
   if (!HUB) return;
 
   const NL_DIFF = {
-    easy:   { label: "6×6",   size: 6,  pairs: 5, minDist: 3, minTurns: 1, spec: "6×6 · 5쌍 · 전칸 채우기" },
-    medium: { label: "8×8",   size: 8,  pairs: 7, minDist: 4, minTurns: 2, spec: "8×8 · 7쌍 · 전칸 채우기" },
-    hard:   { label: "10×10", size: 10, pairs: 9, minDist: 5, minTurns: 2, spec: "10×10 · 9쌍 · 전칸 채우기" }
+    easy:   { label: "6×6",   size: 6,  pairs: 5, minDist: 3, minTurns: 1, nodeBudget: 2500, spec: "6×6 · 5쌍 · 전칸 채우기" },
+    medium: { label: "8×8",   size: 8,  pairs: 7, minDist: 4, minTurns: 2, nodeBudget: 3500, spec: "8×8 · 7쌍 · 전칸 채우기" },
+    hard:   { label: "10×10", size: 10, pairs: 9, minDist: 5, minTurns: 2, nodeBudget: 4500, spec: "10×10 · 9쌍 · 전칸 채우기" }
   };
 
   const PALETTE = [
@@ -117,7 +117,6 @@
     return out;
   }
 
-  // 2행 단위 스네이크 블록으로 전칸을 채워 단순 세로 U턴 줄바꿈을 줄임
   function buildBlockSnakePath(n) {
     const path = [];
     const transpose = Math.random() < 0.5;
@@ -174,12 +173,10 @@
   }
 
   function buildFullGridPath(n) {
-    // 짧은 시간 내에 꺾임이 많은 경로 후보를 몇 개 뽑아 가장 꼬불꼬불한 경로 채택
     let bestPath = buildBlockSnakePath(n);
     let bestTurns = countPathTurns(n, bestPath);
 
-    const candidates = 8;
-    for (let i = 0; i < candidates; i++) {
+    for (let i = 0; i < 8; i++) {
       const cand = buildBlockSnakePath(n);
       const t = countPathTurns(n, cand);
       if (t > bestTurns) {
@@ -216,7 +213,6 @@
     return segs;
   }
 
-  // 같은 번호의 양끝점이 같은 열/인접 열에서 세로로 나란히 놓이는 빈도를 낮추는 점수 계산
   function evaluateSplitScore(n, segs, cfg) {
     let score = 0;
     for (const seg of segs) {
@@ -233,7 +229,6 @@
       if (dist < cfg.minDist) score -= 18;
       if (turns < cfg.minTurns) score -= 12;
 
-      // 세로 한 줄이나 바로 옆 열에 수직으로 나란히 서는 쌍은 감점
       if (c1 === c2) score -= 14;
       else if (Math.abs(c1 - c2) === 1 && Math.abs(r1 - r2) <= 2) score -= 10;
 
@@ -242,20 +237,136 @@
     return score;
   }
 
+  // 전칸(n*n)을 채우며 모든 끝점 쌍을 잇는 유효 해가 존재하는지 예산 내 탐색
+  function canSolveFullGrid(n, pairList, nodeBudget = 3500) {
+    const total = n * n;
+    const owner = new Int8Array(total).fill(-1);
+    const startIdx = new Int16Array(pairList.length);
+    const targetIdx = new Int16Array(pairList.length);
+
+    for (let i = 0; i < pairList.length; i++) {
+      startIdx[i] = pairList[i].a;
+      targetIdx[i] = pairList[i].b;
+      owner[pairList[i].a] = i;
+      owner[pairList[i].b] = i;
+    }
+
+    const curHead = startIdx.slice();
+    const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    let nodes = 0;
+
+    function allConnected() {
+      for (let i = 0; i < pairList.length; i++) {
+        if (curHead[i] !== targetIdx[i]) return false;
+      }
+      return true;
+    }
+
+    function hasDeadEndEmptyCell() {
+      for (let idx = 0; idx < total; idx++) {
+        if (owner[idx] !== -1) continue;
+        const r = Math.floor(idx / n);
+        const c = idx % n;
+        let open = 0;
+        for (const [dr, dc] of dirs) {
+          const nr = r + dr;
+          const nc = c + dc;
+          if (nr >= 0 && nr < n && nc >= 0 && nc < n) {
+            const nIdx = nr * n + nc;
+            if (owner[nIdx] === -1) open++;
+            else {
+              for (let p = 0; p < pairList.length; p++) {
+                if (curHead[p] === nIdx && targetIdx[p] !== nIdx) open++;
+              }
+            }
+          }
+        }
+        if (open === 0) return true;
+      }
+      return false;
+    }
+
+    function dfs(filledCount) {
+      if (++nodes > nodeBudget) return false;
+      if (filledCount === total) return allConnected();
+      if (hasDeadEndEmptyCell()) return false;
+
+      let bestPair = -1;
+      let bestMoves = null;
+
+      for (let p = 0; p < pairList.length; p++) {
+        const h = curHead[p];
+        const goal = targetIdx[p];
+        if (h === goal) continue;
+
+        const r = Math.floor(h / n);
+        const c = h % n;
+        const moves = [];
+        for (const [dr, dc] of dirs) {
+          const nr = r + dr;
+          const nc = c + dc;
+          if (nr < 0 || nr >= n || nc < 0 || nc < n) continue;
+          const nIdx = nr * n + nc;
+          if (nIdx === goal || owner[nIdx] === -1) {
+            moves.push(nIdx);
+          }
+        }
+
+        if (moves.length === 0) return false;
+        if (!bestMoves || moves.length < bestMoves.length) {
+          bestMoves = moves;
+          bestPair = p;
+          if (bestMoves.length === 1) break;
+        }
+      }
+
+      if (bestPair === -1) return false;
+
+      const prevHead = curHead[bestPair];
+      const goal = targetIdx[bestPair];
+
+      for (const nxt of bestMoves) {
+        const reachedGoal = nxt === goal;
+        if (!reachedGoal) owner[nxt] = bestPair;
+        curHead[bestPair] = reachedGoal ? goal : nxt;
+
+        if (dfs(filledCount + (reachedGoal ? 0 : 1))) return true;
+
+        curHead[bestPair] = prevHead;
+        if (!reachedGoal) owner[nxt] = -1;
+      }
+      return false;
+    }
+
+    return dfs(pairList.length * 2);
+  }
+
   function splitFullPathIntoPairs(n, path, cfg) {
     let bestSegs = null;
     let bestScore = -Infinity;
+    let verifiedSegs = null;
+    let verifiedScore = -Infinity;
 
     for (let attempt = 0; attempt < 36; attempt++) {
       const segs = splitOnce(n, path, cfg.pairs, cfg.minDist);
       const sc = evaluateSplitScore(n, segs, cfg);
+
       if (sc > bestScore) {
         bestScore = sc;
         bestSegs = segs;
       }
+
+      if (sc > verifiedScore) {
+        const pairList = segs.map((seg) => ({ a: seg[0], b: seg[seg.length - 1] }));
+        if (canSolveFullGrid(n, pairList, cfg.nodeBudget)) {
+          verifiedScore = sc;
+          verifiedSegs = segs;
+        }
+      }
     }
 
-    const shuffledSegs = shuffleArr(bestSegs || splitOnce(n, path, cfg.pairs, 2));
+    const chosenSegs = verifiedSegs || bestSegs || splitOnce(n, path, cfg.pairs, 2);
+    const shuffledSegs = shuffleArr(chosenSegs);
     return shuffledSegs.map((seg, id) => {
       const pal = PALETTE[id % PALETTE.length];
       const reverseEnds = Math.random() < 0.5;
