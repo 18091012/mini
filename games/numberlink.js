@@ -3,9 +3,9 @@
   if (!HUB) return;
 
   const NL_DIFF = {
-    easy:   { label: "6×6",   size: 6,  pairs: 5,  minDist: 3, minTurns: 1, requireUnique: true,  maxAttempts: 400, chunkSize: 12, nodeBudget: 4000,  spec: "6×6 · 5쌍 · 유일해 검증" },
-    medium: { label: "8×8",   size: 8,  pairs: 8,  minDist: 4, minTurns: 2, requireUnique: true,  maxAttempts: 500, chunkSize: 6,  nodeBudget: 6000,  spec: "8×8 · 8쌍 · 유일해 검증" },
-    hard:   { label: "10×10", size: 10, pairs: 10, minDist: 5, minTurns: 2, requireUnique: true,  maxAttempts: 650, chunkSize: 3,  nodeBudget: 7500,  spec: "10×10 · 10쌍 · 유일해 검증" }
+    easy:   { label: "6×6",   size: 6,  pairs: 4, spec: "6×6 · 4쌍 · 전칸 채우기" },
+    medium: { label: "8×8",   size: 8,  pairs: 6, spec: "8×8 · 6쌍 · 전칸 채우기" },
+    hard:   { label: "10×10", size: 10, pairs: 8, spec: "10×10 · 8쌍 · 전칸 채우기" }
   };
 
   const PALETTE = [
@@ -20,12 +20,6 @@
     { fill: "#14b8a6", text: "#09090b" },
     { fill: "#a3e635", text: "#18181b" }
   ];
-
-  const VERIFIED_NL_POOL = {
-    easy: [],
-    medium: [],
-    hard: []
-  };
 
   function createEmptyDiffStat() {
     return { played: 0, wins: 0, bestSec: null, winSecSum: 0, winSecCount: 0 };
@@ -42,7 +36,7 @@
   const nlState = {
     difficulty: "easy",
     size: 6,
-    pairCount: 5,
+    pairCount: 4,
     endpoints: [],
     paths: [],
     elapsedSec: 0,
@@ -58,9 +52,6 @@
   let activeColor = -1;
   let isDragging = false;
   let timerId = null;
-  let genTimerId = null;
-  let activeGenToken = 0;
-  let isGenerating = false;
 
   function shuffleArr(arr) {
     const a = [...arr];
@@ -75,102 +66,59 @@
     return [Math.floor(idx / n), idx % n];
   }
 
-  function manhattanDist(n, i1, i2) {
+  function isAdj(n, i1, i2) {
     const [r1, c1] = rcOf(n, i1);
     const [r2, c2] = rcOf(n, i2);
-    return Math.abs(r1 - r2) + Math.abs(c1 - c2);
+    return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
   }
 
-  function countPathTurns(n, seg) {
-    if (!Array.isArray(seg) || seg.length < 3) return 0;
-    let turns = 0;
-    let prevDr = null;
-    let prevDc = null;
-    for (let i = 1; i < seg.length; i++) {
-      const [r0, c0] = rcOf(n, seg[i - 1]);
-      const [r1, c1] = rcOf(n, seg[i]);
-      const dr = r1 - r0;
-      const dc = c1 - c0;
-      if (prevDr !== null && (dr !== prevDr || dc !== prevDc)) {
-        turns++;
+  // 전칸(n*n)을 덮는 경로를 확실하게 만든 뒤 회전/반사로 변형
+  function buildFullGridPath(n) {
+    const path = [];
+    const transpose = Math.random() < 0.5;
+
+    for (let a = 0; a < n; a++) {
+      if (a % 2 === 0) {
+        for (let b = 0; b < n; b++) {
+          const r = transpose ? b : a;
+          const c = transpose ? a : b;
+          path.push(r * n + c);
+        }
+      } else {
+        for (let b = n - 1; b >= 0; b--) {
+          const r = transpose ? b : a;
+          const c = transpose ? a : b;
+          path.push(r * n + c);
+        }
       }
-      prevDr = dr;
-      prevDc = dc;
-    }
-    return turns;
-  }
-
-  function isAdj(n, i1, i2) {
-    return manhattanDist(n, i1, i2) === 1;
-  }
-
-  function buildWindingHamiltonian(n) {
-    const total = n * n;
-    const visited = new Uint8Array(total);
-    const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-    const start = Math.floor(Math.random() * total);
-    const path = [start];
-    visited[start] = 1;
-
-    let nodes = 0;
-    const maxNodes = n >= 10 ? 90000 : (n === 8 ? 65000 : 35000);
-
-    function getOpenDeg(r, c) {
-      let deg = 0;
-      for (const [dr, dc] of dirs) {
-        const nr = r + dr;
-        const nc = c + dc;
-        if (nr >= 0 && nr < n && nc >= 0 && nc < n && !visited[nr * n + nc]) deg++;
-      }
-      return deg;
     }
 
-    function dfs(prevDir) {
-      if (path.length === total) return true;
-      if (++nodes > maxNodes) return false;
+    const rot = Math.floor(Math.random() * 4);
+    const flipX = Math.random() < 0.5;
+    const flipY = Math.random() < 0.5;
 
-      const cur = path[path.length - 1];
-      const [r, c] = rcOf(n, cur);
-      const nexts = [];
-
-      for (let d = 0; d < dirs.length; d++) {
-        const [dr, dc] = dirs[d];
-        const nr = r + dr;
-        const nc = c + dc;
-        if (nr < 0 || nr >= n || nc < 0 || nc < n) continue;
-        const nIdx = nr * n + nc;
-        if (visited[nIdx]) continue;
-        // 직진보다 꺾기를 우대해 경로가 꼬불꼬불하게 형성되도록 유도
-        const turnBonus = prevDir !== -1 && prevDir !== d ? -0.65 : 0.45;
-        nexts.push({
-          idx: nIdx,
-          dir: d,
-          score: getOpenDeg(nr, nc) + turnBonus + Math.random() * 0.8
-        });
+    const transformed = path.map((idx) => {
+      let r = Math.floor(idx / n);
+      let c = idx % n;
+      for (let k = 0; k < rot; k++) {
+        const tmp = r;
+        r = c;
+        c = n - 1 - tmp;
       }
+      if (flipX) c = n - 1 - c;
+      if (flipY) r = n - 1 - r;
+      return r * n + c;
+    });
 
-      nexts.sort((a, b) => a.score - b.score);
-
-      for (const nxt of nexts) {
-        visited[nxt.idx] = 1;
-        path.push(nxt.idx);
-        if (dfs(nxt.dir)) return true;
-        path.pop();
-        visited[nxt.idx] = 0;
-      }
-      return false;
-    }
-
-    return dfs(-1) ? path : null;
+    if (Math.random() < 0.5) transformed.reverse();
+    return transformed;
   }
 
-  function splitSegments(n, path, totalPairs, minDist, minTurns) {
+  function splitFullPathIntoPairs(path, totalPairs) {
     const total = path.length;
-    const minLen = Math.max(4, minDist + 1);
-    if (total < totalPairs * minLen) return null;
-
+    const minLen = 3;
     const lengths = new Array(totalPairs).fill(minLen);
-    let remain = total - totalPairs * minLen;
+    let remain = Math.max(0, total - totalPairs * minLen);
     const order = shuffleArr(Array.from({ length: totalPairs }, (_, i) => i));
 
     while (remain > 0) {
@@ -185,146 +133,31 @@
     const segs = [];
     let cursor = 0;
     for (let i = 0; i < totalPairs; i++) {
-      const seg = path.slice(cursor, cursor + lengths[i]);
-      const a = seg[0];
-      const b = seg[seg.length - 1];
-      if (manhattanDist(n, a, b) < minDist) return null;
-      if (countPathTurns(n, seg) < minTurns) return null;
-      segs.push(seg);
-      cursor += lengths[i];
+      const len = i === totalPairs - 1 ? Math.max(1, total - cursor) : lengths[i];
+      segs.push(path.slice(cursor, cursor + len));
+      cursor += len;
     }
 
-    return segs;
-  }
-
-  function countUniqueSolutions(n, pairList, nodeBudget = 7500) {
-    const total = n * n;
-    const owner = new Int8Array(total).fill(-1);
-    const startIdx = new Int16Array(pairList.length);
-    const targetIdx = new Int16Array(pairList.length);
-
-    for (let i = 0; i < pairList.length; i++) {
-      startIdx[i] = pairList[i].a;
-      targetIdx[i] = pairList[i].b;
-      owner[pairList[i].a] = i;
-      owner[pairList[i].b] = i;
-    }
-
-    const curHead = startIdx.slice();
-    const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-    let solutions = 0;
-    let nodes = 0;
-    let budgetExceeded = false;
-
-    function allConnected() {
-      for (let i = 0; i < pairList.length; i++) {
-        if (curHead[i] !== targetIdx[i]) return false;
-      }
-      return true;
-    }
-
-    function hasDeadEndEmptyCell() {
-      for (let idx = 0; idx < total; idx++) {
-        if (owner[idx] !== -1) continue;
-        const r = Math.floor(idx / n);
-        const c = idx % n;
-        let open = 0;
-        for (const [dr, dc] of dirs) {
-          const nr = r + dr;
-          const nc = c + dc;
-          if (nr >= 0 && nr < n && nc >= 0 && nc < n) {
-            const nIdx = nr * n + nc;
-            if (owner[nIdx] === -1) open++;
-            else {
-              for (let p = 0; p < pairList.length; p++) {
-                if (curHead[p] === nIdx && targetIdx[p] !== nIdx) open++;
-              }
-            }
-          }
-        }
-        if (open === 0) return true;
-      }
-      return false;
-    }
-
-    function dfs(filledCount) {
-      if (solutions >= 2 || budgetExceeded) return;
-      if (++nodes > nodeBudget) {
-        budgetExceeded = true;
-        return;
-      }
-
-      if (filledCount === total) {
-        if (allConnected()) solutions++;
-        return;
-      }
-
-      if (hasDeadEndEmptyCell()) return;
-
-      let bestPair = -1;
-      let bestMoves = null;
-
-      for (let p = 0; p < pairList.length; p++) {
-        const h = curHead[p];
-        const goal = targetIdx[p];
-        if (h === goal) continue;
-
-        const r = Math.floor(h / n);
-        const c = h % n;
-        const moves = [];
-        for (const [dr, dc] of dirs) {
-          const nr = r + dr;
-          const nc = c + dc;
-          if (nr < 0 || nr >= n || nc < 0 || nc < n) continue;
-          const nIdx = nr * n + nc;
-          if (nIdx === goal || owner[nIdx] === -1) {
-            moves.push(nIdx);
-          }
-        }
-
-        if (moves.length === 0) return;
-        if (!bestMoves || moves.length < bestMoves.length) {
-          bestMoves = moves;
-          bestPair = p;
-          if (bestMoves.length === 1) break;
-        }
-      }
-
-      if (bestPair === -1) return;
-
-      const prevHead = curHead[bestPair];
-      const goal = targetIdx[bestPair];
-
-      for (const nxt of bestMoves) {
-        const reachedGoal = nxt === goal;
-        if (!reachedGoal) owner[nxt] = bestPair;
-        curHead[bestPair] = reachedGoal ? goal : nxt;
-
-        dfs(filledCount + (reachedGoal ? 0 : 1));
-
-        curHead[bestPair] = prevHead;
-        if (!reachedGoal) owner[nxt] = -1;
-        if (solutions >= 2 || budgetExceeded) return;
-      }
-    }
-
-    dfs(pairList.length * 2);
-    return budgetExceeded ? -1 : solutions;
-  }
-
-  function segsToEndpoints(segs) {
     const shuffledSegs = shuffleArr(segs);
     return shuffledSegs.map((seg, id) => {
       const pal = PALETTE[id % PALETTE.length];
+      const reverseEnds = Math.random() < 0.5;
+      const a = reverseEnds ? seg[seg.length - 1] : seg[0];
+      const b = reverseEnds ? seg[0] : seg[seg.length - 1];
       return {
         id,
         label: String(id + 1),
         color: pal.fill,
         textColor: pal.text,
-        a: seg[0],
-        b: seg[seg.length - 1]
+        a,
+        b
       };
     });
+  }
+
+  function generatePuzzle(cfg) {
+    const path = buildFullGridPath(cfg.size);
+    return splitFullPathIntoPairs(path, cfg.pairs);
   }
 
   function rebuildEndpointMap() {
@@ -333,101 +166,6 @@
       endpointMap.set(ep.a, ep.id);
       endpointMap.set(ep.b, ep.id);
     });
-  }
-
-  function cancelPendingGeneration() {
-    activeGenToken += 1;
-    if (genTimerId) {
-      clearTimeout(genTimerId);
-      genTimerId = null;
-    }
-    isGenerating = false;
-  }
-
-  function tryCandidateOnce(cfg) {
-    const basePath = buildWindingHamiltonian(cfg.size);
-    if (!basePath) return null;
-    const segs = splitSegments(cfg.size, basePath, cfg.pairs, cfg.minDist, cfg.minTurns);
-    if (!segs) return null;
-    const candidatePairs = segs.map((seg) => ({ a: seg[0], b: seg[seg.length - 1] }));
-    if (countUniqueSolutions(cfg.size, candidatePairs, cfg.nodeBudget) !== 1) return null;
-    return segsToEndpoints(segs);
-  }
-
-  function generatePuzzleAsync(diff, cfg, token, onFound) {
-    const pool = VERIFIED_NL_POOL[diff] || [];
-    if (pool.length >= 4 && Math.random() < 0.55) {
-      const cached = pool[Math.floor(Math.random() * pool.length)];
-      isGenerating = false;
-      genTimerId = null;
-      if (token === activeGenToken) onFound(cached.map((ep) => ({ ...ep })));
-      return;
-    }
-
-    let attempts = 0;
-
-    function stepChunk() {
-      if (token !== activeGenToken) return;
-
-      for (let k = 0; k < cfg.chunkSize && attempts < cfg.maxAttempts; k++, attempts++) {
-        const found = tryCandidateOnce(cfg);
-        if (found) {
-          pool.push(found.map((ep) => ({ ...ep })));
-          if (pool.length > 25) pool.shift();
-          isGenerating = false;
-          genTimerId = null;
-          if (token === activeGenToken) onFound(found);
-          return;
-        }
-      }
-
-      if (attempts < cfg.maxAttempts) {
-        genTimerId = setTimeout(stepChunk, 0);
-        return;
-      }
-
-      // 조건을 소폭 완화해 유일해 퍼즐을 반드시 확보 (무검증 폴백 금지)
-      const relaxedCfg = {
-        ...cfg,
-        minDist: Math.max(2, cfg.minDist - 1),
-        minTurns: Math.max(1, cfg.minTurns - 1),
-        nodeBudget: Math.min(12000, cfg.nodeBudget + 3000)
-      };
-      for (let r = 0; r < 250; r++) {
-        const found = tryCandidateOnce(relaxedCfg);
-        if (found) {
-          pool.push(found.map((ep) => ({ ...ep })));
-          if (pool.length > 25) pool.shift();
-          isGenerating = false;
-          genTimerId = null;
-          if (token === activeGenToken) onFound(found);
-          return;
-        }
-      }
-
-      if (pool.length > 0) {
-        const cached = pool[Math.floor(Math.random() * pool.length)];
-        isGenerating = false;
-        genTimerId = null;
-        if (token === activeGenToken) onFound(cached.map((ep) => ({ ...ep })));
-        return;
-      }
-
-      // 최후 방어: 거리/꺾임 제약만 풀고 유일해만 보장
-      const minimalCfg = { ...cfg, minDist: 2, minTurns: 0, nodeBudget: 12000 };
-      for (let m = 0; m < 250; m++) {
-        const found = tryCandidateOnce(minimalCfg);
-        if (found) {
-          isGenerating = false;
-          genTimerId = null;
-          if (token === activeGenToken) onFound(found);
-          return;
-        }
-      }
-    }
-
-    isGenerating = true;
-    genTimerId = setTimeout(stepChunk, 0);
   }
 
   function stopTimer() {
@@ -441,7 +179,7 @@
     stopTimer();
     if (HUB.pageType !== "numberlink") return;
     timerId = setInterval(() => {
-      if (nlState.gameOver || isGenerating || document.hidden) return;
+      if (nlState.gameOver || document.hidden) return;
       nlState.elapsedSec += 1;
       const badge = document.getElementById("nl-timer-badge");
       if (badge) badge.textContent = HUB.formatSec(nlState.elapsedSec);
@@ -467,7 +205,6 @@
   function applySavedState(saved) {
     if (saved && NL_DIFF[saved.difficulty] && Array.isArray(saved.endpoints) && saved.endpoints.length > 0) {
       const cfg = NL_DIFF[saved.difficulty];
-      cancelPendingGeneration();
       Object.assign(nlState, {
         difficulty: saved.difficulty,
         size: cfg.size,
@@ -578,49 +315,30 @@
 
   function createFreshGame(diff = nlState.difficulty, shouldPersist = true, shouldRender = true) {
     stopTimer();
-    cancelPendingGeneration();
 
     const cfg = NL_DIFF[diff] || NL_DIFF.easy;
-    const myToken = activeGenToken;
+    const eps = generatePuzzle(cfg);
 
     nlState.difficulty = diff;
     nlState.size = cfg.size;
-    nlState.pairCount = cfg.pairs;
-    nlState.endpoints = [];
-    nlState.paths = [];
+    nlState.pairCount = eps.length;
+    nlState.endpoints = eps;
+    nlState.paths = eps.map(() => []);
     nlState.elapsedSec = 0;
     nlState.gameOver = false;
     nlState.won = false;
     nlState.hasUserInput = false;
     nlState.updatedAt = Date.now();
-    endpointMap = new Map();
     activeColor = -1;
     isDragging = false;
     undoStack = [];
+    rebuildEndpointMap();
 
     if (shouldRender && HUB.pageType === "numberlink") {
-      renderStatusBar();
-      renderGrid();
-      const svg = document.getElementById("nl-svg");
-      if (svg) {
-        svg.innerHTML = `<text x="50" y="50" text-anchor="middle" dominant-baseline="central" fill="#a1a1aa" font-size="3.5" font-weight="700">유일해 퍼즐 생성 중 (${cfg.label})...</text>`;
-      }
+      renderAll();
+      startTimer();
     }
-
-    generatePuzzleAsync(diff, cfg, myToken, (eps) => {
-      if (myToken !== activeGenToken) return;
-      nlState.endpoints = eps;
-      nlState.pairCount = eps.length;
-      nlState.paths = eps.map(() => []);
-      nlState.updatedAt = Date.now();
-      rebuildEndpointMap();
-
-      if (shouldRender && HUB.pageType === "numberlink") {
-        renderAll();
-        startTimer();
-      }
-      if (shouldPersist) persistState(true);
-    });
+    if (shouldPersist) persistState(true);
   }
 
   function pushUndoSnapshot() {
@@ -697,7 +415,7 @@
   }
 
   async function checkWinAndFinish() {
-    if (nlState.gameOver || isGenerating || nlState.endpoints.length === 0) return;
+    if (nlState.gameOver || nlState.endpoints.length === 0) return;
     const completed = nlState.endpoints.filter((_, id) => isPairComplete(id)).length;
     const used = getUsedCellSet();
     if (completed === nlState.endpoints.length && used.size === nlState.size * nlState.size) {
@@ -724,7 +442,7 @@
   }
 
   function handlePointerStart(e) {
-    if (nlState.gameOver || isGenerating) return;
+    if (nlState.gameOver) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const idx = getCellFromPointer(e);
     if (idx === -1) return;
@@ -758,7 +476,7 @@
   }
 
   function handlePointerMove(e) {
-    if (!isDragging || activeColor === -1 || nlState.gameOver || isGenerating) return;
+    if (!isDragging || activeColor === -1 || nlState.gameOver) return;
     const idx = getCellFromPointer(e);
     if (idx === -1) return;
 
@@ -824,7 +542,7 @@
     if (bestEl) bestEl.textContent = `최단 기록 ${HUB.formatSec(st.bestSec)}`;
 
     const undoBtn = document.getElementById("btn-nl-undo");
-    if (undoBtn) undoBtn.disabled = undoStack.length === 0 || nlState.gameOver || isGenerating;
+    if (undoBtn) undoBtn.disabled = undoStack.length === 0 || nlState.gameOver;
   }
 
   function renderGrid() {
@@ -939,14 +657,14 @@
     });
 
     document.getElementById("btn-nl-undo")?.addEventListener("click", () => {
-      if (nlState.gameOver || isGenerating || undoStack.length === 0) return;
+      if (nlState.gameOver || undoStack.length === 0) return;
       nlState.paths = undoStack.pop();
       renderPaths();
       persistState(true);
     });
 
     document.getElementById("btn-nl-clear")?.addEventListener("click", () => {
-      if (nlState.gameOver || isGenerating) return;
+      if (nlState.gameOver) return;
       pushUndoSnapshot();
       nlState.paths = nlState.endpoints.map(() => []);
       renderPaths();
@@ -964,7 +682,6 @@
       nlState.gameOver = true;
       nlState.won = false;
       stopTimer();
-      cancelPendingGeneration();
       await recordOutcome(false);
     },
     startNewGame: async () => {
@@ -990,21 +707,20 @@
     },
     renderAll: () => {
       renderAll();
-      if (!nlState.gameOver && !isGenerating) startTimer();
+      if (!nlState.gameOver) startTimer();
     },
     getActiveRankingFilter: () => nlState.difficulty,
     getHelpContent: () => ({
       title: "넘버링크 규칙",
       html: `
         <p><strong>1. 같은 번호 연결:</strong> 같은 번호(색상)의 양끝 점을 드래그해 선으로 연결합니다.</p>
-        <p><strong>2. 모든 칸 채우기:</strong> 모든 쌍을 연결하면서 보드의 <strong>모든 칸을 빈칸 없이</strong> 채워야 완성됩니다.</p>
+        <p><strong>2. 전칸 채우기:</strong> 모든 쌍을 연결하면서 보드의 <strong>모든 칸을 빈칸 없이</strong> 채워야 완성됩니다.</p>
         <p><strong>3. 선 수정:</strong> 다른 번호의 선을 가로지르면 해당 선이 잘리고, 이미 그린 선을 거꾸로 되짚으면 되감깁니다.</p>
-        <p><strong>4. 난이도:</strong> 6×6(쉬움), 8×8(보통), 10×10(어려움·유일해 검증)으로 구성됩니다.</p>
+        <p><strong>4. 난이도:</strong> 6×6(쉬움), 8×8(보통), 10×10(어려움)으로 구성됩니다.</p>
       `
     }),
     onBeforeSignOut: () => {
       stopTimer();
-      cancelPendingGeneration();
       persistState(true);
     },
     updateLobbyBadge: (snap) => {
