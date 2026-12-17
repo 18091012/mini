@@ -3,9 +3,9 @@
   if (!HUB) return;
 
   const NL_DIFF = {
-    easy:   { label: "6×6",   size: 6,  pairs: 4, requireUnique: false, winding: false, spec: "6×6 · 4쌍 · 전칸 채우기" },
-    medium: { label: "8×8",   size: 8,  pairs: 7, requireUnique: false, winding: true,  spec: "8×8 · 7쌍 · 전칸 채우기" },
-    hard:   { label: "10×10", size: 10, pairs: 8, requireUnique: true,  winding: true,  spec: "10×10 · 8쌍 · 유일해 검증" }
+    easy:   { label: "6×6",   size: 6,  pairs: 5,  minDist: 3, minTurns: 1, requireUnique: true,  maxAttempts: 400, chunkSize: 12, nodeBudget: 4000,  spec: "6×6 · 5쌍 · 유일해 검증" },
+    medium: { label: "8×8",   size: 8,  pairs: 8,  minDist: 4, minTurns: 2, requireUnique: true,  maxAttempts: 500, chunkSize: 6,  nodeBudget: 6000,  spec: "8×8 · 8쌍 · 유일해 검증" },
+    hard:   { label: "10×10", size: 10, pairs: 10, minDist: 5, minTurns: 2, requireUnique: true,  maxAttempts: 650, chunkSize: 3,  nodeBudget: 7500,  spec: "10×10 · 10쌍 · 유일해 검증" }
   };
 
   const PALETTE = [
@@ -16,8 +16,16 @@
     { fill: "#9333ea", text: "#ffffff" },
     { fill: "#f97316", text: "#18181b" },
     { fill: "#38bdf8", text: "#09090b" },
-    { fill: "#f472b6", text: "#18181b" }
+    { fill: "#f472b6", text: "#18181b" },
+    { fill: "#14b8a6", text: "#09090b" },
+    { fill: "#a3e635", text: "#18181b" }
   ];
+
+  const VERIFIED_NL_POOL = {
+    easy: [],
+    medium: [],
+    hard: []
+  };
 
   function createEmptyDiffStat() {
     return { played: 0, wins: 0, bestSec: null, winSecSum: 0, winSecCount: 0 };
@@ -34,7 +42,7 @@
   const nlState = {
     difficulty: "easy",
     size: 6,
-    pairCount: 4,
+    pairCount: 5,
     endpoints: [],
     paths: [],
     elapsedSec: 0,
@@ -67,34 +75,33 @@
     return [Math.floor(idx / n), idx % n];
   }
 
-  function isAdj(n, i1, i2) {
+  function manhattanDist(n, i1, i2) {
     const [r1, c1] = rcOf(n, i1);
     const [r2, c2] = rcOf(n, i2);
-    return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
+    return Math.abs(r1 - r2) + Math.abs(c1 - c2);
   }
 
-  function buildEasyPath(n) {
-    const path = [];
-    for (let r = 0; r < n; r++) {
-      if (r % 2 === 0) {
-        for (let c = 0; c < n; c++) path.push(r * n + c);
-      } else {
-        for (let c = n - 1; c >= 0; c--) path.push(r * n + c);
+  function countPathTurns(n, seg) {
+    if (!Array.isArray(seg) || seg.length < 3) return 0;
+    let turns = 0;
+    let prevDr = null;
+    let prevDc = null;
+    for (let i = 1; i < seg.length; i++) {
+      const [r0, c0] = rcOf(n, seg[i - 1]);
+      const [r1, c1] = rcOf(n, seg[i]);
+      const dr = r1 - r0;
+      const dc = c1 - c0;
+      if (prevDr !== null && (dr !== prevDr || dc !== prevDc)) {
+        turns++;
       }
+      prevDr = dr;
+      prevDc = dc;
     }
-    const rot = Math.floor(Math.random() * 4);
-    const flip = Math.random() < 0.5;
-    return path.map((idx) => {
-      let r = Math.floor(idx / n);
-      let c = idx % n;
-      for (let k = 0; k < rot; k++) {
-        const tmp = r;
-        r = c;
-        c = n - 1 - tmp;
-      }
-      if (flip) c = n - 1 - c;
-      return r * n + c;
-    });
+    return turns;
+  }
+
+  function isAdj(n, i1, i2) {
+    return manhattanDist(n, i1, i2) === 1;
   }
 
   function buildWindingHamiltonian(n) {
@@ -106,7 +113,7 @@
     visited[start] = 1;
 
     let nodes = 0;
-    const maxNodes = n === 8 ? 45000 : 35000;
+    const maxNodes = n >= 10 ? 90000 : (n === 8 ? 65000 : 35000);
 
     function getOpenDeg(r, c) {
       let deg = 0;
@@ -130,14 +137,15 @@
         const [dr, dc] = dirs[d];
         const nr = r + dr;
         const nc = c + dc;
-        if (nr < 0 || nr >= n || nc < 0 || nc >= n) continue;
+        if (nr < 0 || nr >= n || nc < 0 || nc < n) continue;
         const nIdx = nr * n + nc;
         if (visited[nIdx]) continue;
-        const turnBonus = prevDir !== -1 && prevDir !== d ? -0.35 : 0.25;
+        // 직진보다 꺾기를 우대해 경로가 꼬불꼬불하게 형성되도록 유도
+        const turnBonus = prevDir !== -1 && prevDir !== d ? -0.65 : 0.45;
         nexts.push({
           idx: nIdx,
           dir: d,
-          score: getOpenDeg(nr, nc) + turnBonus + Math.random() * 0.6
+          score: getOpenDeg(nr, nc) + turnBonus + Math.random() * 0.8
         });
       }
 
@@ -153,16 +161,13 @@
       return false;
     }
 
-    if (dfs(-1)) return path;
-    return buildEasyPath(n);
+    return dfs(-1) ? path : null;
   }
 
-  function splitSegments(path, totalPairs, easyMode) {
+  function splitSegments(n, path, totalPairs, minDist, minTurns) {
     const total = path.length;
-    const minLen = easyMode ? 5 : 4;
-    if (total < totalPairs * minLen) {
-      return splitSegments(path, totalPairs, false);
-    }
+    const minLen = Math.max(4, minDist + 1);
+    if (total < totalPairs * minLen) return null;
 
     const lengths = new Array(totalPairs).fill(minLen);
     let remain = total - totalPairs * minLen;
@@ -171,9 +176,7 @@
     while (remain > 0) {
       for (const id of order) {
         if (remain <= 0) break;
-        const add = easyMode
-          ? Math.min(remain, 1 + Math.floor(Math.random() * 2))
-          : Math.min(remain, 1 + Math.floor(Math.random() * 4));
+        const add = Math.min(remain, 1 + Math.floor(Math.random() * 4));
         lengths[id] += add;
         remain -= add;
       }
@@ -182,13 +185,19 @@
     const segs = [];
     let cursor = 0;
     for (let i = 0; i < totalPairs; i++) {
-      segs.push(path.slice(cursor, cursor + lengths[i]));
+      const seg = path.slice(cursor, cursor + lengths[i]);
+      const a = seg[0];
+      const b = seg[seg.length - 1];
+      if (manhattanDist(n, a, b) < minDist) return null;
+      if (countPathTurns(n, seg) < minTurns) return null;
+      segs.push(seg);
       cursor += lengths[i];
     }
+
     return segs;
   }
 
-  function countUniqueSolutions(n, pairList, nodeBudget = 5000) {
+  function countUniqueSolutions(n, pairList, nodeBudget = 7500) {
     const total = n * n;
     const owner = new Int8Array(total).fill(-1);
     const startIdx = new Int16Array(pairList.length);
@@ -266,7 +275,7 @@
         for (const [dr, dc] of dirs) {
           const nr = r + dr;
           const nc = c + dc;
-          if (nr < 0 || nr >= n || nc < 0 || nc >= n) continue;
+          if (nr < 0 || nr >= n || nc < 0 || nc < n) continue;
           const nIdx = nr * n + nc;
           if (nIdx === goal || owner[nIdx] === -1) {
             moves.push(nIdx);
@@ -304,7 +313,8 @@
   }
 
   function segsToEndpoints(segs) {
-    return segs.map((seg, id) => {
+    const shuffledSegs = shuffleArr(segs);
+    return shuffledSegs.map((seg, id) => {
       const pal = PALETTE[id % PALETTE.length];
       return {
         id,
@@ -334,41 +344,85 @@
     isGenerating = false;
   }
 
-  function generatePuzzleAsync(cfg, token, onFound) {
-    if (!cfg.requireUnique) {
-      const basePath = cfg.winding ? buildWindingHamiltonian(cfg.size) : buildEasyPath(cfg.size);
-      const segs = splitSegments(basePath, cfg.pairs, cfg.size === 6);
+  function tryCandidateOnce(cfg) {
+    const basePath = buildWindingHamiltonian(cfg.size);
+    if (!basePath) return null;
+    const segs = splitSegments(cfg.size, basePath, cfg.pairs, cfg.minDist, cfg.minTurns);
+    if (!segs) return null;
+    const candidatePairs = segs.map((seg) => ({ a: seg[0], b: seg[seg.length - 1] }));
+    if (countUniqueSolutions(cfg.size, candidatePairs, cfg.nodeBudget) !== 1) return null;
+    return segsToEndpoints(segs);
+  }
+
+  function generatePuzzleAsync(diff, cfg, token, onFound) {
+    const pool = VERIFIED_NL_POOL[diff] || [];
+    if (pool.length >= 4 && Math.random() < 0.55) {
+      const cached = pool[Math.floor(Math.random() * pool.length)];
       isGenerating = false;
       genTimerId = null;
-      if (token === activeGenToken) onFound(segsToEndpoints(segs));
+      if (token === activeGenToken) onFound(cached.map((ep) => ({ ...ep })));
       return;
     }
 
     let attempts = 0;
-    const maxAttempts = 250;
 
     function stepChunk() {
       if (token !== activeGenToken) return;
-      for (let k = 0; k < 4 && attempts < maxAttempts; k++, attempts++) {
-        const basePath = buildWindingHamiltonian(cfg.size);
-        const segs = splitSegments(basePath, cfg.pairs, false);
-        const candidatePairs = segs.map((seg) => ({ a: seg[0], b: seg[seg.length - 1] }));
-        if (countUniqueSolutions(cfg.size, candidatePairs, 5000) === 1) {
+
+      for (let k = 0; k < cfg.chunkSize && attempts < cfg.maxAttempts; k++, attempts++) {
+        const found = tryCandidateOnce(cfg);
+        if (found) {
+          pool.push(found.map((ep) => ({ ...ep })));
+          if (pool.length > 25) pool.shift();
           isGenerating = false;
           genTimerId = null;
-          if (token === activeGenToken) onFound(segsToEndpoints(segs));
+          if (token === activeGenToken) onFound(found);
           return;
         }
       }
 
-      if (attempts < maxAttempts) {
+      if (attempts < cfg.maxAttempts) {
         genTimerId = setTimeout(stepChunk, 0);
-      } else {
-        const basePath = buildWindingHamiltonian(cfg.size);
-        const segs = splitSegments(basePath, cfg.pairs, false);
+        return;
+      }
+
+      // 조건을 소폭 완화해 유일해 퍼즐을 반드시 확보 (무검증 폴백 금지)
+      const relaxedCfg = {
+        ...cfg,
+        minDist: Math.max(2, cfg.minDist - 1),
+        minTurns: Math.max(1, cfg.minTurns - 1),
+        nodeBudget: Math.min(12000, cfg.nodeBudget + 3000)
+      };
+      for (let r = 0; r < 250; r++) {
+        const found = tryCandidateOnce(relaxedCfg);
+        if (found) {
+          pool.push(found.map((ep) => ({ ...ep })));
+          if (pool.length > 25) pool.shift();
+          isGenerating = false;
+          genTimerId = null;
+          if (token === activeGenToken) onFound(found);
+          return;
+        }
+      }
+
+      if (pool.length > 0) {
+        const cached = pool[Math.floor(Math.random() * pool.length)];
         isGenerating = false;
         genTimerId = null;
-        if (token === activeGenToken) onFound(segsToEndpoints(segs));
+        if (token === activeGenToken) onFound(cached.map((ep) => ({ ...ep })));
+        return;
+      }
+
+      // 최후 방어: 거리/꺾임 제약만 풀고 유일해만 보장
+      const minimalCfg = { ...cfg, minDist: 2, minTurns: 0, nodeBudget: 12000 };
+      for (let m = 0; m < 250; m++) {
+        const found = tryCandidateOnce(minimalCfg);
+        if (found) {
+          isGenerating = false;
+          genTimerId = null;
+          if (token === activeGenToken) onFound(found);
+          return;
+        }
       }
     }
 
@@ -553,9 +607,10 @@
       }
     }
 
-    generatePuzzleAsync(cfg, myToken, (eps) => {
+    generatePuzzleAsync(diff, cfg, myToken, (eps) => {
       if (myToken !== activeGenToken) return;
       nlState.endpoints = eps;
+      nlState.pairCount = eps.length;
       nlState.paths = eps.map(() => []);
       nlState.updatedAt = Date.now();
       rebuildEndpointMap();
