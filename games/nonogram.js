@@ -751,7 +751,7 @@
       await recordNonoOutcome(false);
     },
     async startNewGame() {
-      createFreshNonogramGame(nonoState.difficulty, true, true);
+      createFreshNonoGame(nonoState.difficulty, true, true);
     },
     getHelpContent() {
       return {
