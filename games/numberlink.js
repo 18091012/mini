@@ -3,9 +3,9 @@
   if (!HUB) return;
 
   const NL_DIFF = {
-    easy:   { label: "6×6",   size: 6,  pairs: 4, requireUnique: false, winding: false, maxAttempts: 1,  chunkSize: 1, nodeBudget: 0,    spec: "6×6 · 4쌍 · 전칸 채우기" },
-    medium: { label: "8×8",   size: 8,  pairs: 7, requireUnique: false, winding: true,  maxAttempts: 1,  chunkSize: 1, nodeBudget: 0,    spec: "8×8 · 7쌍 · 전칸 채우기" },
-    hard:   { label: "10×10", size: 10, pairs: 8, requireUnique: true,  winding: true,  maxAttempts: 80, chunkSize: 6, nodeBudget: 2800, spec: "10×10 · 8쌍 · 전칸 채우기" }
+    easy:   { label: "6×6",   size: 6,  pairs: 4, requireUnique: false, winding: true, maxAttempts: 1,  chunkSize: 1, nodeBudget: 0,    spec: "6×6 · 4쌍 · 전칸 채우기" },
+    medium: { label: "8×8",   size: 8,  pairs: 7, requireUnique: false, winding: true, maxAttempts: 1,  chunkSize: 1, nodeBudget: 0,    spec: "8×8 · 7쌍 · 전칸 채우기" },
+    hard:   { label: "10×10", size: 10, pairs: 8, requireUnique: true,  winding: true, maxAttempts: 80, chunkSize: 6, nodeBudget: 2800, spec: "10×10 · 8쌍 · 전칸 채우기" }
   };
 
   const PALETTE = [
@@ -76,16 +76,26 @@
 
   function buildEasyPath(n) {
     const path = [];
-    for (let r = 0; r < n; r++) {
-      if (r % 2 === 0) {
-        for (let c = 0; c < n; c++) path.push(r * n + c);
+    const transpose = Math.random() < 0.5;
+    for (let a = 0; a < n; a++) {
+      if (a % 2 === 0) {
+        for (let b = 0; b < n; b++) {
+          const r = transpose ? b : a;
+          const c = transpose ? a : b;
+          path.push(r * n + c);
+        }
       } else {
-        for (let c = n - 1; c >= 0; c--) path.push(r * n + c);
+        for (let b = n - 1; b >= 0; b--) {
+          const r = transpose ? b : a;
+          const c = transpose ? a : b;
+          path.push(r * n + c);
+        }
       }
     }
     const rot = Math.floor(Math.random() * 4);
-    const flip = Math.random() < 0.5;
-    return path.map((idx) => {
+    const flipX = Math.random() < 0.5;
+    const flipY = Math.random() < 0.5;
+    const transformed = path.map((idx) => {
       let r = Math.floor(idx / n);
       let c = idx % n;
       for (let k = 0; k < rot; k++) {
@@ -93,15 +103,18 @@
         r = c;
         c = n - 1 - tmp;
       }
-      if (flip) c = n - 1 - c;
+      if (flipX) c = n - 1 - c;
+      if (flipY) r = n - 1 - r;
       return r * n + c;
     });
+    if (Math.random() < 0.5) transformed.reverse();
+    return transformed;
   }
 
   function buildWindingHamiltonian(n, retries = 3) {
     const total = n * n;
     const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-    const maxNodes = n === 8 ? 55000 : 50000;
+    const maxNodes = n === 6 ? 40000 : (n === 8 ? 55000 : 50000);
 
     for (let attempt = 0; attempt < retries; attempt++) {
       const visited = new Uint8Array(total);
@@ -163,7 +176,7 @@
 
   function splitSegments(path, totalPairs, easyMode) {
     const total = path.length;
-    const minLen = easyMode ? 5 : 4;
+    const minLen = easyMode ? 4 : 4;
     if (total < totalPairs * minLen) {
       return splitSegments(path, totalPairs, false);
     }
@@ -171,7 +184,7 @@
     const lengths = new Array(totalPairs).fill(minLen);
     let remain = total - totalPairs * minLen;
     const order = shuffleArr(Array.from({ length: totalPairs }, (_, i) => i));
-    const maxAdd = easyMode ? 2 : 3;
+    const maxAdd = easyMode ? 3 : 3;
 
     while (remain > 0) {
       for (const id of order) {
@@ -232,12 +245,10 @@
       score += Math.min(turns, 5) * 3;
       if (turns === 0) score -= 12;
 
-      // 한 줄/한 열을 길게 쭉 뻗는 빗살/직선 구간 감점
-      if (maxRun >= Math.max(5, Math.floor(n * 0.65))) {
-        score -= (maxRun - 4) * 5;
+      if (maxRun >= Math.max(4, Math.floor(n * 0.65))) {
+        score -= (maxRun - 3) * 5;
       }
 
-      // 같은 열 또는 바로 옆 열에서 수직으로 나란히 서는 쌍 감점
       if (c1 === c2 && Math.abs(r1 - r2) >= 2) {
         score -= 14;
         combLikePairs++;
@@ -423,7 +434,7 @@
 
   function generatePuzzleAsync(cfg, token, onFound) {
     if (!cfg.requireUnique) {
-      const segs = pickBestNonCombSplit(cfg.size, cfg.pairs, cfg.winding, cfg.winding ? 6 : 8);
+      const segs = pickBestNonCombSplit(cfg.size, cfg.pairs, cfg.winding, cfg.size === 6 ? 10 : 6);
       isGenerating = false;
       genTimerId = null;
       if (token === activeGenToken) onFound(segsToEndpoints(segs));
