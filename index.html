@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>미니게임 허브 - 단어추리 · 스도쿠 · 숫자야구 · 노노그램 · 크라운즈</title>
+  <title>미니게임 허브 - 단어추리 · 스도쿠 · 숫자야구 · 노노그램 · 크라운즈 · 넘버링크</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -38,7 +38,7 @@
   <div id="auth-gate" class="fixed inset-0 z-50 bg-[#121213] flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
       <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 text-xs font-bold mb-3">
-        단어추리 · 스도쿠 · 숫자야구 · 노노그램 · 크라운즈
+        단어추리 · 스도쿠 · 숫자야구 · 노노그램 · 크라운즈 · 넘버링크
       </div>
       <h1 class="text-2xl font-black text-white mb-2">카카오 로그인이 필요합니다</h1>
       <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed mb-5">
@@ -173,7 +173,7 @@
         </button>
 
         <!-- 카드 5: 크라운즈 -->
-        <button type="button" id="card-select-crowns" class="col-span-2 w-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-rose-400/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
+        <button type="button" id="card-select-crowns" class="w-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-rose-400/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2.5">
               <div class="w-11 h-11 rounded-xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center text-rose-300 shrink-0 text-xl">
@@ -183,7 +183,22 @@
             </div>
             <span id="badge-crowns" class="inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5">5×5 · 7×7 · 9×9</span>
             <div class="text-base sm:text-lg font-black text-white group-hover:text-rose-200 transition">크라운즈</div>
-            <p class="text-[11px] sm:text-xs text-zinc-400 mt-1 leading-snug">5×5·7×7·9×9 · 줄/구역당 왕관 1개 · 대각선 인접 금지</p>
+            <p class="text-[11px] sm:text-xs text-zinc-400 mt-1 leading-snug">5×5·7×7·9×9 · 줄/구역당 왕관 1개 · 대각선 금지</p>
+          </div>
+        </button>
+
+        <!-- 카드 6: 넘버링크 -->
+        <button type="button" id="card-select-numberlink" class="w-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-cyan-400/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <div class="w-11 h-11 rounded-xl bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-300 shrink-0 text-xl font-black">
+                🔗
+              </div>
+              <span class="text-lg font-black text-zinc-500 group-hover:text-cyan-300 transition">→</span>
+            </div>
+            <span id="badge-numberlink" class="inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5">6×6 · 8×8 · 10×10</span>
+            <div class="text-base sm:text-lg font-black text-white group-hover:text-cyan-200 transition">넘버링크</div>
+            <p class="text-[11px] sm:text-xs text-zinc-400 mt-1 leading-snug">6×6·8×8·10×10 · 같은 번호 연결 · 전칸 채우기</p>
           </div>
         </button>
       </div>
@@ -237,7 +252,7 @@
         <h2 id="help-title" class="text-lg font-black text-white">게임 규칙</h2>
         <button type="button" id="btn-close-help" class="text-zinc-400 hover:text-white p-1 text-lg font-bold">✕</button>
       </div>
-      <div id="help-game-tabs" class="grid grid-cols-3 sm:grid-cols-6 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[11px] sm:text-xs font-extrabold"></div>
+      <div id="help-game-tabs" class="grid grid-cols-3 sm:grid-cols-7 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[11px] sm:text-xs font-extrabold"></div>
       <div id="help-body" class="space-y-2.5 text-xs sm:text-sm text-zinc-300 leading-relaxed"></div>
       <button type="button" id="btn-confirm-help" class="mt-4 w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">확인</button>
     </div>
@@ -254,7 +269,7 @@
         <button type="button" id="btn-close-stats" class="text-zinc-400 hover:text-white p-1 text-lg font-bold">✕</button>
       </div>
 
-      <div id="stats-game-tabs" class="grid grid-cols-3 sm:grid-cols-6 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[11px] sm:text-xs font-extrabold"></div>
+      <div id="stats-game-tabs" class="grid grid-cols-3 sm:grid-cols-7 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[11px] sm:text-xs font-extrabold"></div>
 
       <div id="stats-sub-tabs" class="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-4 text-xs font-extrabold">
         <button type="button" id="tab-my-stats" class="py-2 rounded-lg bg-zinc-700 text-white transition">내 전적</button>
@@ -305,5 +320,6 @@
   <script src="./games/baseball.js"></script>
   <script src="./games/nonogram.js"></script>
   <script src="./games/crowns.js"></script>
+  <script src="./games/numberlink.js"></script>
 </body>
 </html>
