@@ -8,6 +8,8 @@
     hard:   { label: "15×15", size: 15, fillRatio: 0.52 }
   };
 
+  const MAX_MISTAKES = 3;
+
   function createNonogramStats() {
     return {
       easy:   { played: 0, wins: 0, bestSec: null, winSecSum: 0 },
@@ -21,6 +23,8 @@
     size: 10,
     solution: [],
     board: [],
+    mistakeCells: [],
+    mistakes: 0,
     rowClues: [],
     colClues: [],
     markMode: "fill",
@@ -145,6 +149,8 @@
     nonoState.size = size;
     nonoState.solution = solution;
     nonoState.board = new Array(size * size).fill(0);
+    nonoState.mistakeCells = [];
+    nonoState.mistakes = 0;
     nonoState.rowClues = rowClues;
     nonoState.colClues = colClues;
     nonoState.markMode = "fill";
@@ -201,11 +207,11 @@
     const st = nonoState.stats[nonoState.difficulty];
     const avgSec = st.wins > 0 ? Math.round((st.winSecSum || 0) / st.wins) : null;
 
-    document.getElementById("result-emoji").textContent = nonoState.won ? "🎨" : "⏹️";
-    document.getElementById("result-title").textContent = nonoState.won ? "노노그램 완성!" : "판이 종료되었습니다";
+    document.getElementById("result-emoji").textContent = nonoState.won ? "🎨" : "💥";
+    document.getElementById("result-title").textContent = nonoState.won ? "노노그램 완성!" : "실수 3회 초과 (패배)";
     document.getElementById("result-subtitle").textContent = nonoState.won
       ? `${NONO_DIFF[nonoState.difficulty].label} 퍼즐을 ${hub.formatSec(nonoState.elapsedSec)} 만에 완성했습니다.`
-      : "이번 판의 기록이 저장되었습니다.";
+      : `실수가 ${MAX_MISTAKES}회에 도달해 판이 종료되었습니다.`;
 
     document.getElementById("result-extra-box")?.classList.add("hidden");
     document.getElementById("res-lbl1").textContent = "승수 · 승률";
@@ -263,7 +269,27 @@
     nonoState.board[idx] = desiredVal;
     nonoState.hasUserInput = true;
     nonoState.updatedAt = Date.now();
+
+    // 칠하기(1)를 했는데 정답(1)이 아닌 경우 실수 카운트 증가
+    let hitMaxMistakes = false;
+    if (desiredVal === 1 && nonoState.solution[idx] !== 1) {
+      if (!Array.isArray(nonoState.mistakeCells)) nonoState.mistakeCells = [];
+      if (!nonoState.mistakeCells.includes(idx)) {
+        nonoState.mistakeCells.push(idx);
+        nonoState.mistakes = Math.min(MAX_MISTAKES, (nonoState.mistakes || 0) + 1);
+        if (nonoState.mistakes >= MAX_MISTAKES) {
+          hitMaxMistakes = true;
+        }
+      }
+    }
+
     renderNonoBoard();
+    renderNonoStatusBar();
+
+    if (hitMaxMistakes) {
+      finishNonoGame(false);
+      return;
+    }
 
     if (isNonoSolved()) {
       finishNonoGame(true);
@@ -280,6 +306,14 @@
         ? "diff-btn px-2 py-1 rounded-lg font-bold transition bg-zinc-700 text-white whitespace-nowrap"
         : "diff-btn px-2 py-1 rounded-lg font-bold transition text-zinc-400 hover:text-white whitespace-nowrap";
     });
+
+    const mBadge = document.getElementById("nono-mistakes-badge");
+    if (mBadge) {
+      mBadge.textContent = `실수 ${nonoState.mistakes || 0}/${MAX_MISTAKES}`;
+      mBadge.className = (nonoState.mistakes || 0) >= MAX_MISTAKES - 1
+        ? "px-2.5 py-1 rounded-lg bg-rose-950/80 border border-rose-500/50 text-rose-300 font-bold tabular-nums"
+        : "px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-rose-400 font-bold tabular-nums";
+    }
 
     const pBadge = document.getElementById("nono-progress-badge");
     if (pBadge) pBadge.textContent = `${getProgressPercent()}%`;
@@ -322,12 +356,10 @@
     wrapper.style.gridTemplateColumns = `${rowClueWidth} repeat(${size}, minmax(0, 1fr))`;
     wrapper.style.gridTemplateRows = `${colClueHeight} repeat(${size}, minmax(0, 1fr))`;
 
-    // 좌상단 빈 코너
     const corner = document.createElement("div");
     corner.className = "bg-[#141416] border-r-2 border-r-[#52525b] border-b-2 border-b-[#52525b]";
     wrapper.appendChild(corner);
 
-    // 상단 열 힌트
     const clueFontCls = size >= 15 ? "text-[9px]" : size >= 10 ? "text-[10px]" : "text-xs";
     for (let c = 0; c < size; c++) {
       const colEl = document.createElement("div");
@@ -341,7 +373,6 @@
       wrapper.appendChild(colEl);
     }
 
-    // 각 행: 좌측 행 힌트 + 보드 셀
     const cellTextCls = size >= 15 ? "text-xs" : size >= 10 ? "text-sm" : "text-lg sm:text-xl";
     for (let r = 0; r < size; r++) {
       const rowEl = document.createElement("div");
@@ -357,13 +388,20 @@
       for (let c = 0; c < size; c++) {
         const i = r * size + c;
         const v = nonoState.board[i];
+        const isWrongFill = v === 1 && nonoState.solution[i] !== 1;
         const cell = document.createElement("button");
         cell.type = "button";
         cell.id = `ncell-${i}`;
         cell.className = [
           "nono-cell",
           cellTextCls,
-          v === 1 ? "bg-emerald-500 text-zinc-950 font-black" : v === 2 ? "bg-zinc-900 text-rose-400 font-black" : "bg-zinc-950 hover:bg-zinc-800/80 text-zinc-400",
+          isWrongFill
+            ? "bg-rose-500 text-white font-black"
+            : v === 1
+              ? "bg-emerald-500 text-zinc-950 font-black"
+              : v === 2
+                ? "bg-zinc-900 text-rose-400 font-black"
+                : "bg-zinc-950 hover:bg-zinc-800/80 text-zinc-400",
           (c + 1) % 5 === 0 && c !== size - 1 ? "bold-right" : "",
           (r + 1) % 5 === 0 && r !== size - 1 ? "bold-bottom" : "",
           c === size - 1 ? "last-col" : "",
@@ -405,11 +443,18 @@
       const diff = ["easy", "medium", "hard"].includes(saved.difficulty) ? saved.difficulty : "medium";
       const size = saved.size || NONO_DIFF[diff].size;
       const clues = buildCluesFromSolution(size, saved.solution);
+      const savedMistakeCells = Array.isArray(saved.mistakeCells) ? saved.mistakeCells : [];
+      const savedMistakes = Number.isFinite(Number(saved.mistakes))
+        ? Math.min(MAX_MISTAKES, Math.max(0, Number(saved.mistakes)))
+        : savedMistakeCells.length;
+
       Object.assign(nonoState, {
         difficulty: diff,
         size,
         solution: saved.solution,
         board: saved.board,
+        mistakeCells: savedMistakeCells,
+        mistakes: savedMistakes,
         rowClues: clues.rowClues,
         colClues: clues.colClues,
         markMode: saved.markMode === "cross" ? "cross" : "fill",
@@ -480,6 +525,8 @@
         size: nonoState.size,
         solution: nonoState.solution,
         board: nonoState.board,
+        mistakeCells: nonoState.mistakeCells,
+        mistakes: nonoState.mistakes,
         markMode: nonoState.markMode,
         elapsedSec: nonoState.elapsedSec,
         gameOver: nonoState.gameOver,
@@ -528,7 +575,7 @@
         title: "노노그램 규칙",
         html: `
           <p>가로·세로 줄 끝에 적힌 숫자 힌트를 보고 연속으로 칠할 칸 수를 맞춰 그림을 완성하는 퍼즐입니다.</p>
-          <p><strong>칠하기 / X 표시:</strong> 빈 칸(×) 표시로 정답이 아닌 칸을 구분하며 퍼즐을 풀 수 있습니다.</p>
+          <p><strong>실수 제한:</strong> 정답이 아닌 칸을 칠하면 실수가 올라가며, 실수 <strong>${MAX_MISTAKES}회</strong>가 되면 패배합니다.</p>
         `
       };
     },
