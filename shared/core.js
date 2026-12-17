@@ -79,9 +79,9 @@
       title: "크라운즈",
       filters: [
         { id: "all", label: "종합" },
-        { id: "easy", label: "6×6" },
-        { id: "medium", label: "8×8" },
-        { id: "hard", label: "10×10" }
+        { id: "easy", label: "5×5" },
+        { id: "medium", label: "7×7" },
+        { id: "hard", label: "9×9" }
       ],
       sorts: [
         { id: "wins", label: "승수 순" },
