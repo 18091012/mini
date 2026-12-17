@@ -3,9 +3,9 @@
   if (!HUB) return;
 
   const NL_DIFF = {
-    easy:   { label: "6×6",   size: 6,  pairs: 5,  minDist: 3, minTurns: 1, requireUnique: true, maxAttempts: 260, chunkSize: 16, nodeBudget: 2500, spec: "6×6 · 5쌍 · 유일해 검증" },
-    medium: { label: "8×8",   size: 8,  pairs: 8,  minDist: 4, minTurns: 2, requireUnique: true, maxAttempts: 320, chunkSize: 10, nodeBudget: 3500, spec: "8×8 · 8쌍 · 유일해 검증" },
-    hard:   { label: "10×10", size: 10, pairs: 10, minDist: 5, minTurns: 2, requireUnique: true, maxAttempts: 380, chunkSize: 6,  nodeBudget: 4200, spec: "10×10 · 10쌍 · 유일해 검증" }
+    easy:   { label: "6×6",   size: 6,  pairs: 4, requireUnique: false, winding: false, spec: "6×6 · 4쌍 · 전칸 채우기" },
+    medium: { label: "8×8",   size: 8,  pairs: 7, requireUnique: false, winding: true,  spec: "8×8 · 7쌍 · 전칸 채우기" },
+    hard:   { label: "10×10", size: 10, pairs: 8, requireUnique: true,  winding: true,  spec: "10×10 · 8쌍 · 유일해 검증" }
   };
 
   const PALETTE = [
@@ -16,16 +16,8 @@
     { fill: "#9333ea", text: "#ffffff" },
     { fill: "#f97316", text: "#18181b" },
     { fill: "#38bdf8", text: "#09090b" },
-    { fill: "#f472b6", text: "#18181b" },
-    { fill: "#14b8a6", text: "#09090b" },
-    { fill: "#a3e635", text: "#18181b" }
+    { fill: "#f472b6", text: "#18181b" }
   ];
-
-  const VERIFIED_NL_POOL = {
-    easy: [],
-    medium: [],
-    hard: []
-  };
 
   function createEmptyDiffStat() {
     return { played: 0, wins: 0, bestSec: null, winSecSum: 0, winSecCount: 0 };
@@ -42,7 +34,7 @@
   const nlState = {
     difficulty: "easy",
     size: 6,
-    pairCount: 5,
+    pairCount: 4,
     endpoints: [],
     paths: [],
     elapsedSec: 0,
@@ -61,6 +53,7 @@
   let genTimerId = null;
   let activeGenToken = 0;
   let isGenerating = false;
+  let eventsBound = false;
 
   function shuffleArr(arr) {
     const a = [...arr];
@@ -75,33 +68,34 @@
     return [Math.floor(idx / n), idx % n];
   }
 
-  function manhattanDist(n, i1, i2) {
+  function isAdj(n, i1, i2) {
     const [r1, c1] = rcOf(n, i1);
     const [r2, c2] = rcOf(n, i2);
-    return Math.abs(r1 - r2) + Math.abs(c1 - c2);
+    return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
   }
 
-  function countPathTurns(n, seg) {
-    if (!Array.isArray(seg) || seg.length < 3) return 0;
-    let turns = 0;
-    let prevDr = null;
-    let prevDc = null;
-    for (let i = 1; i < seg.length; i++) {
-      const [r0, c0] = rcOf(n, seg[i - 1]);
-      const [r1, c1] = rcOf(n, seg[i]);
-      const dr = r1 - r0;
-      const dc = c1 - c0;
-      if (prevDr !== null && (dr !== prevDr || dc !== prevDc)) {
-        turns++;
+  function buildEasyPath(n) {
+    const path = [];
+    for (let r = 0; r < n; r++) {
+      if (r % 2 === 0) {
+        for (let c = 0; c < n; c++) path.push(r * n + c);
+      } else {
+        for (let c = n - 1; c >= 0; c--) path.push(r * n + c);
       }
-      prevDr = dr;
-      prevDc = dc;
     }
-    return turns;
-  }
-
-  function isAdj(n, i1, i2) {
-    return manhattanDist(n, i1, i2) === 1;
+    const rot = Math.floor(Math.random() * 4);
+    const flip = Math.random() < 0.5;
+    return path.map((idx) => {
+      let r = Math.floor(idx / n);
+      let c = idx % n;
+      for (let k = 0; k < rot; k++) {
+        const tmp = r;
+        r = c;
+        c = n - 1 - tmp;
+      }
+      if (flip) c = n - 1 - c;
+      return r * n + c;
+    });
   }
 
   function buildWindingHamiltonian(n) {
@@ -113,7 +107,7 @@
     visited[start] = 1;
 
     let nodes = 0;
-    const maxNodes = n >= 10 ? 45000 : (n === 8 ? 32000 : 18000);
+    const maxNodes = n === 8 ? 45000 : 35000;
 
     function getOpenDeg(r, c) {
       let deg = 0;
@@ -140,11 +134,11 @@
         if (nr < 0 || nr >= n || nc < 0 || nc >= n) continue;
         const nIdx = nr * n + nc;
         if (visited[nIdx]) continue;
-        const turnBonus = prevDir !== -1 && prevDir !== d ? -0.65 : 0.45;
+        const turnBonus = prevDir !== -1 && prevDir !== d ? -0.35 : 0.25;
         nexts.push({
           idx: nIdx,
           dir: d,
-          score: getOpenDeg(nr, nc) + turnBonus + Math.random() * 0.8
+          score: getOpenDeg(nr, nc) + turnBonus + Math.random() * 0.6
         });
       }
 
@@ -160,13 +154,16 @@
       return false;
     }
 
-    return dfs(-1) ? path : null;
+    if (dfs(-1)) return path;
+    return buildEasyPath(n);
   }
 
-  function splitSegments(n, path, totalPairs, minDist, minTurns) {
+  function splitSegments(path, totalPairs, easyMode) {
     const total = path.length;
-    const minLen = Math.max(4, minDist + 1);
-    if (total < totalPairs * minLen) return null;
+    const minLen = easyMode ? 5 : 4;
+    if (total < totalPairs * minLen) {
+      return splitSegments(path, totalPairs, false);
+    }
 
     const lengths = new Array(totalPairs).fill(minLen);
     let remain = total - totalPairs * minLen;
@@ -175,7 +172,9 @@
     while (remain > 0) {
       for (const id of order) {
         if (remain <= 0) break;
-        const add = Math.min(remain, 1 + Math.floor(Math.random() * 4));
+        const add = easyMode
+          ? Math.min(remain, 1 + Math.floor(Math.random() * 2))
+          : Math.min(remain, 1 + Math.floor(Math.random() * 4));
         lengths[id] += add;
         remain -= add;
       }
@@ -184,20 +183,13 @@
     const segs = [];
     let cursor = 0;
     for (let i = 0; i < totalPairs; i++) {
-      const seg = path.slice(cursor, cursor + lengths[i]);
-      const a = seg[0];
-      const b = seg[seg.length - 1];
-      if (manhattanDist(n, a, b) < minDist) return null;
-      if (countPathTurns(n, seg) < minTurns) return null;
-      segs.push(seg);
+      segs.push(path.slice(cursor, cursor + lengths[i]));
       cursor += lengths[i];
     }
-
     return segs;
   }
 
-  // 매 노드 전체 보드 스캔 대신 막힌 빈칸 여부만 빠르게 확인
-  function countUniqueSolutions(n, pairList, nodeBudget = 3500) {
+  function countUniqueSolutions(n, pairList, nodeBudget = 5000) {
     const total = n * n;
     const owner = new Int8Array(total).fill(-1);
     const startIdx = new Int16Array(pairList.length);
@@ -223,38 +215,31 @@
       return true;
     }
 
-    function isCellBlocked(cellIdx) {
-      if (owner[cellIdx] !== -1) return false;
-      const r = Math.floor(cellIdx / n);
-      const c = cellIdx % n;
-      for (const [dr, dc] of dirs) {
-        const nr = r + dr;
-        const nc = c + dc;
-        if (nr >= 0 && nr < n && nc >= 0 && nc < n) {
-          const nIdx = nr * n + nc;
-          if (owner[nIdx] === -1) return false;
-          for (let p = 0; p < pairList.length; p++) {
-            if (curHead[p] === nIdx && targetIdx[p] !== nIdx) return false;
+    function hasDeadEndEmptyCell() {
+      for (let idx = 0; idx < total; idx++) {
+        if (owner[idx] !== -1) continue;
+        const r = Math.floor(idx / n);
+        const c = idx % n;
+        let open = 0;
+        for (const [dr, dc] of dirs) {
+          const nr = r + dr;
+          const nc = c + dc;
+          if (nr >= 0 && nr < n && nc >= 0 && nc < n) {
+            const nIdx = nr * n + nc;
+            if (owner[nIdx] === -1) open++;
+            else {
+              for (let p = 0; p < pairList.length; p++) {
+                if (curHead[p] === nIdx && targetIdx[p] !== nIdx) open++;
+              }
+            }
           }
         }
-      }
-      return true;
-    }
-
-    function hasDeadEndNear(changedIdx) {
-      const r = Math.floor(changedIdx / n);
-      const c = changedIdx % n;
-      for (const [dr, dc] of dirs) {
-        const nr = r + dr;
-        const nc = c + dc;
-        if (nr >= 0 && nr < n && nc >= 0 && nc < n) {
-          if (isCellBlocked(nr * n + nc)) return true;
-        }
+        if (open === 0) return true;
       }
       return false;
     }
 
-    function dfs(filledCount, lastChangedIdx) {
+    function dfs(filledCount) {
       if (solutions >= 2 || budgetExceeded) return;
       if (++nodes > nodeBudget) {
         budgetExceeded = true;
@@ -266,7 +251,7 @@
         return;
       }
 
-      if (lastChangedIdx >= 0 && hasDeadEndNear(lastChangedIdx)) return;
+      if (hasDeadEndEmptyCell()) return;
 
       let bestPair = -1;
       let bestMoves = null;
@@ -307,7 +292,7 @@
         if (!reachedGoal) owner[nxt] = bestPair;
         curHead[bestPair] = reachedGoal ? goal : nxt;
 
-        dfs(filledCount + (reachedGoal ? 0 : 1), reachedGoal ? -1 : nxt);
+        dfs(filledCount + (reachedGoal ? 0 : 1));
 
         curHead[bestPair] = prevHead;
         if (!reachedGoal) owner[nxt] = -1;
@@ -315,22 +300,20 @@
       }
     }
 
-    dfs(pairList.length * 2, -1);
+    dfs(pairList.length * 2);
     return budgetExceeded ? -1 : solutions;
   }
 
   function segsToEndpoints(segs) {
-    const shuffledSegs = shuffleArr(segs);
-    return shuffledSegs.map((seg, id) => {
+    return segs.map((seg, id) => {
       const pal = PALETTE[id % PALETTE.length];
-      const rev = Math.random() < 0.5;
       return {
         id,
         label: String(id + 1),
         color: pal.fill,
         textColor: pal.text,
-        a: rev ? seg[seg.length - 1] : seg[0],
-        b: rev ? seg[0] : seg[seg.length - 1]
+        a: seg[0],
+        b: seg[seg.length - 1]
       };
     });
   }
@@ -352,83 +335,48 @@
     isGenerating = false;
   }
 
-  function tryCandidateOnce(cfg) {
-    const basePath = buildWindingHamiltonian(cfg.size);
-    if (!basePath) return null;
-    const segs = splitSegments(cfg.size, basePath, cfg.pairs, cfg.minDist, cfg.minTurns);
-    if (!segs) return null;
-    const candidatePairs = segs.map((seg) => ({ a: seg[0], b: seg[seg.length - 1] }));
-    if (countUniqueSolutions(cfg.size, candidatePairs, cfg.nodeBudget) !== 1) return null;
-    return segsToEndpoints(segs);
+  function renderGeneratingPlaceholder(label) {
+    const svg = document.getElementById("nl-svg");
+    if (svg) {
+      svg.innerHTML = `<text x="50" y="50" text-anchor="middle" dominant-baseline="central" fill="#a1a1aa" font-size="3.5" font-weight="700">유일해 퍼즐 생성 중 (${label})...</text>`;
+    }
   }
 
-  function generatePuzzleAsync(diff, cfg, token, onFound) {
-    const pool = VERIFIED_NL_POOL[diff] || [];
-    if (pool.length >= 3 && Math.random() < 0.65) {
-      const cached = pool[Math.floor(Math.random() * pool.length)];
+  function generatePuzzleAsync(cfg, token, onFound) {
+    if (!cfg.requireUnique) {
+      const basePath = cfg.winding ? buildWindingHamiltonian(cfg.size) : buildEasyPath(cfg.size);
+      const segs = splitSegments(basePath, cfg.pairs, cfg.size === 6);
       isGenerating = false;
       genTimerId = null;
-      if (token === activeGenToken) onFound(cached.map((ep) => ({ ...ep })));
+      if (token === activeGenToken) onFound(segsToEndpoints(segs));
       return;
     }
 
     let attempts = 0;
+    const maxAttempts = 250;
 
     function stepChunk() {
       if (token !== activeGenToken) return;
-
-      for (let k = 0; k < cfg.chunkSize && attempts < cfg.maxAttempts; k++, attempts++) {
-        const found = tryCandidateOnce(cfg);
-        if (found) {
-          pool.push(found.map((ep) => ({ ...ep })));
-          if (pool.length > 30) pool.shift();
+      for (let k = 0; k < 4 && attempts < maxAttempts; k++, attempts++) {
+        const basePath = buildWindingHamiltonian(cfg.size);
+        const segs = splitSegments(basePath, cfg.pairs, false);
+        const candidatePairs = segs.map((seg) => ({ a: seg[0], b: seg[seg.length - 1] }));
+        if (countUniqueSolutions(cfg.size, candidatePairs, 5000) === 1) {
           isGenerating = false;
           genTimerId = null;
-          if (token === activeGenToken) onFound(found);
+          if (token === activeGenToken) onFound(segsToEndpoints(segs));
           return;
         }
       }
 
-      if (attempts < cfg.maxAttempts) {
+      if (attempts < maxAttempts) {
         genTimerId = setTimeout(stepChunk, 0);
-        return;
-      }
-
-      const relaxedCfg = {
-        ...cfg,
-        minDist: Math.max(2, cfg.minDist - 1),
-        minTurns: Math.max(1, cfg.minTurns - 1),
-        nodeBudget: Math.min(8000, cfg.nodeBudget + 2000)
-      };
-      for (let r = 0; r < 140; r++) {
-        const found = tryCandidateOnce(relaxedCfg);
-        if (found) {
-          pool.push(found.map((ep) => ({ ...ep })));
-          if (pool.length > 30) pool.shift();
-          isGenerating = false;
-          genTimerId = null;
-          if (token === activeGenToken) onFound(found);
-          return;
-        }
-      }
-
-      if (pool.length > 0) {
-        const cached = pool[Math.floor(Math.random() * pool.length)];
+      } else {
+        const basePath = buildWindingHamiltonian(cfg.size);
+        const segs = splitSegments(basePath, cfg.pairs, false);
         isGenerating = false;
         genTimerId = null;
-        if (token === activeGenToken) onFound(cached.map((ep) => ({ ...ep })));
-        return;
-      }
-
-      const minimalCfg = { ...cfg, minDist: 2, minTurns: 0, nodeBudget: 8000 };
-      for (let m = 0; m < 160; m++) {
-        const found = tryCandidateOnce(minimalCfg);
-        if (found) {
-          isGenerating = false;
-          genTimerId = null;
-          if (token === activeGenToken) onFound(found);
-          return;
-        }
+        if (token === activeGenToken) onFound(segsToEndpoints(segs));
       }
     }
 
@@ -459,7 +407,7 @@
     return {
       difficulty: nlState.difficulty,
       size: nlState.size,
-      pairCount: nlState.pairCount,
+      pairCount: nlState.endpoints.length || nlState.pairCount,
       endpoints: nlState.endpoints.map((ep) => ({ ...ep })),
       paths: nlState.paths.map((p) => p.slice()),
       elapsedSec: nlState.elapsedSec,
@@ -498,6 +446,9 @@
         hasUserInput: Boolean(saved.hasUserInput),
         updatedAt: HUB.parseTs(saved.updatedAt) || Date.now()
       });
+      undoStack = [];
+      isDragging = false;
+      activeColor = -1;
       rebuildEndpointMap();
       return;
     }
@@ -607,13 +558,10 @@
     if (shouldRender && HUB.pageType === "numberlink") {
       renderStatusBar();
       renderGrid();
-      const svg = document.getElementById("nl-svg");
-      if (svg) {
-        svg.innerHTML = `<text x="50" y="50" text-anchor="middle" dominant-baseline="central" fill="#a1a1aa" font-size="3.5" font-weight="700">유일해 퍼즐 생성 중 (${cfg.label})...</text>`;
-      }
+      renderGeneratingPlaceholder(cfg.label);
     }
 
-    generatePuzzleAsync(diff, cfg, myToken, (eps) => {
+    generatePuzzleAsync(cfg, myToken, (eps) => {
       if (myToken !== activeGenToken) return;
       nlState.endpoints = eps;
       nlState.pairCount = eps.length;
@@ -674,8 +622,8 @@
         if (secVal > 0) {
           st.winSecSum += secVal;
           st.winSecCount += 1;
-          if (st.bestSec === null || secVal < st.bestSec) {
-            st.bestSec = secVal;
+          if (st.bestSec === null || sInt < st.bestSec) {
+            st.bestSec = sInt;
           }
         }
       }
@@ -912,11 +860,16 @@
   function renderAll() {
     renderStatusBar();
     renderGrid();
+    if (isGenerating) {
+      renderGeneratingPlaceholder(NL_DIFF[nlState.difficulty]?.label || `${nlState.size}×${nlState.size}`);
+      return;
+    }
     renderPaths();
   }
 
   function bindEvents() {
-    if (HUB.pageType !== "numberlink") return;
+    if (eventsBound || HUB.pageType !== "numberlink") return;
+    eventsBound = true;
 
     const wrap = document.getElementById("nl-board-wrap");
     wrap?.addEventListener("pointerdown", (e) => {
