@@ -3,9 +3,9 @@
   if (!HUB) return;
 
   const NL_DIFF = {
-    easy:   { label: "6×6",   size: 6,  pairs: 4, requireUnique: false, winding: true, maxAttempts: 1,  chunkSize: 1, nodeBudget: 0,    spec: "6×6 · 4쌍 · 전칸 채우기" },
-    medium: { label: "8×8",   size: 8,  pairs: 7, requireUnique: false, winding: true, maxAttempts: 1,  chunkSize: 1, nodeBudget: 0,    spec: "8×8 · 7쌍 · 전칸 채우기" },
-    hard:   { label: "10×10", size: 10, pairs: 8, requireUnique: true,  winding: true, maxAttempts: 80, chunkSize: 6, nodeBudget: 2800, spec: "10×10 · 8쌍 · 전칸 채우기" }
+    easy:   { label: "6×6",   size: 6,  pairs: 4, requireUnique: true, winding: true, maxAttempts: 120, chunkSize: 12, nodeBudget: 2000, spec: "6×6 · 4쌍 · 유일해 검증" },
+    medium: { label: "8×8",   size: 8,  pairs: 7, requireUnique: false, winding: true, maxAttempts: 1,   chunkSize: 1,  nodeBudget: 0,    spec: "8×8 · 7쌍 · 전칸 채우기" },
+    hard:   { label: "10×10", size: 10, pairs: 8, requireUnique: true,  winding: true, maxAttempts: 80,  chunkSize: 6,  nodeBudget: 2800, spec: "10×10 · 8쌍 · 전칸 채우기" }
   };
 
   const PALETTE = [
@@ -449,7 +449,7 @@
       if (token !== activeGenToken) return;
       for (let k = 0; k < cfg.chunkSize && attempts < cfg.maxAttempts; k++, attempts++) {
         const basePath = buildWindingHamiltonian(cfg.size, 2);
-        const segs = splitSegments(basePath, cfg.pairs, false);
+        const segs = splitSegments(basePath, cfg.pairs, cfg.size === 6);
         const sc = scoreSegments(cfg.size, segs);
         if (sc > bestFallbackScore) {
           bestFallbackScore = sc;
@@ -470,7 +470,7 @@
         const extraSegs = pickBestNonCombSplit(cfg.size, cfg.pairs, true, 5);
         const extraScore = extraSegs ? scoreSegments(cfg.size, extraSegs) : -Infinity;
         const finalSegs = (extraScore > bestFallbackScore ? extraSegs : bestFallbackSegs)
-          || splitSegments(buildWindingHamiltonian(cfg.size, 3), cfg.pairs, false);
+          || splitSegments(buildWindingHamiltonian(cfg.size, 3), cfg.pairs, cfg.size === 6);
         isGenerating = false;
         genTimerId = null;
         if (token === activeGenToken) onFound(segsToEndpoints(finalSegs));
@@ -1055,7 +1055,7 @@
         <p><strong>1. 같은 번호 연결:</strong> 같은 번호(색상)의 양끝 점을 드래그해 선으로 연결합니다.</p>
         <p><strong>2. 모든 칸 채우기:</strong> 모든 쌍을 연결하면서 보드의 <strong>모든 칸을 빈칸 없이</strong> 채워야 완성됩니다.</p>
         <p><strong>3. 선 수정:</strong> 다른 번호의 선을 가로지르면 해당 선이 잘리고, 이미 그린 선을 거꾸로 되짚으면 되감깁니다.</p>
-        <p><strong>4. 난이도:</strong> 6×6(쉬움), 8×8(보통), 10×10(어려움·유일해 검증)으로 구성됩니다.</p>
+        <p><strong>4. 난이도:</strong> 6×6(쉬움·유일해 검증), 8×8(보통), 10×10(어려움·전칸 채우기)으로 구성됩니다.</p>
       `
     }),
     onBeforeSignOut: () => {
