@@ -577,6 +577,12 @@
       const rankSum = records.reduce((acc, r) => acc + (Number(r.placement) || 9), 0);
       const avgRank = played > 0 ? (rankSum / played).toFixed(2) : "-";
 
+      const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0 };
+      for (const r of records) {
+        const pl = Number(r.placement);
+        if (counts[pl] !== undefined) counts[pl] += 1;
+      }
+
       if (titleEl) titleEl.textContent = "텍사스홀덤 전적 및 랭킹";
       if (userLabelEl) userLabelEl.textContent = `${nickname} · 총 ${played}전 ${wins}우승`;
       document.getElementById("st-wins").textContent = `${wins}회`;
@@ -590,15 +596,15 @@
       subCards.innerHTML = `
         <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
           <div class="font-black text-yellow-300 mb-1">1·2·3위</div>
-          <div class="text-white font-bold">+8 / +3 / +1</div>
+          <div class="text-white font-bold">${counts[1]} / ${counts[2]} / ${counts[3]}</div>
         </div>
         <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
           <div class="font-black text-zinc-300 mb-1">4·5·6위</div>
-          <div class="text-white font-bold">0 / -1 / -1</div>
+          <div class="text-white font-bold">${counts[4]} / ${counts[5]} / ${counts[6]}</div>
         </div>
         <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
           <div class="font-black text-rose-400 mb-1">7·8·9위</div>
-          <div class="text-white font-bold">-2 / -3 / -4</div>
+          <div class="text-white font-bold">${counts[7]} / ${counts[8]} / ${counts[9]}</div>
         </div>
       `;
       return;
@@ -1025,6 +1031,21 @@
         const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
         const ptStr = `${p.points >= 0 ? "+" : ""}${p.points}pt`;
         const avgStr = p.played > 0 ? `${p.avgRank.toFixed(2)}위` : "-";
+
+        let mainText = ptStr;
+        let mainColor = p.points >= 0 ? "text-yellow-300" : "text-rose-400";
+        let subText = avgStr;
+
+        if (hubState.rankSort === "wins") {
+          mainText = `${p.wins}승`;
+          mainColor = p.wins > 0 ? "text-emerald-400" : "text-zinc-300";
+          subText = ptStr;
+        } else if (hubState.rankSort === "avg_rank") {
+          mainText = avgStr;
+          mainColor = "text-sky-400";
+          subText = ptStr;
+        }
+
         const row = document.createElement("div");
         row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border ${
           isMe ? "bg-emerald-950/35 border-emerald-600/50" : "bg-zinc-950 border-zinc-800"
@@ -1042,8 +1063,8 @@
             </div>
           </div>
           <div class="text-right shrink-0">
-            <div class="font-black ${p.points >= 0 ? "text-yellow-300" : "text-rose-400"} text-sm">${ptStr}</div>
-            <div class="text-[11px] text-zinc-400">${avgStr}</div>
+            <div class="font-black ${mainColor} text-sm">${mainText}</div>
+            <div class="text-[11px] text-zinc-400">${subText}</div>
           </div>
         `;
         listEl.appendChild(row);
