@@ -110,7 +110,7 @@
       matchFilter: (r, fid) => String(r.mode) === fid
     },
     holdem: {
-      title: "홀덤",
+      title: "텍사스홀덤",
       filters: [{ id: "all", label: "9-Max" }],
       sorts: [
         { id: "points", label: "포인트 순" },
@@ -419,7 +419,7 @@
       { id: "nonogram", label: "노노그램" },
       { id: "crowns", label: "크라운즈" },
       { id: "numberlink", label: "넘버링크" },
-      { id: "holdem", label: "홀덤" }
+      { id: "holdem", label: "텍사스홀덤" }
     ];
 
     tabsWrap.className = "grid grid-cols-4 sm:grid-cols-8 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[10px] sm:text-xs font-extrabold";
@@ -444,7 +444,7 @@
         <p><strong>노노그램:</strong> 가로·세로 숫자 힌트로 칸을 칠하거나 X 표시해 그림을 완성하는 논리 퍼즐입니다.</p>
         <p><strong>크라운즈:</strong> 각 행·열·색상 구역에 왕관 1개씩을 배치하고 인접(대각선 포함)을 피하는 퍼즐입니다.</p>
         <p><strong>넘버링크:</strong> 같은 번호/색 양끝을 선으로 잇고 보드의 모든 칸을 빈칸 없이 채우는 퍼즐입니다.</p>
-        <p><strong>홀덤:</strong> 9-Max GTO 봇 대전이며, 0점 시작 포인트 합산과 봇 글로벌 랭킹을 지원합니다.</p>
+        <p><strong>텍사스홀덤:</strong> 9-Max GTO 봇 대전이며, 0점 시작 포인트 합산과 봇 글로벌 랭킹을 지원합니다.</p>
         <p>진행 중인 판은 자동 저장되며, 1회 이상 진행한 판을 중간에 이동·초기화하면 패배로 기록됩니다.</p>
       `;
     } else if (typeof gameModules[gameKey]?.getHelpContent === "function") {
@@ -575,7 +575,7 @@
       const rankSum = records.reduce((acc, r) => acc + (Number(r.placement) || 9), 0);
       const avgRank = played > 0 ? (rankSum / played).toFixed(2) : "-";
 
-      if (titleEl) titleEl.textContent = "홀덤 전적 및 랭킹";
+      if (titleEl) titleEl.textContent = "텍사스홀덤 전적 및 랭킹";
       if (userLabelEl) userLabelEl.textContent = `${nickname} · 총 ${played}전 ${wins}우승`;
       document.getElementById("st-wins").textContent = `${wins}회`;
       document.getElementById("st-winrate").textContent = `${points >= 0 ? "+" : ""}${points}pt`;
@@ -854,7 +854,7 @@
         <div class="text-[11px] text-zinc-400 mt-0.5">승률 ${getWinRate(nlWins, nlRecs.length)}%</div>
       </button>
       <button type="button" data-jump-game="holdem" class="jump-stat-card col-span-2 sm:col-span-3 bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-yellow-500/50 rounded-xl p-2 text-center transition">
-        <div class="font-black text-yellow-300 mb-1">홀덤 (승률 제외 · 1위 우승만 승수 합산)</div>
+        <div class="font-black text-yellow-300 mb-1">텍사스홀덤 (승률 제외 · 1위 우승만 승수 합산)</div>
         <div class="text-white font-bold">${hWins}우승 / ${hRecs.length}전 · ${hPts >= 0 ? "+" : ""}${hPts}pt</div>
       </button>
     `;
@@ -1251,7 +1251,7 @@
       { id: "nonogram", label: "노노그램" },
       { id: "crowns", label: "크라운즈" },
       { id: "numberlink", label: "넘버링크" },
-      { id: "holdem", label: "홀덤" }
+      { id: "holdem", label: "텍사스홀덤" }
     ];
     wrap.className = "grid grid-cols-4 sm:grid-cols-8 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[10px] sm:text-xs font-extrabold";
     wrap.innerHTML = "";
