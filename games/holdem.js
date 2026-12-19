@@ -160,7 +160,10 @@
     const groups = [...map.entries()].sort((a, b) => (b[1] - a[1]) || (b[0] - a[0]));
     const cnts = groups.map((g) => g[1]);
     const gr = groups.map((g) => g[0]);
-    if (flush && straightHigh !== -1) return { rank: 8, name: "스트레이트 플러시", tie: [straightHigh], cards };
+    if (flush && straightHigh !== -1) {
+      if (straightHigh === 12) return { rank: 9, name: "로티플", tie: [straightHigh], cards };
+      return { rank: 8, name: "스트레이트 플러시", tie: [straightHigh], cards };
+    }
     if (cnts[0] === 4) return { rank: 7, name: "포카드", tie: gr, cards };
     if (cnts[0] === 3 && cnts[1] === 2) return { rank: 6, name: "풀하우스", tie: gr, cards };
     if (flush) return { rank: 5, name: "플러시", tie: rs, cards };
