@@ -126,7 +126,7 @@
       sorts: [
         { id: "points", label: "포인트 순" },
         { id: "wins", label: "우승 순" },
-        { id: "avg_rank", label: "평균순위 순" },
+        { id: "winrate", label: "우승률 순" },
         { id: "best_hand", label: "최고 족보 순" }
       ],
       matchFilter: () => true
@@ -251,7 +251,7 @@
     if (!parsed || !parsed.name) return "";
     const cardsHtml = renderHandCardsRow(raw, false);
     return `
-      <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+      <div class="flex items-center gap-1.5 flex-wrap">
         <span class="text-[10px] font-bold text-amber-300">최고 ${parsed.name}</span>
         ${cardsHtml}
       </div>
@@ -331,7 +331,7 @@
     }
     const { data: recData } = await sb
       .from("game_records")
-      .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, created_at")
+      .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, knockouts, created_at")
       .order("created_at", { ascending: true });
     if (Array.isArray(recData)) {
       hubState.cachedAllRecords = recData;
@@ -351,7 +351,7 @@
     }
     const { data: botData } = await sb
       .from("bot_stats")
-      .select("game_type, bot_id, played, wins, rank_sum, points, best_hand")
+      .select("game_type, bot_id, played, wins, rank_sum, points, best_hand, knockouts")
       .eq("game_type", gameType);
     if (Array.isArray(botData)) {
       hubState.cachedBotStats[gameType] = botData;
@@ -371,7 +371,7 @@
     if (sb) {
       const { data: recData } = await sb
         .from("game_records")
-        .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, created_at")
+        .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, knockouts, created_at")
         .order("created_at", { ascending: true });
 
       if (Array.isArray(recData)) {
@@ -380,7 +380,7 @@
 
       const { data: botData, error: botError } = await sb
         .from("bot_stats")
-        .select("game_type, bot_id, played, wins, rank_sum, points, best_hand")
+        .select("game_type, bot_id, played, wins, rank_sum, points, best_hand, knockouts")
         .eq("game_type", "holdem");
       if (botError) {
         console.warn("bot_stats 조회 실패:", botError.message);
@@ -639,9 +639,9 @@
     if (gType === "holdem") {
       const played = records.length;
       const wins = records.filter((r) => Boolean(r.is_win)).length;
+      const winRate = getWinRate(wins, played);
       const points = records.reduce((acc, r) => acc + (HOLDEM_POINTS_MAP[Number(r.placement)] ?? 0), 0);
-      const rankSum = records.reduce((acc, r) => acc + (Number(r.placement) || 9), 0);
-      const avgRank = played > 0 ? (rankSum / played).toFixed(2) : "-";
+      const knockouts = records.reduce((acc, r) => acc + (Number(r.knockouts) || 0), 0);
 
       const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0 };
       let bestHandRaw = "";
@@ -657,8 +657,8 @@
       if (userLabelEl) userLabelEl.textContent = `${nickname} · 총 ${played}전 ${wins}우승`;
       document.getElementById("st-wins").textContent = `${wins}회`;
       document.getElementById("st-winrate").textContent = `${points >= 0 ? "+" : ""}${points}pt`;
-      document.getElementById("st-metric3-lbl").textContent = "평균 순위";
-      document.getElementById("st-metric3").textContent = played > 0 ? `${avgRank}위` : "-";
+      document.getElementById("st-metric3-lbl").textContent = "우승률";
+      document.getElementById("st-metric3").textContent = `${winRate}%`;
       document.getElementById("st-metric4-lbl").textContent = "총 판수";
       document.getElementById("st-metric4").textContent = `${played}전`;
 
@@ -679,7 +679,10 @@
             <div class="text-white font-bold">${counts[7]} / ${counts[8]} / ${counts[9]}</div>
           </div>
         </div>
-        ${bestHandHtml ? `<div class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2">${bestHandHtml}</div>` : ""}
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
+          ${bestHandHtml || '<span class="text-[11px] text-zinc-500">최고 족보 기록 없음</span>'}
+          <span class="text-[11px] font-bold text-rose-300 shrink-0">탈락(KO) ${knockouts}회</span>
+        </div>
       `;
       return;
     }
@@ -1052,6 +1055,7 @@
             wins: 0,
             rankSum: 0,
             points: 0,
+            knockouts: 0,
             bestHand: ""
           });
         }
@@ -1062,6 +1066,7 @@
         if (r.is_win || pl === 1) e.wins += 1;
         e.rankSum += pl;
         e.points += (HOLDEM_POINTS_MAP[pl] ?? 0);
+        e.knockouts += Number(r.knockouts) || 0;
         if (r.target_word && cmpHandRecord(r.target_word, e.bestHand) > 0) {
           e.bestHand = r.target_word;
         }
@@ -1075,11 +1080,13 @@
         wins: Number(b.wins) || 0,
         rankSum: Number(b.rank_sum) || 0,
         points: Number(b.points) || 0,
+        knockouts: Number(b.knockouts) || 0,
         bestHand: b.best_hand || ""
       }));
 
       const merged = [...Array.from(uMap.values()), ...botRows].map((it) => ({
         ...it,
+        winRate: getWinRate(it.wins, it.played),
         avgRank: it.played > 0 ? it.rankSum / it.played : 99
       }));
 
@@ -1087,26 +1094,23 @@
         if (hubState.rankSort === "wins") {
           if (b.wins !== a.wins) return b.wins - a.wins;
           if (b.points !== a.points) return b.points - a.points;
-          return a.avgRank - b.avgRank;
+          return b.knockouts - a.knockouts;
         }
-        if (hubState.rankSort === "avg_rank") {
-          if (a.avgRank !== b.avgRank) return a.avgRank - b.avgRank;
-          if (b.points !== a.points) return b.points - a.points;
-          return b.wins - a.wins;
+        if (hubState.rankSort === "winrate") {
+          if (b.winRate !== a.winRate) return b.winRate - a.winRate;
+          if (b.wins !== a.wins) return b.wins - a.wins;
+          return b.points - a.points;
         }
-        if (b.points !== a.points) return b.points - a.points;
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        return a.avgRank - b.avgRank;
-      });
-
-      if (hubState.rankSort === "best_hand") {
-        merged.sort((a, b) => {
+        if (hubState.rankSort === "best_hand") {
           const cmp = cmpHandRecord(b.bestHand, a.bestHand);
           if (cmp !== 0) return cmp;
           if (b.points !== a.points) return b.points - a.points;
-          return a.avgRank - b.avgRank;
-        });
-      }
+          return b.knockouts - a.knockouts;
+        }
+        if (b.points !== a.points) return b.points - a.points;
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        return b.knockouts - a.knockouts;
+      });
 
       if (merged.length === 0) {
         listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">기록된 랭킹 데이터가 없습니다.</div>';
@@ -1124,21 +1128,21 @@
 
         let mainText = ptStr;
         let mainColor = p.points >= 0 ? "text-yellow-300" : "text-rose-400";
-        let subText = avgStr;
+        let subText = `${p.winRate}%`;
 
         if (hubState.rankSort === "wins") {
           mainText = `${p.wins}승`;
           mainColor = p.wins > 0 ? "text-emerald-400" : "text-zinc-300";
-          subText = ptStr;
-        } else if (hubState.rankSort === "avg_rank") {
-          mainText = avgStr;
+          subText = `${p.winRate}%`;
+        } else if (hubState.rankSort === "winrate") {
+          mainText = `${p.winRate}%`;
           mainColor = "text-sky-400";
           subText = ptStr;
         }
 
         const leftSubHtml = isBestHandTab
           ? `<div class="text-[11px] font-bold text-amber-300 mt-0.5">${parsedHand?.name || "-"}</div>`
-          : `<div class="text-[11px] text-zinc-400">${p.played}전 ${p.wins}우승 · 평균 ${avgStr}</div>`;
+          : `<div class="text-[11px] text-zinc-400">${p.played}전 ${p.wins}우승 · 평균 ${avgStr} · KO ${p.knockouts}</div>`;
 
         const rightHtml = isBestHandTab
           ? (parsedHand?.cards?.length
@@ -1352,13 +1356,13 @@
       if (listEl) listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">랭킹 불러오는 중...</div>';
       const { data } = await sb
         .from("game_records")
-        .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement");
+        .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, knockouts");
       hubState.cachedAllRecords = data || [];
     }
     if (gType === "holdem") {
       const { data: botData, error: botError } = await sb
         .from("bot_stats")
-        .select("game_type, bot_id, played, wins, rank_sum, points, best_hand")
+        .select("game_type, bot_id, played, wins, rank_sum, points, best_hand, knockouts")
         .eq("game_type", "holdem");
       if (botError) {
         console.warn("bot_stats 조회 실패:", botError.message);
