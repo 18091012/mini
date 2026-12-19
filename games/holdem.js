@@ -35,7 +35,6 @@
     { sb: 60, bb: 120 }, { sb: 100, bb: 200 }, { sb: 150, bb: 300 }, { sb: 200, bb: 400 }
   ];
   const START_STACK = 1500;
-  const AI_STEP_DELAY_MS = 380;
 
   const seatCssClass = ["seat-0", "seat-1", "seat-2", "seat-3", "seat-4", "seat-5", "seat-6", "seat-7", "seat-8"];
 
@@ -52,8 +51,6 @@
     dealerIdx: 0,
     street: "PREFLOP",
     transitioning: false,
-    openingAnimating: false,
-    openingToken: 0,
     deck: [],
     board: [],
     pot: 0,
@@ -320,8 +317,6 @@
     G.matchSettled = true;
     G.matchOver = true;
     G.handOver = true;
-    G.openingAnimating = false;
-    G.openingToken += 1;
     G.hasActed = false;
     G.updatedAt = Date.now();
 
@@ -395,8 +390,6 @@
   }
 
   function resetMatch(shouldPersist = true) {
-    G.openingToken += 1;
-    G.openingAnimating = false;
     G.matchId = `hm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     G.matchSettled = false;
     G.matchStartedAt = Date.now();
@@ -408,42 +401,6 @@
     G.players.forEach((p) => { p.stack = START_STACK; p.bestHandRecord = ""; p.knockouts = 0; });
     shuffleBotsForNewMatch();
     startHand(shouldPersist);
-  }
-
-  function runOpeningBlindsSequence(sbIdx, bbIdx, token, shouldPersist) {
-    G.openingAnimating = true;
-    G.toAct = -1;
-    const handsLeft = HANDS_PER_LEVEL - ((G.handNum - 1) % HANDS_PER_LEVEL);
-    G.status = G.levelUpFlash
-      ? `블라인드 업! ${G.sb}/${G.bb} · SB 포스팅 중`
-      : `핸드#${G.handNum} · SB 포스팅 중`;
-    render();
-
-    setTimeout(() => {
-      if (token !== G.openingToken || G.handOver) return;
-      const sbPaid = postBlind(sbIdx, G.sb);
-      G.currentBet = Math.max(G.currentBet, sbPaid);
-      G.status = `${G.players[sbIdx].name} SB ${sbPaid} · BB 포스팅 중`;
-      render();
-
-      setTimeout(() => {
-        if (token !== G.openingToken || G.handOver) return;
-        const bbPaid = postBlind(bbIdx, G.bb);
-        G.currentBet = Math.max(G.currentBet, bbPaid);
-        G.openingAnimating = false;
-        G.toAct = nextSeat(bbIdx, (p) => !p.folded && !p.allIn);
-        if (G.toAct === -1) {
-          queueNextStreetWithGrace(true);
-          return;
-        }
-        G.status = G.levelUpFlash
-          ? `블라인드 업! ${G.sb}/${G.bb} · ${G.players[G.toAct].name} 차례`
-          : `핸드#${G.handNum} · 다음 업 ${handsLeft}핸드 · ${G.players[G.toAct].name} 차례`;
-        render();
-        if (shouldPersist) hub.persistActiveBundle();
-        scheduleAiIfNeeded();
-      }, AI_STEP_DELAY_MS);
-    }, AI_STEP_DELAY_MS);
   }
 
   function startHand(shouldPersist = true) {
@@ -475,8 +432,16 @@
 
     const sbIdx = nextSeat(G.dealerIdx, (p) => !p.folded);
     const bbIdx = nextSeat(sbIdx, (p) => !p.folded);
-    const token = ++G.openingToken;
-    runOpeningBlindsSequence(sbIdx, bbIdx, token, shouldPersist);
+    const sbPaid = postBlind(sbIdx, G.sb);
+    const bbPaid = postBlind(bbIdx, G.bb);
+    G.currentBet = Math.max(sbPaid, bbPaid);
+    G.toAct = nextSeat(bbIdx, (p) => !p.folded && !p.allIn);
+
+    const handsLeft = HANDS_PER_LEVEL - ((G.handNum - 1) % HANDS_PER_LEVEL);
+    G.status = G.levelUpFlash ? `블라인드 업! ${G.sb}/${G.bb} (다음 ${handsLeft}핸드)` : `핸드#${G.handNum} · 다음 업 ${handsLeft}핸드`;
+    render();
+    if (shouldPersist) hub.persistActiveBundle();
+    scheduleAiIfNeeded();
   }
 
   function computeSidePots() {
@@ -498,7 +463,7 @@
   }
 
   function applyAction(idx, type, targetTotal = null) {
-    if (G.handOver || G.transitioning || G.openingAnimating || idx !== G.toAct) return;
+    if (G.handOver || G.transitioning || idx !== G.toAct) return;
     if (idx === 0) G.hasActed = true;
     const p = G.players[idx];
     const toCall = Math.max(0, G.currentBet - p.streetBet);
@@ -682,6 +647,7 @@
     if (r === 3 && holeUsed >= 1) return { bucket: holeUsed >= 2 ? "MONSTER" : "STRONG", strength: holeUsed >= 2 ? 0.93 : 0.84, hasBlocker };
     if (r === 2 && holeUsed >= 1) return { bucket: holeUsed >= 2 ? "STRONG" : "CATCHER", strength: holeUsed >= 2 ? 0.82 : 0.66, hasBlocker };
     if (r === 1) {
+      // 보드 페어만 있고 홀카드 관여가 없으면 실질적 노페어(AIR)로 취급
       if (holeUsed === 0) return { bucket: "AIR", strength: 0.16, hasBlocker };
       const isTop = ev.tie[0] >= boardMax;
       return { bucket: isTop ? "STRONG" : "CATCHER", strength: isTop ? 0.69 : 0.46, hasBlocker };
@@ -782,8 +748,6 @@
     const hero = G.players[0];
     if (!hero || hero.stack > 0) return;
 
-    G.openingToken += 1;
-    G.openingAnimating = false;
     G.transitioning = false;
     G.toAct = -1;
 
@@ -915,16 +879,16 @@
   }
 
   function scheduleAiIfNeeded() {
-    if (hub.pageType !== "holdem" || G.handOver || G.transitioning || G.openingAnimating || G.toAct <= 0) return;
+    if (hub.pageType !== "holdem" || G.handOver || G.transitioning || G.toAct <= 0) return;
     setTimeout(() => {
-      if (hub.pageType !== "holdem" || G.handOver || G.transitioning || G.openingAnimating || G.toAct <= 0) return;
+      if (hub.pageType !== "holdem" || G.handOver || G.transitioning || G.toAct <= 0) return;
       const p = G.players[G.toAct];
       const toCall = Math.max(0, G.currentBet - p.streetBet);
       const heroAllInRate = G.handNum > 0 ? (G.heroAllInCount / G.handNum) : 0;
       const info = classifyHandBucket(p.hole, G.board);
       const act = decideGtoAction(p, info, toCall, Math.max(G.bb, G.pot), heroAllInRate);
       applyAction(p.id, act.type, act.target || null);
-    }, AI_STEP_DELAY_MS);
+    }, 230);
   }
 
   function renderCard(card, hidden, glow) {
@@ -1031,7 +995,7 @@
       seat.appendChild(box); seatsLayer.appendChild(seat);
     });
 
-    const canAct = !G.handOver && !G.transitioning && !G.openingAnimating && G.toAct === 0;
+    const canAct = !G.handOver && !G.transitioning && G.toAct === 0;
     const toCall = Math.max(0, G.currentBet - me.streetBet);
     syncSlider();
     const checkCallBtn = document.getElementById("btn-check-call");
@@ -1047,8 +1011,6 @@
 
   function applySavedState(saved) {
     if (saved && Array.isArray(saved.players) && saved.players.length === 9 && !saved.matchOver && saved.handNum > 0) {
-      G.openingToken += 1;
-      G.openingAnimating = false;
       G.matchId = saved.matchId || "";
       G.matchSettled = Boolean(saved.matchSettled);
       G.matchStartedAt = saved.matchStartedAt || Date.now();
@@ -1183,7 +1145,7 @@
       if (modalOpen) return;
 
       const key = e.key.toLowerCase();
-      const canAct = !G.handOver && !G.transitioning && !G.openingAnimating && G.toAct === 0;
+      const canAct = !G.handOver && !G.transitioning && G.toAct === 0;
       const nextBtn = document.getElementById("btn-next-hand");
       const canNext = G.handOver && nextBtn && nextBtn.style.display !== "none";
 
