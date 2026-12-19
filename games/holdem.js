@@ -87,6 +87,20 @@
     return d;
   }
 
+  function shuffleBotsForNewMatch() {
+    const bots = AI_PROFILES.slice(1).map((p) => ({ ...p }));
+    for (let i = bots.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [bots[i], bots[j]] = [bots[j], bots[i]];
+    }
+    G.players[0].name = AI_PROFILES[0].name;
+    G.players[0].style = AI_PROFILES[0].style;
+    for (let i = 1; i < SEAT_COUNT; i++) {
+      G.players[i].name = bots[i - 1].name;
+      G.players[i].style = bots[i - 1].style;
+    }
+  }
+
   function eval5(cards) {
     const rs = cards.map((c) => c.r).sort((a, b) => b - a);
     const ss = cards.map((c) => c.s);
@@ -318,6 +332,7 @@
     G.heroAllInThisHand = false; G.heroAllInStreak = 0; G.heroAllInCount = 0;
     G.bustOrder = []; G.bestHeroHandName = "";
     G.players.forEach((p) => { p.stack = START_STACK; });
+    shuffleBotsForNewMatch();
     startHand(shouldPersist);
   }
 
@@ -946,6 +961,8 @@
 
       saved.players.forEach((sp, i) => {
         Object.assign(G.players[i], {
+          name: sp.name || AI_PROFILES[i].name,
+          style: sp.style || AI_PROFILES[i].style,
           stack: typeof sp.stack === "number" ? sp.stack : START_STACK,
           hole: Array.isArray(sp.hole) ? sp.hole : [],
           streetBet: Number(sp.streetBet) || 0,
@@ -1135,6 +1152,7 @@
         players: G.players.map((p) => ({
           id: p.id,
           name: p.name,
+          style: p.style,
           stack: p.stack,
           hole: p.hole,
           streetBet: p.streetBet,
