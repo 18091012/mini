@@ -1066,7 +1066,7 @@
         html: `
           <p><strong>9인 텍사스홀덤:</strong> 최후의 1인이 남을 때까지 진행하며, <strong>10핸드마다 블라인드 업</strong>이 적용됩니다.</p>
           <p><strong>포인트 배점(0점 시작 합산):</strong> 1위 <strong>+8</strong> · 2위 +3 · 3위 +1 · 4위 0 · 5위 -1 · 6위 -1 · 7위 -2 · 8위 -3 · 9위 <strong>-4</strong></p>
-          <p><strong>단축키:</strong> A 폴드 · S 체크/콜 · D 레이즈 · F 올인 · E/↑/+ 증가 · R/↓/- 감소 · N 다음 핸드</p>
+          <p><strong>단축키:</strong> A 폴드 · S 체크/콜 · D 레이즈 · F 올인 · R/↑/+ 증가 · E/↓/- 감소 · N/SpaceBar 다음 핸드</p>
           <p><strong>전체 랭킹 연동:</strong> 1위 우승만 전체 승수에 합산되며, 승률에는 포함되지 않습니다.</p>
         `
       };
