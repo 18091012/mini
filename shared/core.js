@@ -19,7 +19,8 @@
     "플러시": 5,
     "풀하우스": 6,
     "포카드": 7,
-    "스트레이트 플러시": 8
+    "스트레이트 플러시": 8,
+    "로티플": 9
   };
 
   const RANKING_DEFS = {
@@ -679,9 +680,14 @@
             <div class="text-white font-bold">${counts[7]} / ${counts[8]} / ${counts[9]}</div>
           </div>
         </div>
-        <div class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
-          ${bestHandHtml || '<span class="text-[11px] text-zinc-500">최고 족보 기록 없음</span>'}
-          <span class="text-[11px] font-bold text-rose-300 shrink-0">탈락(KO) ${knockouts}회</span>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div class="sm:col-span-2 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 flex items-center min-h-[42px]">
+            ${bestHandHtml || '<span class="text-[11px] text-zinc-500">최고 족보 기록 없음</span>'}
+          </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 flex flex-col items-center justify-center text-center">
+            <div class="text-[10px] font-black text-emerald-400">KO(처치)</div>
+            <div class="text-sm font-black text-white mt-0.5">${knockouts}회</div>
+          </div>
         </div>
       `;
       return;
@@ -1142,7 +1148,7 @@
 
         const leftSubHtml = isBestHandTab
           ? `<div class="text-[11px] font-bold text-amber-300 mt-0.5">${parsedHand?.name || "-"}</div>`
-          : `<div class="text-[11px] text-zinc-400">${p.played}전 ${p.wins}우승 · 평균 ${avgStr} · KO ${p.knockouts}</div>`;
+          : `<div class="text-[11px] text-zinc-400">${p.played}전 ${p.wins}우승 · 평균 ${avgStr} · KO(처치) ${p.knockouts}</div>`;
 
         const rightHtml = isBestHandTab
           ? (parsedHand?.cards?.length
