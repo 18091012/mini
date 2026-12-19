@@ -111,7 +111,7 @@
     },
     holdem: {
       title: "텍사스홀덤",
-      filters: [{ id: "all", label: "9-Max" }],
+      filters: [{ id: "all", label: "9인" }],
       sorts: [
         { id: "points", label: "포인트 순" },
         { id: "wins", label: "우승 순" },
