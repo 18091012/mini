@@ -9,6 +9,8 @@
   const PAGE_TYPE = document.body?.dataset?.page || "lobby";
   const gameModules = {};
 
+  const HOLDEM_POINTS_MAP = { 1: 8, 2: 3, 3: 1, 4: 0, 5: -1, 6: -1, 7: -2, 8: -3, 9: -4 };
+
   const RANKING_DEFS = {
     word: {
       title: "단어추리",
@@ -106,13 +108,26 @@
         { id: "avg_time", label: "평균시간 순" }
       ],
       matchFilter: (r, fid) => String(r.mode) === fid
+    },
+    holdem: {
+      title: "홀덤",
+      filters: [{ id: "all", label: "9-Max" }],
+      sorts: [
+        { id: "points", label: "포인트 순" },
+        { id: "wins", label: "우승 순" },
+        { id: "avg_rank", label: "평균순위 순" }
+      ],
+      matchFilter: () => true
     }
   };
+
+  const BUNDLE_KEYS = ["word", "sudoku", "baseball", "nonogram", "crowns", "numberlink", "holdem"];
 
   const hubState = {
     currentUser: null,
     pendingAction: null,
     cachedAllRecords: [],
+    cachedBotStats: {},
     activeBundle: {
       updatedAt: 0,
       word: null,
@@ -120,7 +135,8 @@
       baseball: null,
       nonogram: null,
       crowns: null,
-      numberlink: null
+      numberlink: null,
+      holdem: null
     },
     selectedStatsGame: PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE,
     activeStatsSubTab: "my",
@@ -209,10 +225,11 @@
       baseball: gameModules.baseball?.getSnapshot ? gameModules.baseball.getSnapshot() : hubState.activeBundle.baseball,
       nonogram: gameModules.nonogram?.getSnapshot ? gameModules.nonogram.getSnapshot() : hubState.activeBundle.nonogram,
       crowns: gameModules.crowns?.getSnapshot ? gameModules.crowns.getSnapshot() : hubState.activeBundle.crowns,
-      numberlink: gameModules.numberlink?.getSnapshot ? gameModules.numberlink.getSnapshot() : hubState.activeBundle.numberlink
+      numberlink: gameModules.numberlink?.getSnapshot ? gameModules.numberlink.getSnapshot() : hubState.activeBundle.numberlink,
+      holdem: gameModules.holdem?.getSnapshot ? gameModules.holdem.getSnapshot() : hubState.activeBundle.holdem
     };
 
-    ["word", "sudoku", "baseball", "nonogram", "crowns", "numberlink"].forEach((k) => {
+    BUNDLE_KEYS.forEach((k) => {
       if (nextBundle[k] && !nextBundle[k].updatedAt) nextBundle[k].updatedAt = nowMs;
     });
 
@@ -248,10 +265,29 @@
     }
     const { data: recData } = await sb
       .from("game_records")
-      .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, created_at")
+      .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, created_at")
       .order("created_at", { ascending: true });
     if (Array.isArray(recData)) {
       hubState.cachedAllRecords = recData;
+    }
+  }
+
+  async function recordBotResults(gameType, results) {
+    if (!sb || !Array.isArray(results) || results.length === 0) return;
+    const { error } = await sb.rpc("record_bot_results", {
+      p_game_type: gameType,
+      p_results: results
+    });
+    if (error) {
+      console.warn("bot_stats 저장 실패:", error.message);
+      return;
+    }
+    const { data: botData } = await sb
+      .from("bot_stats")
+      .select("game_type, bot_id, played, wins, rank_sum, points")
+      .eq("game_type", gameType);
+    if (Array.isArray(botData)) {
+      hubState.cachedBotStats[gameType] = botData;
     }
   }
 
@@ -268,11 +304,19 @@
     if (sb) {
       const { data: recData } = await sb
         .from("game_records")
-        .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, created_at")
+        .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, created_at")
         .order("created_at", { ascending: true });
 
       if (Array.isArray(recData)) {
         hubState.cachedAllRecords = recData;
+      }
+
+      const { data: botData } = await sb
+        .from("bot_stats")
+        .select("game_type, bot_id, played, wins, rank_sum, points")
+        .eq("game_type", "holdem");
+      if (Array.isArray(botData)) {
+        hubState.cachedBotStats.holdem = botData;
       }
     }
 
@@ -307,7 +351,8 @@
       baseball: chosen?.baseball || null,
       nonogram: chosen?.nonogram || null,
       crowns: chosen?.crowns || null,
-      numberlink: chosen?.numberlink || null
+      numberlink: chosen?.numberlink || null,
+      holdem: chosen?.holdem || null
     };
 
     Object.entries(gameModules).forEach(([gType, mod]) => {
@@ -373,10 +418,11 @@
       { id: "baseball", label: "숫자야구" },
       { id: "nonogram", label: "노노그램" },
       { id: "crowns", label: "크라운즈" },
-      { id: "numberlink", label: "넘버링크" }
+      { id: "numberlink", label: "넘버링크" },
+      { id: "holdem", label: "홀덤" }
     ];
 
-    tabsWrap.className = "grid grid-cols-3 sm:grid-cols-7 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[10px] sm:text-xs font-extrabold";
+    tabsWrap.className = "grid grid-cols-4 sm:grid-cols-8 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[10px] sm:text-xs font-extrabold";
     tabsWrap.innerHTML = "";
     tabItems.forEach((t) => {
       const btn = document.createElement("button");
@@ -398,6 +444,7 @@
         <p><strong>노노그램:</strong> 가로·세로 숫자 힌트로 칸을 칠하거나 X 표시해 그림을 완성하는 논리 퍼즐입니다.</p>
         <p><strong>크라운즈:</strong> 각 행·열·색상 구역에 왕관 1개씩을 배치하고 인접(대각선 포함)을 피하는 퍼즐입니다.</p>
         <p><strong>넘버링크:</strong> 같은 번호/색 양끝을 선으로 잇고 보드의 모든 칸을 빈칸 없이 채우는 퍼즐입니다.</p>
+        <p><strong>홀덤:</strong> 9-Max GTO 봇 대전이며, 0점 시작 포인트 합산과 봇 글로벌 랭킹을 지원합니다.</p>
         <p>진행 중인 판은 자동 저장되며, 1회 이상 진행한 판을 중간에 이동·초기화하면 패배로 기록됩니다.</p>
       `;
     } else if (typeof gameModules[gameKey]?.getHelpContent === "function") {
@@ -520,6 +567,40 @@
 
     distWrap.classList.add("hidden");
     const records = getUserRecordsByType(gType);
+
+    if (gType === "holdem") {
+      const played = records.length;
+      const wins = records.filter((r) => Boolean(r.is_win)).length;
+      const points = records.reduce((acc, r) => acc + (HOLDEM_POINTS_MAP[Number(r.placement)] ?? 0), 0);
+      const rankSum = records.reduce((acc, r) => acc + (Number(r.placement) || 9), 0);
+      const avgRank = played > 0 ? (rankSum / played).toFixed(2) : "-";
+
+      if (titleEl) titleEl.textContent = "홀덤 전적 및 랭킹";
+      if (userLabelEl) userLabelEl.textContent = `${nickname} · 총 ${played}전 ${wins}우승`;
+      document.getElementById("st-wins").textContent = `${wins}회`;
+      document.getElementById("st-winrate").textContent = `${points >= 0 ? "+" : ""}${points}pt`;
+      document.getElementById("st-metric3-lbl").textContent = "평균 순위";
+      document.getElementById("st-metric3").textContent = played > 0 ? `${avgRank}위` : "-";
+      document.getElementById("st-metric4-lbl").textContent = "총 판수";
+      document.getElementById("st-metric4").textContent = `${played}전`;
+
+      subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
+      subCards.innerHTML = `
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+          <div class="font-black text-yellow-300 mb-1">1·2·3위</div>
+          <div class="text-white font-bold">+8 / +3 / +1</div>
+        </div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+          <div class="font-black text-zinc-300 mb-1">4·5·6위</div>
+          <div class="text-white font-bold">0 / -1 / -1</div>
+        </div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+          <div class="font-black text-rose-400 mb-1">7·8·9위</div>
+          <div class="text-white font-bold">-2 / -3 / -4</div>
+        </div>
+      `;
+      return;
+    }
 
     if (gType === "word") {
       const s = summarizeRecords(records);
@@ -711,12 +792,16 @@
 
     const totalPlayed = records.length;
     const totalWins = records.filter((r) => Boolean(r.is_win)).length;
+    const nonHoldem = records.filter((r) => (r.game_type || "word") !== "holdem");
+    const nhWins = nonHoldem.filter((r) => Boolean(r.is_win)).length;
+
     const wRecs = records.filter((r) => (r.game_type || "word") === "word");
     const sRecs = records.filter((r) => r.game_type === "sudoku");
     const bRecs = records.filter((r) => r.game_type === "baseball");
     const nRecs = records.filter((r) => r.game_type === "nonogram");
     const cRecs = records.filter((r) => r.game_type === "crowns");
     const nlRecs = records.filter((r) => r.game_type === "numberlink");
+    const hRecs = records.filter((r) => r.game_type === "holdem");
 
     const wWins = wRecs.filter((r) => Boolean(r.is_win)).length;
     const sWins = sRecs.filter((r) => Boolean(r.is_win)).length;
@@ -724,15 +809,17 @@
     const nWins = nRecs.filter((r) => Boolean(r.is_win)).length;
     const cWins = cRecs.filter((r) => Boolean(r.is_win)).length;
     const nlWins = nlRecs.filter((r) => Boolean(r.is_win)).length;
+    const hWins = hRecs.filter((r) => Boolean(r.is_win)).length;
+    const hPts = hRecs.reduce((acc, r) => acc + (HOLDEM_POINTS_MAP[Number(r.placement)] ?? 0), 0);
 
     if (titleEl) titleEl.textContent = "전체 게임 전적 및 랭킹";
     if (userLabelEl) userLabelEl.textContent = `${nickname} · 전체 ${totalPlayed}전 ${totalWins}승`;
     document.getElementById("st-wins").textContent = `${totalWins}승`;
-    document.getElementById("st-winrate").textContent = `${getWinRate(totalWins, totalPlayed)}%`;
+    document.getElementById("st-winrate").textContent = `${getWinRate(nhWins, nonHoldem.length)}%`;
     document.getElementById("st-metric3-lbl").textContent = "총 판수";
     document.getElementById("st-metric3").textContent = `${totalPlayed}전`;
-    document.getElementById("st-metric4-lbl").textContent = "총 패배";
-    document.getElementById("st-metric4").textContent = `${Math.max(0, totalPlayed - totalWins)}패`;
+    document.getElementById("st-metric4-lbl").textContent = "승률대상";
+    document.getElementById("st-metric4").textContent = `${nonHoldem.length}전`;
 
     subCards.className = "grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3 text-xs";
     subCards.innerHTML = `
@@ -765,6 +852,10 @@
         <div class="font-black text-cyan-300 mb-1">넘버링크</div>
         <div class="text-white font-bold">${nlWins}승 / ${nlRecs.length}전</div>
         <div class="text-[11px] text-zinc-400 mt-0.5">승률 ${getWinRate(nlWins, nlRecs.length)}%</div>
+      </button>
+      <button type="button" data-jump-game="holdem" class="jump-stat-card col-span-2 sm:col-span-3 bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-yellow-500/50 rounded-xl p-2 text-center transition">
+        <div class="font-black text-yellow-300 mb-1">홀덤 (승률 제외 · 1위 우승만 승수 합산)</div>
+        <div class="text-white font-bold">${hWins}우승 / ${hRecs.length}전 · ${hPts >= 0 ? "+" : ""}${hPts}pt</div>
       </button>
     `;
     subCards.querySelectorAll(".jump-stat-card").forEach((btn) => {
@@ -866,6 +957,98 @@
       return matchesGameRankingFilter(r, gType, hubState.rankFilter);
     });
 
+    if (gType === "holdem") {
+      const uMap = new Map();
+      for (const r of filtered) {
+        const uid = r.user_id || "unknown";
+        if (!uMap.has(uid)) {
+          uMap.set(uid, {
+            userId: uid,
+            name: r.player_name || (uid === hubState.currentUser?.id ? getUserDisplayName(hubState.currentUser) : `플레이어 ${uid.slice(0, 5)}`),
+            isBot: false,
+            played: 0,
+            wins: 0,
+            rankSum: 0,
+            points: 0
+          });
+        }
+        const e = uMap.get(uid);
+        if (r.player_name) e.name = r.player_name;
+        const pl = Number(r.placement) || 9;
+        e.played += 1;
+        if (r.is_win || pl === 1) e.wins += 1;
+        e.rankSum += pl;
+        e.points += (HOLDEM_POINTS_MAP[pl] ?? 0);
+      }
+
+      const botRows = (hubState.cachedBotStats.holdem || []).map((b) => ({
+        userId: `bot:${b.bot_id}`,
+        name: b.bot_id,
+        isBot: true,
+        played: Number(b.played) || 0,
+        wins: Number(b.wins) || 0,
+        rankSum: Number(b.rank_sum) || 0,
+        points: Number(b.points) || 0
+      }));
+
+      const merged = [...Array.from(uMap.values()), ...botRows].map((it) => ({
+        ...it,
+        avgRank: it.played > 0 ? it.rankSum / it.played : 99
+      }));
+
+      merged.sort((a, b) => {
+        if (hubState.rankSort === "wins") {
+          if (b.wins !== a.wins) return b.wins - a.wins;
+          if (b.points !== a.points) return b.points - a.points;
+          return a.avgRank - b.avgRank;
+        }
+        if (hubState.rankSort === "avg_rank") {
+          if (a.avgRank !== b.avgRank) return a.avgRank - b.avgRank;
+          if (b.points !== a.points) return b.points - a.points;
+          return b.wins - a.wins;
+        }
+        if (b.points !== a.points) return b.points - a.points;
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        return a.avgRank - b.avgRank;
+      });
+
+      if (merged.length === 0) {
+        listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">기록된 랭킹 데이터가 없습니다.</div>';
+        return;
+      }
+
+      listEl.innerHTML = "";
+      merged.forEach((p, idx) => {
+        const isMe = !p.isBot && p.userId === hubState.currentUser?.id;
+        const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
+        const ptStr = `${p.points >= 0 ? "+" : ""}${p.points}pt`;
+        const avgStr = p.played > 0 ? `${p.avgRank.toFixed(2)}위` : "-";
+        const row = document.createElement("div");
+        row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border ${
+          isMe ? "bg-emerald-950/35 border-emerald-600/50" : "bg-zinc-950 border-zinc-800"
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="font-black text-sm w-7 text-center shrink-0">${medal}</span>
+            <div class="truncate">
+              <div class="font-extrabold text-white truncate flex items-center gap-1.5">
+                <span>${p.name}</span>
+                ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ""}
+                ${p.isBot ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 font-bold">BOT</span>' : ""}
+              </div>
+              <div class="text-[11px] text-zinc-400">${p.played}전 ${p.wins}우승 · 평균 ${avgStr}</div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-black ${p.points >= 0 ? "text-yellow-300" : "text-rose-400"} text-sm">${ptStr}</div>
+            <div class="text-[11px] text-zinc-400">${avgStr}</div>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+      return;
+    }
+
     const map = new Map();
     for (const r of filtered) {
       const uid = r.user_id || "unknown";
@@ -875,6 +1058,8 @@
           name: r.player_name || (uid === hubState.currentUser?.id ? getUserDisplayName(hubState.currentUser) : `플레이어 ${uid.slice(0, 5)}`),
           played: 0,
           wins: 0,
+          nonHoldemPlayed: 0,
+          nonHoldemWins: 0,
           totalAttempts: 0,
           winAttempts: 0,
           winSecSum: 0,
@@ -884,11 +1069,14 @@
       }
       const entry = map.get(uid);
       if (r.player_name) entry.name = r.player_name;
+      const isHoldem = (r.game_type || "word") === "holdem";
       entry.played += 1;
+      if (!isHoldem) entry.nonHoldemPlayed += 1;
       const att = Number(r.attempts) || 6;
       entry.totalAttempts += att;
       if (r.is_win) {
         entry.wins += 1;
+        if (!isHoldem) entry.nonHoldemWins += 1;
         entry.winAttempts += att;
         const sec = Number(r.clear_seconds);
         if (!Number.isNaN(sec) && sec >= 0) {
@@ -901,7 +1089,9 @@
 
     const items = Array.from(map.values()).map((it) => ({
       ...it,
-      winRate: getWinRate(it.wins, it.played),
+      winRate: gType === "lobby"
+        ? getWinRate(it.nonHoldemWins, it.nonHoldemPlayed)
+        : getWinRate(it.wins, it.played),
       avgAttempts: (gType === "baseball" || gType === "word")
         ? (it.wins > 0 ? Number((it.winAttempts / it.wins).toFixed(1)) : 99.9)
         : (it.played > 0 ? Number((it.totalAttempts / it.played).toFixed(1)) : 99.9),
@@ -1037,8 +1227,15 @@
       if (listEl) listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">랭킹 불러오는 중...</div>';
       const { data } = await sb
         .from("game_records")
-        .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds");
+        .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement");
       hubState.cachedAllRecords = data || [];
+    }
+    if (gType === "holdem") {
+      const { data: botData } = await sb
+        .from("bot_stats")
+        .select("game_type, bot_id, played, wins, rank_sum, points")
+        .eq("game_type", "holdem");
+      hubState.cachedBotStats.holdem = botData || [];
     }
     drawRankingForType(gType);
   }
@@ -1053,9 +1250,10 @@
       { id: "baseball", label: "숫자야구" },
       { id: "nonogram", label: "노노그램" },
       { id: "crowns", label: "크라운즈" },
-      { id: "numberlink", label: "넘버링크" }
+      { id: "numberlink", label: "넘버링크" },
+      { id: "holdem", label: "홀덤" }
     ];
-    wrap.className = "grid grid-cols-3 sm:grid-cols-7 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[10px] sm:text-xs font-extrabold";
+    wrap.className = "grid grid-cols-4 sm:grid-cols-8 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[10px] sm:text-xs font-extrabold";
     wrap.innerHTML = "";
     items.forEach((it) => {
       const btn = document.createElement("button");
@@ -1091,7 +1289,7 @@
     renderStatsGameTabs();
     const detected = preferredFilter || detectCurrentPlayingFilter(gType);
     hubState.rankFilter = detected;
-    hubState.rankSort = "wins";
+    hubState.rankSort = gType === "holdem" ? "points" : "wins";
     document.getElementById("stats-sub-tabs")?.classList.remove("hidden");
     renderMyStatsPanel(gType);
     syncStatsSubTabButtons();
@@ -1150,6 +1348,7 @@
     document.getElementById("card-select-nonogram")?.addEventListener("click", () => { location.href = `${gamePrefix}/nonogram.html`; });
     document.getElementById("card-select-crowns")?.addEventListener("click", () => { location.href = `${gamePrefix}/crowns.html`; });
     document.getElementById("card-select-numberlink")?.addEventListener("click", () => { location.href = `${gamePrefix}/numberlink.html`; });
+    document.getElementById("card-select-holdem")?.addEventListener("click", () => { location.href = `${gamePrefix}/holdem.html`; });
 
     document.getElementById("btn-new-game")?.addEventListener("click", () => {
       const mod = gameModules[PAGE_TYPE];
@@ -1244,6 +1443,7 @@
 
   window.GameHub = {
     pageType: PAGE_TYPE,
+    HOLDEM_POINTS_MAP,
     getCurrentUser: () => hubState.currentUser,
     getStorageKey,
     getUserDisplayName,
@@ -1256,6 +1456,7 @@
     registerGame,
     persistActiveBundle,
     insertRecordToSupabase,
+    recordBotResults,
     getUserRecordsByType
   };
 })();
