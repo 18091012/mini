@@ -155,6 +155,20 @@
     }
   }
 
+  function getCurrentRankMap() {
+    const alive = G.players
+      .filter((p) => p.stack > 0)
+      .sort((a, b) => (b.stack - a.stack) || (a.id - b.id));
+    const rankMap = new Map();
+    alive.forEach((p, idx) => rankMap.set(p.id, idx + 1));
+
+    const busted = [...G.bustOrder].reverse();
+    busted.forEach((id, idx) => {
+      if (!rankMap.has(id)) rankMap.set(id, alive.length + idx + 1);
+    });
+    return rankMap;
+  }
+
   function computeFinalPlacements(forfeitHero = false) {
     const alive = G.players.filter((p) => p.stack > 0);
     if (forfeitHero) {
@@ -361,19 +375,28 @@
   }
 
   function stepTurnOrStreet(lastIdx) {
+    G.updatedAt = Date.now();
     const canAct = canActPlayers();
     if (canAct.every((p) => p.acted && p.streetBet === G.currentBet)) {
       queueNextStreetWithGrace(canAct.length <= 1);
+      hub.persistActiveBundle();
       return;
     }
     const nextIdx = nextSeat(lastIdx, (p) => !p.folded && !p.allIn && (!p.acted || p.streetBet < G.currentBet));
     G.toAct = nextIdx;
-    if (nextIdx === -1) { queueNextStreetWithGrace(true); return; }
+    if (nextIdx === -1) {
+      queueNextStreetWithGrace(true);
+      hub.persistActiveBundle();
+      return;
+    }
     G.status = `${G.players[nextIdx].name} 차례`;
-    render(); scheduleAiIfNeeded();
+    render();
+    hub.persistActiveBundle();
+    scheduleAiIfNeeded();
   }
 
   function nextStreet() {
+    G.updatedAt = Date.now();
     G.players.forEach((p) => { p.streetBet = 0; p.acted = false; if (!p.folded && !p.allIn) { p.actionType = ""; p.lastAction = ""; } });
     G.currentBet = 0; G.minRaise = G.bb;
     if (G.street === "PREFLOP") { G.street = "FLOP"; G.board.push(G.deck.pop(), G.deck.pop(), G.deck.pop()); }
@@ -383,7 +406,9 @@
     G.toAct = nextSeat(G.dealerIdx, (p) => !p.folded && !p.allIn);
     if (G.toAct === -1) { runOutShowdown(); return; }
     G.status = `${G.street} · ${G.players[G.toAct].name} 차례`;
-    render(); scheduleAiIfNeeded();
+    render();
+    hub.persistActiveBundle();
+    scheduleAiIfNeeded();
   }
 
   function runOutShowdown() {
@@ -392,7 +417,7 @@
   }
 
   function finishByFold(winnerId) {
-    G.handOver = true; G.street = "SHOWDOWN";
+    G.handOver = true; G.street = "SHOWDOWN"; G.updatedAt = Date.now();
     const w = G.players[winnerId];
     w.stack += G.pot; w.wonAmount = G.pot;
     G.winnerIds = [winnerId]; G.winnerHandText = `폴드 승리 (+${G.pot})`;
@@ -403,7 +428,7 @@
   }
 
   function doShowdown() {
-    G.handOver = true; G.street = "SHOWDOWN";
+    G.handOver = true; G.street = "SHOWDOWN"; G.updatedAt = Date.now();
     const pots = computeSidePots();
     G.sidePots = pots;
     const evalMap = new Map();
@@ -714,6 +739,8 @@
 
     const seatsLayer = document.getElementById("seats-layer");
     seatsLayer.innerHTML = "";
+    const rankMap = getCurrentRankMap();
+
     G.players.forEach((p, idx) => {
       const seat = document.createElement("div");
       const isWin = G.winnerIds.includes(p.id);
@@ -735,11 +762,13 @@
       }
       seat.appendChild(cardsRow);
       const posLabel = POS_NAMES_9[(idx - G.dealerIdx + SEAT_COUNT) % SEAT_COUNT];
+      const rankNum = rankMap.get(p.id);
+      const rankBadge = rankNum ? `<span style="color:#facc15;font-weight:900;margin-right:2px;">${rankNum}위</span>` : "";
       const actionText = p.lastAction || (p.streetBet ? `베팅 ${p.streetBet}` : "대기");
       const box = document.createElement("div"); box.className = "seat-box";
       box.innerHTML = `
         ${G.dealerIdx === idx ? '<div class="dealer-btn">D</div>' : ''}
-        <div class="seat-top"><span>${p.name}</span><span class="seat-pos">${posLabel}</span></div>
+        <div class="seat-top"><span>${rankBadge}${p.name}</span><span class="seat-pos">${posLabel}</span></div>
         <div class="seat-action ${p.actionType || ""}">${actionText}</div>
         <div class="seat-stack">${p.stack.toLocaleString()}</div>
       `;
@@ -760,7 +789,7 @@
   }
 
   function applySavedState(saved) {
-    if (saved && Array.isArray(saved.players) && saved.players.length === 9 && !saved.matchOver) {
+    if (saved && Array.isArray(saved.players) && saved.players.length === 9 && !saved.matchOver && saved.handNum > 0) {
       G.matchId = saved.matchId || "";
       G.matchSettled = Boolean(saved.matchSettled);
       G.matchStartedAt = saved.matchStartedAt || Date.now();
@@ -772,14 +801,45 @@
       G.bustOrder = Array.isArray(saved.bustOrder) ? saved.bustOrder : [];
       G.heroAllInCount = saved.heroAllInCount || 0;
       G.heroAllInStreak = saved.heroAllInStreak || 0;
+      G.heroAllInThisHand = Boolean(saved.heroAllInThisHand);
       G.bestHeroHandName = saved.bestHeroHandName || "";
+      G.street = saved.street || "PREFLOP";
+      G.deck = Array.isArray(saved.deck) ? saved.deck : createDeck();
+      G.board = Array.isArray(saved.board) ? saved.board : [];
+      G.pot = Number(saved.pot) || 0;
+      G.sidePots = Array.isArray(saved.sidePots) ? saved.sidePots : [];
+      G.currentBet = Number(saved.currentBet) || 0;
+      G.minRaise = Number(saved.minRaise) || G.bb;
+      G.toAct = typeof saved.toAct === "number" ? saved.toAct : -1;
+      G.handOver = Boolean(saved.handOver);
+      G.matchOver = Boolean(saved.matchOver);
+      G.transitioning = false;
+      G.winnerIds = Array.isArray(saved.winnerIds) ? saved.winnerIds : [];
+      G.winnerHandText = saved.winnerHandText || "";
+      G.highlightKeys = new Set(Array.isArray(saved.highlightKeys) ? saved.highlightKeys : []);
+      G.status = saved.status || `핸드#${G.handNum} 복원됨`;
+      G.updatedAt = saved.updatedAt || Date.now();
+
       saved.players.forEach((sp, i) => {
-        G.players[i].stack = typeof sp.stack === "number" ? sp.stack : START_STACK;
+        Object.assign(G.players[i], {
+          stack: typeof sp.stack === "number" ? sp.stack : START_STACK,
+          hole: Array.isArray(sp.hole) ? sp.hole : [],
+          streetBet: Number(sp.streetBet) || 0,
+          handBet: Number(sp.handBet) || 0,
+          folded: Boolean(sp.folded),
+          allIn: Boolean(sp.allIn),
+          acted: Boolean(sp.acted),
+          actionType: sp.actionType || "",
+          lastAction: sp.lastAction || "",
+          wonAmount: Number(sp.wonAmount) || 0
+        });
       });
-      startHand(false);
-    } else {
-      resetMatch(false);
+
+      render();
+      if (!G.handOver && G.toAct > 0) scheduleAiIfNeeded();
+      return;
     }
+    resetMatch(false);
   }
 
   function bindHoldemEvents() {
@@ -811,7 +871,7 @@
     document.getElementById("btn-reset")?.addEventListener("click", () => {
       hub.runWithForfeitGuard(
         async () => resetMatch(true),
-        "진행 중인 홀덤 매치를 포기하면 <strong>9위(-4pt)</strong>로 기록됩니다."
+        "진행 중인 텍사스홀덤 매치를 포기하면 <strong>9위(-4pt)</strong>로 기록됩니다."
       );
     });
   }
@@ -834,10 +894,37 @@
         bustOrder: G.bustOrder,
         heroAllInCount: G.heroAllInCount,
         heroAllInStreak: G.heroAllInStreak,
+        heroAllInThisHand: G.heroAllInThisHand,
         bestHeroHandName: G.bestHeroHandName,
+        street: G.street,
+        deck: G.deck,
+        board: G.board,
+        pot: G.pot,
+        sidePots: G.sidePots,
+        currentBet: G.currentBet,
+        minRaise: G.minRaise,
+        toAct: G.toAct,
+        handOver: G.handOver,
         matchOver: G.matchOver,
+        winnerIds: G.winnerIds,
+        winnerHandText: G.winnerHandText,
+        highlightKeys: Array.from(G.highlightKeys),
+        status: G.status,
         updatedAt: G.updatedAt,
-        players: G.players.map((p) => ({ id: p.id, name: p.name, stack: p.stack }))
+        players: G.players.map((p) => ({
+          id: p.id,
+          name: p.name,
+          stack: p.stack,
+          hole: p.hole,
+          streetBet: p.streetBet,
+          handBet: p.handBet,
+          folded: p.folded,
+          allIn: p.allIn,
+          acted: p.acted,
+          actionType: p.actionType,
+          lastAction: p.lastAction,
+          wonAmount: p.wonAmount
+        }))
       };
     },
     updateLobbyBadge(saved) {
@@ -856,7 +943,7 @@
       return !G.matchOver && G.handNum > 0 && !G.matchSettled;
     },
     getForfeitMessage(actionLabel) {
-      return `홀덤 매치가 진행 중입니다. ${actionLabel}하면 현재 매치는 <strong>9위(-4pt)</strong>로 기록됩니다.`;
+      return `텍사스홀덤 매치가 진행 중입니다. ${actionLabel}하면 현재 매치는 <strong>9위(-4pt)</strong>로 기록됩니다.`;
     },
     async onForfeitConfirmed() {
       await settleMatch(true);
@@ -866,9 +953,9 @@
     },
     getHelpContent() {
       return {
-        title: "9-Max 홀덤 규칙 및 포인트",
+        title: "텍사스홀덤 규칙 및 포인트",
         html: `
-          <p><strong>9인 텍사스 홀덤:</strong> 최후의 1인이 남을 때까지 진행하며, <strong>10핸드마다 블라인드 업</strong>이 적용됩니다.</p>
+          <p><strong>9인 텍사스홀덤:</strong> 최후의 1인이 남을 때까지 진행하며, <strong>10핸드마다 블라인드 업</strong>이 적용됩니다.</p>
           <p><strong>포인트 배점(0점 시작 합산):</strong> 1위 <strong>+8</strong> · 2위 +3 · 3위 +1 · 4위 0 · 5위 -1 · 6위 -1 · 7위 -2 · 8위 -3 · 9위 <strong>-4</strong></p>
           <p><strong>전체 랭킹 연동:</strong> 1위 우승만 전체 승수에 합산되며, 승률에는 포함되지 않습니다.</p>
         `
