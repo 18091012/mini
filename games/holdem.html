@@ -38,7 +38,6 @@
     .key-sub { display: block; font-size: 9px; font-weight: 800; opacity: 0.78; margin-top: 1px; }
     .key-inline { font-size: 9px; font-weight: 800; opacity: 0.75; margin-left: 3px; }
     .center-skip-btn { background: rgba(59,130,246,0.24); color: #93c5fd; border: 1.5px solid rgba(59,130,246,0.65); border-radius: 999px; padding: 8px 14px; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
-    .center-reset-btn { background: rgba(30,36,48,0.96); color: #fca5a5; border: 1.5px solid rgba(239,68,68,0.6); border-radius: 999px; padding: 8px 12px; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
     .hero-side-left { position: absolute; top: 92%; left: 6px; transform: translateY(-50%); z-index: 6; }
     .hand-badge { background: rgba(21,25,33,0.95); border: 1px solid var(--border); font-size: 11px; font-weight: 800; padding: 5px 8px; border-radius: 8px; }
     .seat { position: absolute; transform: translate(-50%,-50%); width: clamp(74px,19vw,130px); display: flex; flex-direction: column; align-items: center; gap: 2px; z-index: 5; }
@@ -84,6 +83,12 @@
     .hm-controls button.primary { background: var(--raise-bg); border-color: var(--raise-bd); color: #1c1917; }
     .hm-controls button.allin-btn { background: var(--raise-bg); border-color: var(--raise-bd); color: #ff1e56; }
     .hm-controls button.danger { background: rgba(239,68,68,0.22); border-color: rgba(239,68,68,0.65); color: #fecaca; }
+    @media (max-width: 768px) {
+      .table-stage { min-height: 500px; }
+      .hero-side-left { top: 88.5%; }
+      .seat-0 { left: 53%; top: 88.5%; }
+      .seat-0 .seat-box { padding: 2px 5px; }
+    }
     @media (min-width: 769px) { .hm-wrap { max-width: 920px; } .table-stage { min-height: 700px; } .seat-0 { left: 50%; } .seat-cards-row { flex-direction: row; gap: 5px; } }
   </style>
 </head>
@@ -129,7 +134,6 @@
         <div class="center-next-wrap" id="center-next-wrap">
           <button class="center-next-btn" id="btn-next-hand">다음 핸드<span class="key-sub">space</span></button>
           <button class="center-skip-btn" id="btn-skip-match" style="display:none;">봇전 스킵</button>
-          <button class="center-reset-btn" id="btn-reset">리셋(포기)</button>
         </div>
         <div class="hero-side-left"><span class="hand-badge" id="hand-badge">핸드#1</span></div>
         <div id="seats-layer"></div>
