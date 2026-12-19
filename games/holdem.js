@@ -84,9 +84,16 @@
   function serializeHandEval(ev) {
     if (!ev) return "";
     const tieStr = Array.isArray(ev.tie) ? ev.tie.join(",") : "";
-    const sortedCards = Array.isArray(ev.cards)
-      ? [...ev.cards].sort((a, b) => (b.r - a.r) || (b.s - a.s))
-      : [];
+    const rawCards = Array.isArray(ev.cards) ? [...ev.cards] : [];
+    const cntMap = new Map();
+    for (const c of rawCards) cntMap.set(c.r, (cntMap.get(c.r) || 0) + 1);
+    const sortedCards = rawCards.sort((a, b) => {
+      const ca = cntMap.get(a.r) || 0;
+      const cb = cntMap.get(b.r) || 0;
+      if (cb !== ca) return cb - ca; // 4장 > 3장 > 2장 > 1장 우선
+      if (b.r !== a.r) return b.r - a.r; // 같은 개수면 숫자 내림차순
+      return b.s - a.s;
+    });
     const cardsStr = sortedCards.map((c) => `${c.rank}${c.suit}`).join(",");
     return `${ev.rank}|${tieStr}|${ev.name}|${cardsStr}`;
   }
