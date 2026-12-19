@@ -916,8 +916,10 @@
 
   function scheduleAiIfNeeded() {
     if (hub.pageType !== "holdem" || G.handOver || G.transitioning || G.openingAnimating || G.toAct <= 0) return;
+    const token = G.openingToken;
     setTimeout(() => {
       if (hub.pageType !== "holdem" || G.handOver || G.transitioning || G.openingAnimating || G.toAct <= 0) return;
+      if (token !== G.openingToken) return;
       const p = G.players[G.toAct];
       const toCall = Math.max(0, G.currentBet - p.streetBet);
       const heroAllInRate = G.handNum > 0 ? (G.heroAllInCount / G.handNum) : 0;
@@ -1100,6 +1102,17 @@
         });
       });
 
+      const hasAnyBlindOrBet = G.pot > 0 || G.players.some((p) => p.handBet > 0 || p.streetBet > 0);
+      if (!G.handOver && !hasAnyBlindOrBet) {
+        const sbIdx = nextSeat(G.dealerIdx, (p) => !p.folded);
+        const bbIdx = nextSeat(sbIdx, (p) => !p.folded);
+        if (sbIdx !== -1 && bbIdx !== -1) {
+          const token = ++G.openingToken;
+          runOpeningBlindsSequence(sbIdx, bbIdx, token, false);
+          return;
+        }
+      }
+
       render();
       if (!G.handOver && G.toAct > 0) scheduleAiIfNeeded();
       return;
@@ -1156,10 +1169,6 @@
     document.getElementById("btn-all-in")?.addEventListener("click", () => { const me = G.players[0]; applyAction(0, "raise", me.streetBet + me.stack); });
     document.getElementById("btn-next-hand")?.addEventListener("click", () => startHand(true));
     document.getElementById("btn-skip-match")?.addEventListener("click", () => simulateRemainingMatch());
-    document.getElementById("btn-modal-next")?.addEventListener("click", () => {
-      hub.closeAllModals();
-      resetMatch(true);
-    });
     document.getElementById("btn-reset")?.addEventListener("click", () => {
       if (G.matchOver || G.matchSettled) {
         resetMatch(true);
