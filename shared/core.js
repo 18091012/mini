@@ -280,6 +280,7 @@
     });
     if (error) {
       console.warn("bot_stats 저장 실패:", error.message);
+      showToast(`봇 기록 저장 실패: ${error.message}`, 3500);
       return;
     }
     const { data: botData } = await sb
@@ -311,11 +312,13 @@
         hubState.cachedAllRecords = recData;
       }
 
-      const { data: botData } = await sb
+      const { data: botData, error: botError } = await sb
         .from("bot_stats")
         .select("game_type, bot_id, played, wins, rank_sum, points")
         .eq("game_type", "holdem");
-      if (Array.isArray(botData)) {
+      if (botError) {
+        console.warn("bot_stats 조회 실패:", botError.message);
+      } else if (Array.isArray(botData)) {
         hubState.cachedBotStats.holdem = botData;
       }
     }
@@ -395,14 +398,13 @@
     actionFn();
   }
 
-  function navigateToPage(targetUrl) {
-    const mod = gameModules[PAGE_TYPE];
-    const msg = typeof mod?.getForfeitMessage === "function"
-      ? mod.getForfeitMessage("이동")
-      : "진행 중인 판이 있습니다. 이동하면 현재 판은 <strong>패배</strong>로 기록됩니다.";
-    runWithForfeitGuard(async () => {
-      location.href = targetUrl;
-    }, msg);
+  async function flushAndNavigate(targetUrl) {
+    try {
+      if (hubState.currentUser) {
+        await persistActiveBundle();
+      }
+    } catch (_) {}
+    location.href = targetUrl;
   }
 
   function renderHelpModalContent(gameKey) {
@@ -445,7 +447,7 @@
         <p><strong>크라운즈:</strong> 각 행·열·색상 구역에 왕관 1개씩을 배치하고 인접(대각선 포함)을 피하는 퍼즐입니다.</p>
         <p><strong>넘버링크:</strong> 같은 번호/색 양끝을 선으로 잇고 보드의 모든 칸을 빈칸 없이 채우는 퍼즐입니다.</p>
         <p><strong>텍사스홀덤:</strong> 9-Max GTO 봇 대전이며, 0점 시작 포인트 합산과 봇 글로벌 랭킹을 지원합니다.</p>
-        <p>진행 중인 판은 자동 저장되며, 1회 이상 진행한 판을 중간에 이동·초기화하면 패배로 기록됩니다.</p>
+        <p>홈으로 이동하면 진행 중인 판이 자동 저장되며, 새 게임이나 난이도/모드 변경 시에는 패배 경고 모달이 표시됩니다.</p>
       `;
     } else if (typeof gameModules[gameKey]?.getHelpContent === "function") {
       const helpData = gameModules[gameKey].getHelpContent();
@@ -1231,11 +1233,16 @@
       hubState.cachedAllRecords = data || [];
     }
     if (gType === "holdem") {
-      const { data: botData } = await sb
+      const { data: botData, error: botError } = await sb
         .from("bot_stats")
         .select("game_type, bot_id, played, wins, rank_sum, points")
         .eq("game_type", "holdem");
-      hubState.cachedBotStats.holdem = botData || [];
+      if (botError) {
+        console.warn("bot_stats 조회 실패:", botError.message);
+        showToast(`봇 랭킹 조회 실패: ${botError.message}`, 3500);
+      } else {
+        hubState.cachedBotStats.holdem = botData || [];
+      }
     }
     drawRankingForType(gType);
   }
@@ -1341,7 +1348,7 @@
 
     const homeTarget = PAGE_TYPE === "lobby" ? "./index.html" : "../index.html";
     const gamePrefix = PAGE_TYPE === "lobby" ? "./games" : ".";
-    document.getElementById("btn-lobby")?.addEventListener("click", () => navigateToPage(homeTarget));
+    document.getElementById("btn-lobby")?.addEventListener("click", () => flushAndNavigate(homeTarget));
     document.getElementById("card-select-word")?.addEventListener("click", () => { location.href = `${gamePrefix}/word.html`; });
     document.getElementById("card-select-sudoku")?.addEventListener("click", () => { location.href = `${gamePrefix}/sudoku.html`; });
     document.getElementById("card-select-baseball")?.addEventListener("click", () => { location.href = `${gamePrefix}/baseball.html`; });
