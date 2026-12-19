@@ -875,6 +875,22 @@
     resetMatch(false);
   }
 
+  function adjustSliderByStep(direction) {
+    const slider = document.getElementById("bet-slider");
+    const betVal = document.getElementById("bet-val");
+    const raiseBtn = document.getElementById("btn-bet-raise");
+    if (!slider || !betVal || raiseBtn?.disabled) return;
+
+    const minVal = Number(slider.min) || 0;
+    const maxVal = Number(slider.max) || minVal;
+    const stepVal = Number(slider.step) || 10;
+    const curVal = Number(slider.value) || minVal;
+    const nextVal = Math.max(minVal, Math.min(maxVal, curVal + direction * stepVal));
+
+    slider.value = String(nextVal);
+    betVal.textContent = nextVal.toLocaleString();
+  }
+
   function bindHoldemEvents() {
     if (hub.pageType !== "holdem") return;
     document.querySelectorAll("[data-preset]").forEach((btn) => {
@@ -906,6 +922,64 @@
         async () => resetMatch(true),
         "진행 중인 텍사스홀덤 매치를 포기하면 <strong>9위(-4pt)</strong>로 기록됩니다."
       );
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (hub.pageType !== "holdem") return;
+
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      const modalOpen = ["modal-forfeit", "modal-help", "modal-stats"].some(
+        (id) => !document.getElementById(id)?.classList.contains("hidden")
+      );
+      if (modalOpen) return;
+
+      const key = e.key.toLowerCase();
+      const canAct = !G.handOver && !G.transitioning && G.toAct === 0;
+      const nextBtn = document.getElementById("btn-next-hand");
+      const canNext = G.handOver && nextBtn && nextBtn.style.display !== "none";
+
+      if ((key === "n" || e.code === "Space") && canNext) {
+        e.preventDefault();
+        startHand(true);
+        return;
+      }
+
+      if (key === "r" || e.key === "ArrowUp" || e.key === "+") {
+        if (!canAct) return;
+        e.preventDefault();
+        adjustSliderByStep(1);
+        return;
+      }
+
+      if (key === "e" || e.key === "ArrowDown" || e.key === "-") {
+        if (!canAct) return;
+        e.preventDefault();
+        adjustSliderByStep(-1);
+        return;
+      }
+
+      if (!canAct) return;
+
+      if (key === "a") {
+        e.preventDefault();
+        applyAction(0, "fold");
+      } else if (key === "s") {
+        e.preventDefault();
+        applyAction(0, "call");
+      } else if (key === "d") {
+        const raiseBtn = document.getElementById("btn-bet-raise");
+        if (raiseBtn?.disabled) return;
+        e.preventDefault();
+        applyAction(0, "raise", Number(document.getElementById("bet-slider").value));
+      } else if (key === "f") {
+        const allInBtn = document.getElementById("btn-all-in");
+        if (allInBtn?.disabled) return;
+        e.preventDefault();
+        const me = G.players[0];
+        applyAction(0, "raise", me.streetBet + me.stack);
+      }
     });
   }
 
@@ -992,6 +1066,7 @@
         html: `
           <p><strong>9인 텍사스홀덤:</strong> 최후의 1인이 남을 때까지 진행하며, <strong>10핸드마다 블라인드 업</strong>이 적용됩니다.</p>
           <p><strong>포인트 배점(0점 시작 합산):</strong> 1위 <strong>+8</strong> · 2위 +3 · 3위 +1 · 4위 0 · 5위 -1 · 6위 -1 · 7위 -2 · 8위 -3 · 9위 <strong>-4</strong></p>
+          <p><strong>단축키:</strong> A 폴드 · S 체크/콜 · D 레이즈 · F 올인 · E/↑/+ 증가 · R/↓/- 감소 · N 다음 핸드</p>
           <p><strong>전체 랭킹 연동:</strong> 1위 우승만 전체 승수에 합산되며, 승률에는 포함되지 않습니다.</p>
         `
       };
