@@ -567,38 +567,90 @@
     return { bucket: "AIR", strength: 0.18, hasBlocker };
   }
 
-  function gtoCallFrequency(toCall, pot, heroAllInRate, bucket) {
+  function getBotStyleMods(style) {
+    switch (style) {
+      case "LAG": return { aggro: 0.12, callBoost: 0.06, bluffBoost: 0.08 };
+      case "TAG": return { aggro: -0.06, callBoost: -0.08, bluffBoost: -0.04 };
+      case "BLUFF": return { aggro: 0.08, callBoost: 0.0, bluffBoost: 0.14 };
+      case "CALL": return { aggro: -0.08, callBoost: 0.14, bluffBoost: -0.05 };
+      default: return { aggro: 0.0, callBoost: 0.0, bluffBoost: 0.0 };
+    }
+  }
+
+  function getPreflopPositionMod(seatId) {
+    const posMap = getActivePositionMap();
+    const pos = posMap.get(seatId) || "";
+    switch (pos) {
+      case "UTG": return -0.06;
+      case "UTG+1": return -0.05;
+      case "LJ": return -0.03;
+      case "CO": return 0.04;
+      case "BTN":
+      case "BTN/SB": return 0.08;
+      case "SB": return 0.02;
+      case "BB": return 0.03;
+      default: return 0.0;
+    }
+  }
+
+  function gtoCallFrequency(toCall, pot, heroAllInRate, bucket, styleMods, isShortStack) {
     const mdf = 1 / (1 + (toCall / Math.max(1, pot)));
+    const shortBoost = isShortStack ? 0.14 : 0;
     const exploitBoost = Math.min(0.34, Math.max(0, heroAllInRate - 0.25) * 0.68 + G.heroAllInStreak * 0.08);
     if (bucket === "MONSTER") return 1.0;
-    if (bucket === "STRONG") return Math.min(0.95, mdf + 0.25 + exploitBoost);
-    if (bucket === "CATCHER") return Math.min(0.76, mdf * 0.65 + exploitBoost);
-    if (bucket === "DRAW") return Math.min(0.45, mdf * 0.35 + exploitBoost * 0.5);
-    return 0.0;
+    if (bucket === "STRONG") return Math.min(0.97, mdf + 0.25 + exploitBoost + styleMods.callBoost + shortBoost);
+    if (bucket === "CATCHER") return Math.min(0.82, mdf * 0.65 + exploitBoost + styleMods.callBoost + shortBoost);
+    if (bucket === "DRAW") return Math.min(0.55, mdf * 0.35 + exploitBoost * 0.5 + styleMods.callBoost + shortBoost * 0.7);
+    return isShortStack ? Math.max(0, 0.08 + styleMods.callBoost) : 0.0;
   }
 
   function decideGtoAction(p, info, toCall, pot, heroAllInRate) {
     const roll = Math.random();
+    const styleMods = getBotStyleMods(p.style);
+    const bbLeft = p.stack / Math.max(1, G.bb);
+    const isShortStack = bbLeft <= 12;
+    const posMod = G.street === "PREFLOP" ? getPreflopPositionMod(p.id) : 0.0;
+    const effStrength = info.strength + posMod;
+
     if (toCall === 0) {
-      if (info.bucket === "MONSTER" && roll < 0.38) return { type: "call" };
-      if (info.bucket === "STRONG" && roll < 0.54) return { type: "call" };
-      if (info.bucket === "CATCHER" && roll < 0.72) return { type: "call" };
-      if (info.bucket === "DRAW" && roll < 0.46) return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 0.75)) };
-      if (roll < 0.18 && info.hasBlocker) return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 1.1)) };
-      if (info.bucket === "MONSTER" || info.bucket === "STRONG") return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * (roll < 0.5 ? 0.45 : 0.9))) };
+      if (isShortStack && (info.bucket === "MONSTER" || info.bucket === "STRONG" || (info.bucket === "CATCHER" && roll < 0.45 + styleMods.aggro + posMod))) {
+        return { type: "raise", target: p.streetBet + p.stack };
+      }
+      if (info.bucket === "MONSTER" && roll < 0.36) return { type: "call" };
+      if (info.bucket === "STRONG" && roll < 0.52 - styleMods.aggro - posMod) return { type: "call" };
+      if (info.bucket === "CATCHER" && roll < 0.74 - styleMods.aggro - posMod) return { type: "call" };
+      if (info.bucket === "DRAW" && roll < Math.max(0.12, 0.32 + styleMods.aggro + posMod)) {
+        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 0.6)) };
+      }
+      if (roll < Math.max(0.03, 0.10 + styleMods.bluffBoost + Math.max(0, posMod)) && info.hasBlocker) {
+        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 0.8)) };
+      }
+      if (info.bucket === "MONSTER" || info.bucket === "STRONG") {
+        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * (roll < 0.5 ? 0.42 : 0.75))) };
+      }
       return { type: "call" };
     }
+
     const isAllInFacing = G.players.some((x) => x.id !== p.id && !x.folded && x.allIn) || toCall >= p.stack * 0.8;
     if (isAllInFacing) {
-      const callFreq = gtoCallFrequency(toCall, pot, heroAllInRate, info.bucket);
+      const callFreq = gtoCallFrequency(toCall, pot, heroAllInRate, info.bucket, styleMods, isShortStack);
       if (info.bucket === "MONSTER" && p.stack > toCall && roll < 0.38) return { type: "raise", target: p.streetBet + p.stack };
       return roll < callFreq ? { type: "call" } : { type: "fold" };
     }
-    if ((info.bucket === "MONSTER" || (info.bucket === "DRAW" && info.hasBlocker)) && p.stack > toCall * 2 && roll < 0.28) {
-      return { type: "raise", target: G.currentBet + Math.max(G.minRaise, Math.round(pot * 0.85)) };
+
+    if (isShortStack && (info.bucket === "MONSTER" || info.bucket === "STRONG" || (info.bucket === "DRAW" && roll < 0.55 + styleMods.aggro + posMod))) {
+      return { type: "raise", target: p.streetBet + p.stack };
     }
+
+    if ((info.bucket === "MONSTER" || (info.bucket === "DRAW" && info.hasBlocker)) && p.stack > toCall * 2 && roll < Math.max(0.10, 0.24 + styleMods.aggro + posMod)) {
+      return { type: "raise", target: G.currentBet + Math.max(G.minRaise, Math.round(pot * 0.75)) };
+    }
+
     const potOdds = toCall / (pot + toCall);
-    if (info.strength >= potOdds + 0.12 || (info.bucket === "CATCHER" && roll < 0.55 + heroAllInRate * 0.3)) return { type: "call" };
+    const shortCallBonus = isShortStack ? 0.12 : 0;
+    if (effStrength >= potOdds + 0.10 - styleMods.callBoost - shortCallBonus || (info.bucket === "CATCHER" && roll < 0.55 + heroAllInRate * 0.3 + styleMods.callBoost + shortCallBonus + posMod)) {
+      return { type: "call" };
+    }
     return { type: "fold" };
   }
 
@@ -851,10 +903,11 @@
     const checkCallBtn = document.getElementById("btn-check-call");
     document.getElementById("btn-fold").disabled = !canAct;
     checkCallBtn.disabled = !canAct;
-    checkCallBtn.textContent = toCall === 0 ? "체크" : `콜 ${Math.min(me.stack, toCall)}`;
-    checkCallBtn.className = toCall === 0 ? "check-btn" : "call-btn";
-    document.getElementById("btn-bet-raise").disabled = !canAct || me.stack <= toCall;
-    document.getElementById("btn-bet-raise").textContent = G.currentBet === 0 ? "베팅" : "레이즈";
+    checkCallBtn.innerHTML = `${toCall === 0 ? "체크" : `콜 ${Math.min(me.stack, toCall)}`} <span class="text-[10px] opacity-75 ml-0.5">S</span>`;
+    checkCallBtn.className = `act-btn ${toCall === 0 ? "check-btn" : "call-btn"}`;
+    const betRaiseBtn = document.getElementById("btn-bet-raise");
+    betRaiseBtn.disabled = !canAct || me.stack <= toCall;
+    betRaiseBtn.innerHTML = `${G.currentBet === 0 ? "베팅" : "레이즈"} <span class="text-[10px] opacity-75 ml-0.5">D</span>`;
     document.getElementById("btn-all-in").disabled = !canAct || me.stack <= 0;
   }
 
@@ -929,22 +982,29 @@
     betVal.textContent = nextVal.toLocaleString();
   }
 
+  function applyPreset(preset) {
+    const me = G.players[0];
+    const slider = document.getElementById("bet-slider");
+    const betVal = document.getElementById("bet-val");
+    const raiseBtn = document.getElementById("btn-bet-raise");
+    if (!slider || !betVal || raiseBtn?.disabled) return;
+
+    const maxT = me.streetBet + me.stack;
+    const minT = Math.min(maxT, G.currentBet + G.minRaise);
+    let target = minT;
+    if (preset === "33") target = G.currentBet + Math.round(G.pot * 0.33);
+    else if (preset === "50") target = G.currentBet + Math.round(G.pot * 0.5);
+    else if (preset === "75") target = G.currentBet + Math.round(G.pot * 0.75);
+    else if (preset === "100") target = G.currentBet + G.pot;
+    target = Math.max(minT, Math.min(maxT, target));
+    slider.value = String(target);
+    betVal.textContent = target.toLocaleString();
+  }
+
   function bindHoldemEvents() {
     if (hub.pageType !== "holdem") return;
     document.querySelectorAll("[data-preset]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const me = G.players[0];
-        const maxT = me.streetBet + me.stack, minT = Math.min(maxT, G.currentBet + G.minRaise);
-        const p = btn.dataset.preset;
-        let target = minT;
-        if (p === "33") target = G.currentBet + Math.round(G.pot * 0.33);
-        else if (p === "50") target = G.currentBet + Math.round(G.pot * 0.5);
-        else if (p === "75") target = G.currentBet + Math.round(G.pot * 0.75);
-        else if (p === "100") target = G.currentBet + G.pot;
-        target = Math.max(minT, Math.min(maxT, target));
-        document.getElementById("bet-slider").value = String(target);
-        document.getElementById("bet-val").textContent = target.toLocaleString();
-      });
+      btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
     });
     document.getElementById("bet-slider")?.addEventListener("input", (e) => {
       document.getElementById("bet-val").textContent = Number(e.target.value).toLocaleString();
@@ -1007,6 +1067,13 @@
       }
 
       if (!canAct) return;
+
+      const presetKeyMap = { "1": "min", "2": "33", "3": "50", "4": "75", "5": "100" };
+      if (presetKeyMap[key]) {
+        e.preventDefault();
+        applyPreset(presetKeyMap[key]);
+        return;
+      }
 
       if (key === "a") {
         e.preventDefault();
@@ -1112,7 +1179,7 @@
         html: `
           <p><strong>9인 텍사스홀덤:</strong> 최후의 1인이 남을 때까지 진행하며, <strong>10핸드마다 블라인드 업</strong>이 적용됩니다.</p>
           <p><strong>포인트 배점(0점 시작 합산):</strong> 1위 <strong>+8</strong> · 2위 +3 · 3위 +1 · 4위 0 · 5위 -1 · 6위 -1 · 7위 -2 · 8위 -3 · 9위 <strong>-4</strong></p>
-          <p><strong>단축키:</strong> A 폴드 · S 체크/콜 · D 레이즈 · F 올인 · R/↑/+ 증가 · E/↓/- 감소 · N/SpaceBar 다음 핸드</p>
+          <p><strong>단축키:</strong> 1~5 프리셋 · A 폴드 · S 체크/콜 · D 레이즈 · F 올인 · E/↓/- 감소 · R/↑/+ 증가 · N/Space 다음 핸드</p>
           <p><strong>전체 랭킹 연동:</strong> 1위 우승만 전체 승수에 합산되며, 승률에는 포함되지 않습니다.</p>
         `
       };
