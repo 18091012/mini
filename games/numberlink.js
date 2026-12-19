@@ -1066,11 +1066,13 @@
     updateLobbyBadge: (snap) => {
       const badge = document.getElementById("badge-numberlink");
       if (!badge) return;
+      const lbl = NL_DIFF[snap?.difficulty]?.label || "6×6";
       if (snap && !snap.gameOver && snap.hasUserInput) {
-        const lbl = NL_DIFF[snap.difficulty]?.label || "6×6";
-        badge.textContent = `진행 중 · ${lbl}`;
+        badge.textContent = `진행 중 (${lbl})`;
+        badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-bold mb-1.5";
       } else {
-        badge.textContent = "6×6 · 8×8 · 10×10";
+        badge.textContent = `새 판 (${lbl})`;
+        badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5";
       }
     }
   });
