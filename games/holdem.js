@@ -33,6 +33,7 @@
     matchId: "",
     matchSettled: false,
     matchStartedAt: 0,
+    hasActed: false,
     handNum: 0,
     blindLevel: 0,
     sb: BLIND_LEVELS[0].sb,
@@ -190,6 +191,7 @@
     G.matchSettled = true;
     G.matchOver = true;
     G.handOver = true;
+    G.hasActed = false;
     G.updatedAt = Date.now();
 
     const placements = computeFinalPlacements(forfeitHero);
@@ -255,6 +257,7 @@
     G.matchId = `hm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     G.matchSettled = false;
     G.matchStartedAt = Date.now();
+    G.hasActed = false;
     G.handNum = 0; G.blindLevel = 0; G.sb = BLIND_LEVELS[0].sb; G.bb = BLIND_LEVELS[0].bb;
     G.levelUpFlash = false; G.dealerIdx = 0; G.transitioning = false; G.matchOver = false;
     G.heroAllInThisHand = false; G.heroAllInStreak = 0; G.heroAllInCount = 0;
@@ -324,6 +327,7 @@
 
   function applyAction(idx, type, targetTotal = null) {
     if (G.handOver || G.transitioning || idx !== G.toAct) return;
+    if (idx === 0) G.hasActed = true;
     const p = G.players[idx];
     const toCall = Math.max(0, G.currentBet - p.streetBet);
 
@@ -793,6 +797,7 @@
       G.matchId = saved.matchId || "";
       G.matchSettled = Boolean(saved.matchSettled);
       G.matchStartedAt = saved.matchStartedAt || Date.now();
+      G.hasActed = Boolean(saved.hasActed);
       G.handNum = saved.handNum || 0;
       G.blindLevel = saved.blindLevel || 0;
       G.sb = BLIND_LEVELS[G.blindLevel]?.sb || 10;
@@ -888,6 +893,7 @@
         matchId: G.matchId,
         matchSettled: G.matchSettled,
         matchStartedAt: G.matchStartedAt,
+        hasActed: G.hasActed,
         handNum: G.handNum,
         blindLevel: G.blindLevel,
         dealerIdx: G.dealerIdx,
@@ -930,11 +936,12 @@
     updateLobbyBadge(saved) {
       const badge = document.getElementById("badge-holdem");
       if (!badge) return;
-      if (saved && !saved.matchOver && saved.handNum > 0) {
+      const isPlaying = Boolean(saved && !saved.matchOver && (saved.hasActed || (saved.handNum || 0) > 1));
+      if (isPlaying) {
         badge.textContent = `진행 중 (핸드#${saved.handNum})`;
         badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-yellow-500/25 text-yellow-300 font-bold mb-1.5";
       } else {
-        badge.textContent = "9-Max · 0pt 시작";
+        badge.textContent = "새 판 (9인)";
         badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5";
       }
     },
