@@ -74,7 +74,7 @@
     players: AI_PROFILES.map((p, i) => ({
       id: i, name: p.name, style: p.style, stack: START_STACK,
       hole: [], streetBet: 0, handBet: 0, folded: false, allIn: false, acted: false,
-      actionType: "", lastAction: "", wonAmount: 0, bestHandRecord: ""
+      actionType: "", lastAction: "", wonAmount: 0, bestHandRecord: "", knockouts: 0
     }))
   };
 
@@ -233,10 +233,24 @@
   function activeContenders() { return G.players.filter((p) => !p.folded); }
   function canActPlayers() { return G.players.filter((p) => !p.folded && !p.allIn); }
 
-  function recordBustedPlayers() {
+  function recordBustedPlayers(killerIds = []) {
+    const newlyBusted = [];
     for (const p of G.players) {
       if (p.stack <= 0 && !G.bustOrder.includes(p.id)) {
         G.bustOrder.push(p.id);
+        newlyBusted.push(p);
+      }
+    }
+    if (newlyBusted.length > 0 && Array.isArray(killerIds) && killerIds.length > 0) {
+      const uniqueKillers = [...new Set(killerIds)];
+      for (const kid of uniqueKillers) {
+        const killer = G.players[kid];
+        if (!killer) continue;
+        for (const busted of newlyBusted) {
+          if (busted.id !== killer.id) {
+            killer.knockouts = (killer.knockouts || 0) + 1;
+          }
+        }
       }
     }
   }
@@ -308,7 +322,8 @@
     const heroPlacement = heroEntry ? heroEntry.placement : 9;
     const elapsedSec = G.matchStartedAt > 0 ? Math.max(1, Math.round((Date.now() - G.matchStartedAt) / 1000)) : 0;
 
-    const heroBestRecord = G.players[0]?.bestHandRecord || G.bestHeroHandRecord || "";
+    const hero = G.players[0];
+    const heroBestRecord = hero?.bestHandRecord || G.bestHeroHandRecord || "";
 
     await hub.insertRecordToSupabase({
       game_type: "holdem",
@@ -317,7 +332,8 @@
       attempts: G.handNum,
       placement: heroPlacement,
       is_win: heroPlacement === 1,
-      clear_seconds: elapsedSec
+      clear_seconds: elapsedSec,
+      knockouts: Number(hero?.knockouts) || 0
     });
 
     const botResults = placements
@@ -327,7 +343,8 @@
         placement: x.placement,
         is_win: x.placement === 1,
         points: POINTS_MAP[x.placement] ?? 0,
-        best_hand: G.players[x.id]?.bestHandRecord || ""
+        best_hand: G.players[x.id]?.bestHandRecord || "",
+        knockouts: Number(G.players[x.id]?.knockouts) || 0
       }));
 
     if (typeof hub.recordBotResults === "function") {
@@ -378,7 +395,7 @@
     G.levelUpFlash = false; G.dealerIdx = 0; G.transitioning = false; G.matchOver = false;
     G.heroAllInThisHand = false; G.heroAllInStreak = 0; G.heroAllInCount = 0;
     G.bustOrder = []; G.bestHeroHandName = ""; G.bestHeroHandRecord = "";
-    G.players.forEach((p) => { p.stack = START_STACK; p.bestHandRecord = ""; });
+    G.players.forEach((p) => { p.stack = START_STACK; p.bestHandRecord = ""; p.knockouts = 0; });
     shuffleBotsForNewMatch();
     startHand(shouldPersist);
   }
@@ -543,7 +560,7 @@
     w.stack += G.pot; w.wonAmount = G.pot;
     G.winnerIds = [winnerId]; G.winnerHandText = `폴드 승리 (+${G.pot})`;
     G.pot = 0; G.status = `${w.name} 폴드 승리`;
-    recordBustedPlayers();
+    recordBustedPlayers([winnerId]);
     render();
     hub.persistActiveBundle();
   }
@@ -588,7 +605,7 @@
     G.winnerIds = [...potWinnerIds];
     G.winnerHandText = summaries.join(" / ");
     G.pot = 0; G.status = `쇼다운: ${G.winnerHandText}`;
-    recordBustedPlayers();
+    recordBustedPlayers(G.winnerIds);
     render();
     const alive = G.players.filter((p) => p.stack > 0);
     if (alive.length <= 1) settleMatch(false);
@@ -762,6 +779,7 @@
           const w = contenders[0];
           if (w) { w.stack += G.pot; w.wonAmount = G.pot; G.winnerIds = [w.id]; G.winnerHandText = `폴드 승리 (+${G.pot})`; }
           G.pot = 0; G.handOver = true; G.street = "SHOWDOWN";
+          recordBustedPlayers(w ? [w.id] : []);
           break;
         }
         const canAct = canActPlayers();
@@ -806,6 +824,7 @@
             G.winnerIds = [...potWinnerIds];
             G.winnerHandText = summaries.join(" / ");
             G.pot = 0; G.handOver = true; G.street = "SHOWDOWN";
+            recordBustedPlayers(G.winnerIds);
             break;
           }
           G.players.forEach((p) => { p.streetBet = 0; p.acted = false; });
@@ -1029,7 +1048,8 @@
           actionType: sp.actionType || "",
           lastAction: sp.lastAction || "",
           wonAmount: Number(sp.wonAmount) || 0,
-          bestHandRecord: sp.bestHandRecord || ""
+          bestHandRecord: sp.bestHandRecord || "",
+          knockouts: Number(sp.knockouts) || 0
         });
       });
 
@@ -1221,7 +1241,8 @@
           actionType: p.actionType,
           lastAction: p.lastAction,
           wonAmount: p.wonAmount,
-          bestHandRecord: p.bestHandRecord
+          bestHandRecord: p.bestHandRecord,
+          knockouts: p.knockouts || 0
         }))
       };
     },
