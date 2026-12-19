@@ -126,7 +126,8 @@
       sorts: [
         { id: "points", label: "포인트 순" },
         { id: "wins", label: "우승 순" },
-        { id: "avg_rank", label: "평균순위 순" }
+        { id: "avg_rank", label: "평균순위 순" },
+        { id: "best_hand", label: "최고 족보 순" }
       ],
       matchFilter: () => true
     }
@@ -1005,8 +1006,8 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = s.id === hubState.rankSort
-        ? "flex-1 py-1 px-1.5 rounded-lg bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 transition whitespace-nowrap text-[10px] sm:text-xs text-center"
-        : "flex-1 py-1 px-1.5 rounded-lg text-zinc-400 hover:text-white border border-transparent transition whitespace-nowrap text-[10px] sm:text-xs text-center";
+        ? "flex-1 py-1 px-1 rounded-lg bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 transition whitespace-nowrap text-[10px] text-center"
+        : "flex-1 py-1 px-1 rounded-lg text-zinc-400 hover:text-white border border-transparent transition whitespace-nowrap text-[10px] text-center";
       btn.textContent = s.label;
       btn.addEventListener("click", () => {
         hubState.rankSort = s.id;
@@ -1088,17 +1089,28 @@
         return a.avgRank - b.avgRank;
       });
 
+      if (hubState.rankSort === "best_hand") {
+        merged.sort((a, b) => {
+          const cmp = cmpHandRecord(b.bestHand, a.bestHand);
+          if (cmp !== 0) return cmp;
+          if (b.points !== a.points) return b.points - a.points;
+          return a.avgRank - b.avgRank;
+        });
+      }
+
       if (merged.length === 0) {
         listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">기록된 랭킹 데이터가 없습니다.</div>';
         return;
       }
 
+      const isBestHandTab = hubState.rankSort === "best_hand";
       listEl.innerHTML = "";
       merged.forEach((p, idx) => {
         const isMe = !p.isBot && p.userId === hubState.currentUser?.id;
         const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
         const ptStr = `${p.points >= 0 ? "+" : ""}${p.points}pt`;
         const avgStr = p.played > 0 ? `${p.avgRank.toFixed(2)}위` : "-";
+        const parsedHand = parseHandRecord(p.bestHand);
 
         let mainText = ptStr;
         let mainColor = p.points >= 0 ? "text-yellow-300" : "text-rose-400";
@@ -1112,9 +1124,13 @@
           mainText = avgStr;
           mainColor = "text-sky-400";
           subText = ptStr;
+        } else if (isBestHandTab) {
+          mainText = parsedHand?.name || "-";
+          mainColor = parsedHand?.name ? "text-amber-300" : "text-zinc-500";
+          subText = ptStr;
         }
 
-        const handBadgeHtml = renderHandCardsBadge(p.bestHand);
+        const handBadgeHtml = isBestHandTab ? renderHandCardsBadge(p.bestHand) : "";
 
         const row = document.createElement("div");
         row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border ${
