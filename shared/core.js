@@ -10,6 +10,17 @@
   const gameModules = {};
 
   const HOLDEM_POINTS_MAP = { 1: 8, 2: 3, 3: 1, 4: 0, 5: -1, 6: -1, 7: -2, 8: -3, 9: -4 };
+  const HOLDEM_HAND_FALLBACK_RANK = {
+    "하이카드": 0,
+    "원페어": 1,
+    "투페어": 2,
+    "트리플": 3,
+    "스트레이트": 4,
+    "플러시": 5,
+    "풀하우스": 6,
+    "포카드": 7,
+    "스트레이트 플러시": 8
+  };
 
   const RANKING_DEFS = {
     word: {
@@ -192,6 +203,50 @@
     return 0;
   }
 
+  function parseHandRecord(raw) {
+    if (!raw || typeof raw !== "string") return null;
+    const parts = raw.split("|");
+    if (parts.length >= 4) {
+      const rank = Number(parts[0]);
+      const tie = parts[1] ? parts[1].split(",").map(Number).filter((n) => !Number.isNaN(n)) : [];
+      const name = parts[2] || "";
+      const cards = parts[3] ? parts[3].split(",").filter(Boolean) : [];
+      return { key: [Number.isNaN(rank) ? -1 : rank, ...tie], name, cards };
+    }
+    const legacyRank = HOLDEM_HAND_FALLBACK_RANK[raw] ?? -1;
+    return { key: [legacyRank], name: raw, cards: [] };
+  }
+
+  function cmpHandRecord(aRaw, bRaw) {
+    const a = parseHandRecord(aRaw);
+    const b = parseHandRecord(bRaw);
+    if (!a && !b) return 0;
+    if (!a) return -1;
+    if (!b) return 1;
+    const len = Math.max(a.key.length, b.key.length);
+    for (let i = 0; i < len; i++) {
+      const av = a.key[i] ?? -1;
+      const bv = b.key[i] ?? -1;
+      if (av !== bv) return av - bv;
+    }
+    return 0;
+  }
+
+  function renderHandCardsBadge(raw) {
+    const parsed = parseHandRecord(raw);
+    if (!parsed || !parsed.name) return "";
+    const cardsHtml = parsed.cards.map((c) => {
+      const red = c.includes("♥") || c.includes("♦");
+      return `<span class="inline-block px-1 py-0.5 rounded bg-white text-[10px] font-black leading-none ${red ? "text-red-600" : "text-zinc-900"}">${c}</span>`;
+    }).join("");
+    return `
+      <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+        <span class="text-[10px] font-bold text-amber-300">최고 ${parsed.name}</span>
+        <span class="inline-flex items-center gap-0.5">${cardsHtml}</span>
+      </div>
+    `;
+  }
+
   function showToast(msg, duration = 2000) {
     const wrap = document.getElementById("toast-container");
     if (!wrap) return;
@@ -285,7 +340,7 @@
     }
     const { data: botData } = await sb
       .from("bot_stats")
-      .select("game_type, bot_id, played, wins, rank_sum, points")
+      .select("game_type, bot_id, played, wins, rank_sum, points, best_hand")
       .eq("game_type", gameType);
     if (Array.isArray(botData)) {
       hubState.cachedBotStats[gameType] = botData;
@@ -314,7 +369,7 @@
 
       const { data: botData, error: botError } = await sb
         .from("bot_stats")
-        .select("game_type, bot_id, played, wins, rank_sum, points")
+        .select("game_type, bot_id, played, wins, rank_sum, points, best_hand")
         .eq("game_type", "holdem");
       if (botError) {
         console.warn("bot_stats 조회 실패:", botError.message);
@@ -578,9 +633,13 @@
       const avgRank = played > 0 ? (rankSum / played).toFixed(2) : "-";
 
       const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0 };
+      let bestHandRaw = "";
       for (const r of records) {
         const pl = Number(r.placement);
         if (counts[pl] !== undefined) counts[pl] += 1;
+        if (r.target_word && cmpHandRecord(r.target_word, bestHandRaw) > 0) {
+          bestHandRaw = r.target_word;
+        }
       }
 
       if (titleEl) titleEl.textContent = "텍사스홀덤 전적 및 랭킹";
@@ -592,20 +651,24 @@
       document.getElementById("st-metric4-lbl").textContent = "총 판수";
       document.getElementById("st-metric4").textContent = `${played}전`;
 
-      subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
+      const bestHandHtml = renderHandCardsBadge(bestHandRaw);
+      subCards.className = "space-y-2 mb-3 text-xs";
       subCards.innerHTML = `
-        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
-          <div class="font-black text-yellow-300 mb-1">1·2·3위</div>
-          <div class="text-white font-bold">${counts[1]} / ${counts[2]} / ${counts[3]}</div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+            <div class="font-black text-yellow-300 mb-1">1·2·3위</div>
+            <div class="text-white font-bold">${counts[1]} / ${counts[2]} / ${counts[3]}</div>
+          </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+            <div class="font-black text-zinc-300 mb-1">4·5·6위</div>
+            <div class="text-white font-bold">${counts[4]} / ${counts[5]} / ${counts[6]}</div>
+          </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+            <div class="font-black text-rose-400 mb-1">7·8·9위</div>
+            <div class="text-white font-bold">${counts[7]} / ${counts[8]} / ${counts[9]}</div>
+          </div>
         </div>
-        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
-          <div class="font-black text-zinc-300 mb-1">4·5·6위</div>
-          <div class="text-white font-bold">${counts[4]} / ${counts[5]} / ${counts[6]}</div>
-        </div>
-        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
-          <div class="font-black text-rose-400 mb-1">7·8·9위</div>
-          <div class="text-white font-bold">${counts[7]} / ${counts[8]} / ${counts[9]}</div>
-        </div>
+        ${bestHandHtml ? `<div class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2">${bestHandHtml}</div>` : ""}
       `;
       return;
     }
@@ -977,7 +1040,8 @@
             played: 0,
             wins: 0,
             rankSum: 0,
-            points: 0
+            points: 0,
+            bestHand: ""
           });
         }
         const e = uMap.get(uid);
@@ -987,6 +1051,9 @@
         if (r.is_win || pl === 1) e.wins += 1;
         e.rankSum += pl;
         e.points += (HOLDEM_POINTS_MAP[pl] ?? 0);
+        if (r.target_word && cmpHandRecord(r.target_word, e.bestHand) > 0) {
+          e.bestHand = r.target_word;
+        }
       }
 
       const botRows = (hubState.cachedBotStats.holdem || []).map((b) => ({
@@ -996,7 +1063,8 @@
         played: Number(b.played) || 0,
         wins: Number(b.wins) || 0,
         rankSum: Number(b.rank_sum) || 0,
-        points: Number(b.points) || 0
+        points: Number(b.points) || 0,
+        bestHand: b.best_hand || ""
       }));
 
       const merged = [...Array.from(uMap.values()), ...botRows].map((it) => ({
@@ -1046,6 +1114,8 @@
           subText = ptStr;
         }
 
+        const handBadgeHtml = renderHandCardsBadge(p.bestHand);
+
         const row = document.createElement("div");
         row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border ${
           isMe ? "bg-emerald-950/35 border-emerald-600/50" : "bg-zinc-950 border-zinc-800"
@@ -1053,13 +1123,14 @@
         row.innerHTML = `
           <div class="flex items-center gap-2.5 min-w-0">
             <span class="font-black text-sm w-7 text-center shrink-0">${medal}</span>
-            <div class="truncate">
+            <div class="min-w-0">
               <div class="font-extrabold text-white truncate flex items-center gap-1.5">
                 <span>${p.name}</span>
                 ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ""}
                 ${p.isBot ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 font-bold">BOT</span>' : ""}
               </div>
               <div class="text-[11px] text-zinc-400">${p.played}전 ${p.wins}우승 · 평균 ${avgStr}</div>
+              ${handBadgeHtml}
             </div>
           </div>
           <div class="text-right shrink-0">
@@ -1256,7 +1327,7 @@
     if (gType === "holdem") {
       const { data: botData, error: botError } = await sb
         .from("bot_stats")
-        .select("game_type, bot_id, played, wins, rank_sum, points")
+        .select("game_type, bot_id, played, wins, rank_sum, points, best_hand")
         .eq("game_type", "holdem");
       if (botError) {
         console.warn("bot_stats 조회 실패:", botError.message);
