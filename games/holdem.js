@@ -641,21 +641,27 @@
     const allCards = [...hole, ...board];
     const flushDraw = [0, 1, 2, 3].some((s) => { const sc = allCards.filter((c) => c.s === s); return sc.length >= 4 && sc.some((c) => holeKeys.has(c.key)); });
     const boardMax = Math.max(...board.map((c) => c.r));
+
     if (r >= 6 && holeUsed >= 1) return { bucket: "MONSTER", strength: 0.96, hasBlocker };
     if ((r === 5 || r === 4) && holeUsed >= 1) return { bucket: "MONSTER", strength: 0.91, hasBlocker };
     if (r === 3 && holeUsed >= 1) return { bucket: holeUsed >= 2 ? "MONSTER" : "STRONG", strength: holeUsed >= 2 ? 0.93 : 0.84, hasBlocker };
     if (r === 2 && holeUsed >= 1) return { bucket: holeUsed >= 2 ? "STRONG" : "CATCHER", strength: holeUsed >= 2 ? 0.82 : 0.66, hasBlocker };
-    if (r === 1 && holeUsed >= 1) { const isTop = ev.tie[0] >= boardMax; return { bucket: isTop ? "STRONG" : "CATCHER", strength: isTop ? 0.69 : 0.48, hasBlocker }; }
-    if (flushDraw) return { bucket: "DRAW", strength: 0.52, hasBlocker };
-    return { bucket: "AIR", strength: 0.18, hasBlocker };
+    if (r === 1) {
+      // 보드 페어만 있고 홀카드 관여가 없으면 실질적 노페어(AIR)로 취급
+      if (holeUsed === 0) return { bucket: "AIR", strength: 0.16, hasBlocker };
+      const isTop = ev.tie[0] >= boardMax;
+      return { bucket: isTop ? "STRONG" : "CATCHER", strength: isTop ? 0.69 : 0.46, hasBlocker };
+    }
+    if (flushDraw) return { bucket: "DRAW", strength: 0.50, hasBlocker };
+    return { bucket: "AIR", strength: 0.16, hasBlocker };
   }
 
   function getBotStyleMods(style) {
     switch (style) {
-      case "LAG": return { aggro: 0.12, callBoost: 0.06, bluffBoost: 0.08 };
+      case "LAG": return { aggro: 0.08, callBoost: 0.04, bluffBoost: 0.05 };
       case "TAG": return { aggro: -0.06, callBoost: -0.08, bluffBoost: -0.04 };
-      case "BLUFF": return { aggro: 0.08, callBoost: 0.0, bluffBoost: 0.14 };
-      case "CALL": return { aggro: -0.08, callBoost: 0.14, bluffBoost: -0.05 };
+      case "BLUFF": return { aggro: 0.05, callBoost: 0.0, bluffBoost: 0.08 };
+      case "CALL": return { aggro: -0.08, callBoost: 0.06, bluffBoost: -0.05 };
       default: return { aggro: 0.0, callBoost: 0.0, bluffBoost: 0.0 };
     }
   }
@@ -678,38 +684,38 @@
 
   function gtoCallFrequency(toCall, pot, heroAllInRate, bucket, styleMods, isShortStack) {
     const mdf = 1 / (1 + (toCall / Math.max(1, pot)));
-    const shortBoost = isShortStack ? 0.14 : 0;
-    const exploitBoost = Math.min(0.34, Math.max(0, heroAllInRate - 0.25) * 0.68 + G.heroAllInStreak * 0.08);
+    const cappedCallBoost = Math.min(0.06, Math.max(-0.10, styleMods.callBoost));
+    const exploitBoost = Math.min(0.16, Math.max(0, heroAllInRate - 0.35) * 0.36 + G.heroAllInStreak * 0.03);
     if (bucket === "MONSTER") return 1.0;
-    if (bucket === "STRONG") return Math.min(0.97, mdf + 0.25 + exploitBoost + styleMods.callBoost + shortBoost);
-    if (bucket === "CATCHER") return Math.min(0.82, mdf * 0.65 + exploitBoost + styleMods.callBoost + shortBoost);
-    if (bucket === "DRAW") return Math.min(0.55, mdf * 0.35 + exploitBoost * 0.5 + styleMods.callBoost + shortBoost * 0.7);
-    return isShortStack ? Math.max(0, 0.08 + styleMods.callBoost) : 0.0;
+    if (bucket === "STRONG") return Math.min(0.88, mdf * 0.85 + 0.12 + exploitBoost + cappedCallBoost);
+    if (bucket === "CATCHER") return Math.min(0.45, mdf * 0.40 + exploitBoost * 0.5 + cappedCallBoost);
+    if (bucket === "DRAW") return isShortStack ? Math.min(0.30, mdf * 0.28) : 0.12;
+    return 0.0;
   }
 
   function decideGtoAction(p, info, toCall, pot, heroAllInRate) {
     const roll = Math.random();
     const styleMods = getBotStyleMods(p.style);
     const bbLeft = p.stack / Math.max(1, G.bb);
-    const isShortStack = bbLeft <= 12;
+    const isShortStack = bbLeft <= 10;
     const posMod = G.street === "PREFLOP" ? getPreflopPositionMod(p.id) : 0.0;
     const effStrength = info.strength + posMod;
 
     if (toCall === 0) {
-      if (isShortStack && (info.bucket === "MONSTER" || info.bucket === "STRONG" || (info.bucket === "CATCHER" && roll < 0.45 + styleMods.aggro + posMod))) {
+      if (isShortStack && (info.bucket === "MONSTER" || (info.bucket === "STRONG" && info.strength >= 0.82))) {
         return { type: "raise", target: p.streetBet + p.stack };
       }
       if (info.bucket === "MONSTER" && roll < 0.36) return { type: "call" };
       if (info.bucket === "STRONG" && roll < 0.52 - styleMods.aggro - posMod) return { type: "call" };
       if (info.bucket === "CATCHER" && roll < 0.74 - styleMods.aggro - posMod) return { type: "call" };
-      if (info.bucket === "DRAW" && roll < Math.max(0.12, 0.32 + styleMods.aggro + posMod)) {
-        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 0.6)) };
+      if (info.bucket === "DRAW" && roll < Math.max(0.10, 0.28 + styleMods.aggro + posMod)) {
+        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 0.55)) };
       }
-      if (roll < Math.max(0.03, 0.10 + styleMods.bluffBoost + Math.max(0, posMod)) && info.hasBlocker) {
-        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 0.8)) };
+      if (roll < Math.max(0.02, 0.07 + styleMods.bluffBoost + Math.max(0, posMod)) && info.hasBlocker) {
+        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 0.7)) };
       }
       if (info.bucket === "MONSTER" || info.bucket === "STRONG") {
-        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * (roll < 0.5 ? 0.42 : 0.75))) };
+        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * (roll < 0.5 ? 0.42 : 0.70))) };
       }
       return { type: "call" };
     }
@@ -717,21 +723,21 @@
     const isAllInFacing = G.players.some((x) => x.id !== p.id && !x.folded && x.allIn) || toCall >= p.stack * 0.8;
     if (isAllInFacing) {
       const callFreq = gtoCallFrequency(toCall, pot, heroAllInRate, info.bucket, styleMods, isShortStack);
-      if (info.bucket === "MONSTER" && p.stack > toCall && roll < 0.38) return { type: "raise", target: p.streetBet + p.stack };
+      if (info.bucket === "MONSTER" && p.stack > toCall && roll < 0.25) return { type: "raise", target: p.streetBet + p.stack };
       return roll < callFreq ? { type: "call" } : { type: "fold" };
     }
 
-    if (isShortStack && (info.bucket === "MONSTER" || info.bucket === "STRONG" || (info.bucket === "DRAW" && roll < 0.55 + styleMods.aggro + posMod))) {
+    if (isShortStack && info.bucket === "MONSTER") {
       return { type: "raise", target: p.streetBet + p.stack };
     }
 
-    if ((info.bucket === "MONSTER" || (info.bucket === "DRAW" && info.hasBlocker)) && p.stack > toCall * 2 && roll < Math.max(0.10, 0.24 + styleMods.aggro + posMod)) {
-      return { type: "raise", target: G.currentBet + Math.max(G.minRaise, Math.round(pot * 0.75)) };
+    if ((info.bucket === "MONSTER" || (info.bucket === "DRAW" && info.hasBlocker)) && p.stack > toCall * 2.5 && roll < Math.max(0.08, 0.18 + styleMods.aggro + posMod)) {
+      return { type: "raise", target: G.currentBet + Math.max(G.minRaise, Math.round(pot * 0.65)) };
     }
 
     const potOdds = toCall / (pot + toCall);
-    const shortCallBonus = isShortStack ? 0.12 : 0;
-    if (effStrength >= potOdds + 0.10 - styleMods.callBoost - shortCallBonus || (info.bucket === "CATCHER" && roll < 0.55 + heroAllInRate * 0.3 + styleMods.callBoost + shortCallBonus + posMod)) {
+    const shortCallBonus = isShortStack ? 0.06 : 0;
+    if (effStrength >= potOdds + 0.12 - styleMods.callBoost - shortCallBonus || (info.bucket === "CATCHER" && potOdds <= 0.35 && roll < 0.42 + heroAllInRate * 0.15 + styleMods.callBoost + posMod)) {
       return { type: "call" };
     }
     return { type: "fold" };
