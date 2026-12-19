@@ -1,0 +1,878 @@
+(function () {
+  const hub = window.GameHub;
+  if (!hub) return;
+
+  const POINTS_MAP = hub.HOLDEM_POINTS_MAP || { 1: 8, 2: 3, 3: 1, 4: 0, 5: -1, 6: -1, 7: -2, 8: -3, 9: -4 };
+
+  const SEAT_COUNT = 9;
+  const RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
+  const SUITS = ["♠", "♥", "♦", "♣"];
+  const POS_NAMES_9 = ["BTN", "SB", "BB", "UTG", "UTG+1", "LJ", "HJ", "CO", "MP"];
+  const AI_PROFILES = [
+    { name: "YOU", style: "human" },
+    { name: "BOT-1", style: "GTO" },
+    { name: "BOT-2", style: "LAG" },
+    { name: "BOT-3", style: "TAG" },
+    { name: "BOT-4", style: "GTO" },
+    { name: "BOT-5", style: "BLUFF" },
+    { name: "BOT-6", style: "LAG" },
+    { name: "BOT-7", style: "CALL" },
+    { name: "BOT-8", style: "GTO" }
+  ];
+
+  const HANDS_PER_LEVEL = 10;
+  const BLIND_LEVELS = [
+    { sb: 10, bb: 20 }, { sb: 15, bb: 30 }, { sb: 25, bb: 50 }, { sb: 40, bb: 80 },
+    { sb: 60, bb: 120 }, { sb: 100, bb: 200 }, { sb: 150, bb: 300 }, { sb: 200, bb: 400 }
+  ];
+  const START_STACK = 1500;
+
+  const seatCssClass = ["seat-0", "seat-1", "seat-2", "seat-3", "seat-4", "seat-5", "seat-6", "seat-7", "seat-8"];
+
+  const G = {
+    matchId: "",
+    matchSettled: false,
+    matchStartedAt: 0,
+    handNum: 0,
+    blindLevel: 0,
+    sb: BLIND_LEVELS[0].sb,
+    bb: BLIND_LEVELS[0].bb,
+    levelUpFlash: false,
+    dealerIdx: 0,
+    street: "PREFLOP",
+    transitioning: false,
+    deck: [],
+    board: [],
+    pot: 0,
+    sidePots: [],
+    currentBet: 0,
+    minRaise: BLIND_LEVELS[0].bb,
+    toAct: -1,
+    handOver: false,
+    matchOver: false,
+    winnerIds: [],
+    winnerHandText: "",
+    bestHeroHandName: "",
+    highlightKeys: new Set(),
+    status: "",
+    heroAllInThisHand: false,
+    heroAllInStreak: 0,
+    heroAllInCount: 0,
+    bustOrder: [],
+    updatedAt: 0,
+    players: AI_PROFILES.map((p, i) => ({
+      id: i, name: p.name, style: p.style, stack: START_STACK,
+      hole: [], streetBet: 0, handBet: 0, folded: false, allIn: false, acted: false,
+      actionType: "", lastAction: "", wonAmount: 0
+    }))
+  };
+
+  function createDeck() {
+    const d = [];
+    for (let r = 0; r < 13; r++) for (let s = 0; s < 4; s++) d.push({ r, s, rank: RANKS[r], suit: SUITS[s], key: `${r}-${s}` });
+    for (let i = d.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [d[i], d[j]] = [d[j], d[i]];
+    }
+    return d;
+  }
+
+  function eval5(cards) {
+    const rs = cards.map((c) => c.r).sort((a, b) => b - a);
+    const ss = cards.map((c) => c.s);
+    const flush = ss.every((s) => s === ss[0]);
+    const uniq = [...new Set(rs)];
+    let straightHigh = -1;
+    if (uniq.length === 5) {
+      if (uniq[0] - uniq[4] === 4) straightHigh = uniq[0];
+      else if (uniq[0] === 12 && uniq[1] === 3 && uniq[4] === 0) straightHigh = 3;
+    }
+    const map = new Map();
+    for (const r of rs) map.set(r, (map.get(r) || 0) + 1);
+    const groups = [...map.entries()].sort((a, b) => (b[1] - a[1]) || (b[0] - a[0]));
+    const cnts = groups.map((g) => g[1]);
+    const gr = groups.map((g) => g[0]);
+    if (flush && straightHigh !== -1) return { rank: 8, name: "스트레이트 플러시", tie: [straightHigh], cards };
+    if (cnts[0] === 4) return { rank: 7, name: "포카드", tie: gr, cards };
+    if (cnts[0] === 3 && cnts[1] === 2) return { rank: 6, name: "풀하우스", tie: gr, cards };
+    if (flush) return { rank: 5, name: "플러시", tie: rs, cards };
+    if (straightHigh !== -1) return { rank: 4, name: "스트레이트", tie: [straightHigh], cards };
+    if (cnts[0] === 3) return { rank: 3, name: "트리플", tie: gr, cards };
+    if (cnts[0] === 2 && cnts[1] === 2) return { rank: 2, name: "투페어", tie: gr, cards };
+    if (cnts[0] === 2) return { rank: 1, name: "원페어", tie: gr, cards };
+    return { rank: 0, name: "하이카드", tie: rs, cards };
+  }
+
+  function cmpHand(a, b) {
+    if (a.rank !== b.rank) return a.rank - b.rank;
+    const len = Math.min(a.tie.length, b.tie.length);
+    for (let i = 0; i < len; i++) if (a.tie[i] !== b.tie[i]) return a.tie[i] - b.tie[i];
+    return 0;
+  }
+
+  function evalBest(cards) {
+    if (!cards || cards.length < 5) return null;
+    let best = null;
+    const n = cards.length;
+    for (let a = 0; a < n - 4; a++)
+      for (let b = a + 1; b < n - 3; b++)
+        for (let c = b + 1; c < n - 2; c++)
+          for (let d = c + 1; d < n - 1; d++)
+            for (let e = d + 1; e < n; e++) {
+              const ev = eval5([cards[a], cards[b], cards[c], cards[d], cards[e]]);
+              if (!best || cmpHand(ev, best) > 0) best = ev;
+            }
+    return best;
+  }
+
+  function getDisplayHandText(hole, board) {
+    if (!hole || hole.length < 2) return "";
+    if (board.length >= 3) {
+      const ev = evalBest([...hole, ...board]);
+      if (ev) return ev.rank === 0 ? `${RANKS[ev.tie[0]]}하이` : ev.name;
+    }
+    if (hole[0].r === hole[1].r) return `원페어(${hole[0].rank})`;
+    return `${hole[0].r > hole[1].r ? hole[0].rank : hole[1].rank}하이`;
+  }
+
+  function nextSeat(from, pred) {
+    const n = G.players.length;
+    for (let step = 1; step <= n; step++) {
+      const idx = (from + step) % n;
+      if (pred(G.players[idx])) return idx;
+    }
+    return -1;
+  }
+
+  function activeContenders() { return G.players.filter((p) => !p.folded); }
+  function canActPlayers() { return G.players.filter((p) => !p.folded && !p.allIn); }
+
+  function recordBustedPlayers() {
+    for (const p of G.players) {
+      if (p.stack <= 0 && !G.bustOrder.includes(p.id)) {
+        G.bustOrder.push(p.id);
+      }
+    }
+  }
+
+  function computeFinalPlacements(forfeitHero = false) {
+    const alive = G.players.filter((p) => p.stack > 0);
+    if (forfeitHero) {
+      const others = G.players.filter((p) => p.id !== 0).sort((a, b) => b.stack - a.stack);
+      const out = [{ id: 0, name: "YOU", placement: 9 }];
+      others.forEach((p, idx) => out.push({ id: p.id, name: p.name, placement: idx + 1 }));
+      return out;
+    }
+    const ranked = [
+      ...alive.sort((a, b) => b.stack - a.stack).map((p) => p.id),
+      ...[...G.bustOrder].reverse()
+    ];
+    const uniq = [...new Set([...ranked, ...G.players.map((p) => p.id)])];
+    return uniq.map((id, idx) => ({ id, name: G.players[id].name, placement: idx + 1 }));
+  }
+
+  async function settleMatch(forfeitHero = false) {
+    if (G.matchSettled) return;
+    G.matchSettled = true;
+    G.matchOver = true;
+    G.handOver = true;
+    G.updatedAt = Date.now();
+
+    const placements = computeFinalPlacements(forfeitHero);
+    const heroEntry = placements.find((x) => x.id === 0);
+    const heroPlacement = heroEntry ? heroEntry.placement : 9;
+    const elapsedSec = G.matchStartedAt > 0 ? Math.max(1, Math.round((Date.now() - G.matchStartedAt) / 1000)) : 0;
+
+    await hub.insertRecordToSupabase({
+      game_type: "holdem",
+      mode: "9max",
+      target_word: G.bestHeroHandName || "",
+      attempts: G.handNum,
+      placement: heroPlacement,
+      is_win: heroPlacement === 1,
+      clear_seconds: elapsedSec
+    });
+
+    const botResults = placements
+      .filter((x) => x.id !== 0)
+      .map((x) => ({
+        bot_id: x.name,
+        placement: x.placement,
+        is_win: x.placement === 1,
+        points: POINTS_MAP[x.placement] ?? 0
+      }));
+
+    if (typeof hub.recordBotResults === "function") {
+      await hub.recordBotResults("holdem", botResults);
+    }
+
+    const pt = POINTS_MAP[heroPlacement] ?? 0;
+    hub.showToast(`매치 종료! ${heroPlacement}위 (${pt >= 0 ? "+" : ""}${pt}pt)`, 3000);
+    await hub.persistActiveBundle();
+  }
+
+  function updateBlindsForHand(nextHandNum) {
+    const newLevel = Math.min(BLIND_LEVELS.length - 1, Math.floor((nextHandNum - 1) / HANDS_PER_LEVEL));
+    const leveledUp = nextHandNum > 1 && newLevel > G.blindLevel;
+    G.blindLevel = newLevel;
+    G.sb = BLIND_LEVELS[newLevel].sb;
+    G.bb = BLIND_LEVELS[newLevel].bb;
+    G.levelUpFlash = leveledUp;
+    if (leveledUp) {
+      setTimeout(() => {
+        G.levelUpFlash = false;
+        const el = document.getElementById("table-blinds");
+        if (el) el.classList.remove("level-up");
+      }, 1800);
+    }
+  }
+
+  function postBlind(idx, amt) {
+    const p = G.players[idx];
+    const pay = Math.min(p.stack, amt);
+    p.stack -= pay; p.streetBet += pay; p.handBet += pay; G.pot += pay;
+    if (p.stack === 0) p.allIn = true;
+    p.actionType = "call";
+    p.lastAction = amt === G.sb ? `SB ${pay}` : `BB ${pay}`;
+    return pay;
+  }
+
+  function resetMatch(shouldPersist = true) {
+    G.matchId = `hm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    G.matchSettled = false;
+    G.matchStartedAt = Date.now();
+    G.handNum = 0; G.blindLevel = 0; G.sb = BLIND_LEVELS[0].sb; G.bb = BLIND_LEVELS[0].bb;
+    G.levelUpFlash = false; G.dealerIdx = 0; G.transitioning = false; G.matchOver = false;
+    G.heroAllInThisHand = false; G.heroAllInStreak = 0; G.heroAllInCount = 0;
+    G.bustOrder = []; G.bestHeroHandName = "";
+    G.players.forEach((p) => { p.stack = START_STACK; });
+    startHand(shouldPersist);
+  }
+
+  function startHand(shouldPersist = true) {
+    recordBustedPlayers();
+    const alive = G.players.filter((p) => p.stack > 0);
+    if (alive.length <= 1) {
+      const champ = alive[0] || G.players[0];
+      G.handOver = true; G.matchOver = true;
+      G.status = `매치 종료 — ${champ.name} 우승`;
+      render();
+      settleMatch(false);
+      return;
+    }
+    if (G.handNum > 0) G.heroAllInStreak = G.heroAllInThisHand ? G.heroAllInStreak + 1 : Math.max(0, G.heroAllInStreak - 1);
+    G.heroAllInThisHand = false;
+    G.handNum += 1;
+    updateBlindsForHand(G.handNum);
+    if (G.handNum > 1) G.dealerIdx = nextSeat(G.dealerIdx, (p) => p.stack > 0);
+
+    G.deck = createDeck(); G.board = []; G.pot = 0; G.sidePots = [];
+    G.currentBet = 0; G.minRaise = G.bb; G.street = "PREFLOP"; G.handOver = false; G.transitioning = false;
+    G.winnerIds = []; G.winnerHandText = ""; G.highlightKeys.clear(); G.updatedAt = Date.now();
+
+    G.players.forEach((p) => {
+      p.hole = p.stack > 0 ? [G.deck.pop(), G.deck.pop()] : [];
+      p.streetBet = 0; p.handBet = 0; p.folded = p.stack <= 0; p.allIn = false; p.acted = false;
+      p.actionType = p.folded ? "fold" : ""; p.lastAction = p.folded ? "OUT" : ""; p.wonAmount = 0;
+    });
+
+    const sbIdx = nextSeat(G.dealerIdx, (p) => !p.folded);
+    const bbIdx = nextSeat(sbIdx, (p) => !p.folded);
+    const sbPaid = postBlind(sbIdx, G.sb);
+    const bbPaid = postBlind(bbIdx, G.bb);
+    G.currentBet = Math.max(sbPaid, bbPaid);
+    G.toAct = nextSeat(bbIdx, (p) => !p.folded && !p.allIn);
+
+    const handsLeft = HANDS_PER_LEVEL - ((G.handNum - 1) % HANDS_PER_LEVEL);
+    G.status = G.levelUpFlash ? `블라인드 업! ${G.sb}/${G.bb} (다음 ${handsLeft}핸드)` : `핸드#${G.handNum} · 다음 업 ${handsLeft}핸드`;
+    render();
+    if (shouldPersist) hub.persistActiveBundle();
+    scheduleAiIfNeeded();
+  }
+
+  function computeSidePots() {
+    const contribs = G.players.filter((p) => p.handBet > 0).map((p) => ({ id: p.id, amt: p.handBet, folded: p.folded }));
+    const levels = [...new Set(contribs.map((c) => c.amt))].sort((a, b) => a - b);
+    const pots = [];
+    let prev = 0;
+    for (const lvl of levels) {
+      if (lvl - prev <= 0) continue;
+      let potAmt = 0; const eligible = [];
+      for (const c of contribs) {
+        potAmt += Math.max(0, Math.min(c.amt, lvl) - prev);
+        if (!c.folded && c.amt >= lvl) eligible.push(c.id);
+      }
+      if (potAmt > 0) pots.push({ amount: potAmt, eligible: eligible.length ? eligible : contribs.filter((x) => !x.folded).map((x) => x.id) });
+      prev = lvl;
+    }
+    return pots;
+  }
+
+  function applyAction(idx, type, targetTotal = null) {
+    if (G.handOver || G.transitioning || idx !== G.toAct) return;
+    const p = G.players[idx];
+    const toCall = Math.max(0, G.currentBet - p.streetBet);
+
+    if (type === "fold") {
+      p.folded = true; p.acted = true; p.actionType = "fold"; p.lastAction = "폴드";
+      const rem = activeContenders();
+      if (rem.length === 1) { finishByFold(rem[0].id); return; }
+    } else if (type === "call") {
+      const pay = Math.min(p.stack, toCall);
+      p.stack -= pay; p.streetBet += pay; p.handBet += pay; G.pot += pay;
+      if (p.stack === 0) p.allIn = true;
+      p.acted = true;
+      if (toCall === 0) { p.actionType = "check"; p.lastAction = "체크"; }
+      else if (p.allIn) { p.actionType = "allin"; p.lastAction = `올인 ${p.streetBet}`; }
+      else { p.actionType = "call"; p.lastAction = `콜 ${pay}`; }
+    } else if (type === "raise") {
+      const minTarget = G.currentBet + G.minRaise;
+      const maxTarget = p.streetBet + p.stack;
+      const finalBet = Math.min(maxTarget, Math.max(G.currentBet + 1, targetTotal || minTarget));
+      const diff = Math.max(0, finalBet - p.streetBet);
+      const delta = finalBet - G.currentBet;
+      p.stack -= diff; p.streetBet = finalBet; p.handBet += diff; G.pot += diff;
+      if (p.stack === 0) p.allIn = true;
+      if (idx === 0 && p.allIn && !G.heroAllInThisHand) { G.heroAllInThisHand = true; G.heroAllInCount += 1; }
+      if (delta > 0) {
+        if (delta >= G.minRaise) G.minRaise = delta;
+        G.currentBet = finalBet;
+        G.players.forEach((other) => { if (other.id !== idx && !other.folded && !other.allIn) other.acted = false; });
+        p.acted = true;
+        if (p.allIn) { p.actionType = "allin"; p.lastAction = `올인 ${finalBet}`; }
+        else { p.actionType = "raise"; p.lastAction = `레이즈 ${finalBet}`; }
+      } else {
+        p.acted = true; p.actionType = "allin"; p.lastAction = `올인 ${finalBet}`;
+      }
+    }
+    stepTurnOrStreet(idx);
+  }
+
+  function queueNextStreetWithGrace(isAllInRunout) {
+    G.transitioning = true; G.toAct = -1;
+    G.status = `${G.street} 종료 · 다음 단계 이동 중`;
+    render();
+    setTimeout(() => {
+      G.transitioning = false;
+      if (G.handOver) return;
+      if (isAllInRunout) runOutShowdown();
+      else nextStreet();
+    }, 650);
+  }
+
+  function stepTurnOrStreet(lastIdx) {
+    const canAct = canActPlayers();
+    if (canAct.every((p) => p.acted && p.streetBet === G.currentBet)) {
+      queueNextStreetWithGrace(canAct.length <= 1);
+      return;
+    }
+    const nextIdx = nextSeat(lastIdx, (p) => !p.folded && !p.allIn && (!p.acted || p.streetBet < G.currentBet));
+    G.toAct = nextIdx;
+    if (nextIdx === -1) { queueNextStreetWithGrace(true); return; }
+    G.status = `${G.players[nextIdx].name} 차례`;
+    render(); scheduleAiIfNeeded();
+  }
+
+  function nextStreet() {
+    G.players.forEach((p) => { p.streetBet = 0; p.acted = false; if (!p.folded && !p.allIn) { p.actionType = ""; p.lastAction = ""; } });
+    G.currentBet = 0; G.minRaise = G.bb;
+    if (G.street === "PREFLOP") { G.street = "FLOP"; G.board.push(G.deck.pop(), G.deck.pop(), G.deck.pop()); }
+    else if (G.street === "FLOP") { G.street = "TURN"; G.board.push(G.deck.pop()); }
+    else if (G.street === "TURN") { G.street = "RIVER"; G.board.push(G.deck.pop()); }
+    else { doShowdown(); return; }
+    G.toAct = nextSeat(G.dealerIdx, (p) => !p.folded && !p.allIn);
+    if (G.toAct === -1) { runOutShowdown(); return; }
+    G.status = `${G.street} · ${G.players[G.toAct].name} 차례`;
+    render(); scheduleAiIfNeeded();
+  }
+
+  function runOutShowdown() {
+    while (G.board.length < 5) G.board.push(G.deck.pop());
+    G.street = "SHOWDOWN"; doShowdown();
+  }
+
+  function finishByFold(winnerId) {
+    G.handOver = true; G.street = "SHOWDOWN";
+    const w = G.players[winnerId];
+    w.stack += G.pot; w.wonAmount = G.pot;
+    G.winnerIds = [winnerId]; G.winnerHandText = `폴드 승리 (+${G.pot})`;
+    G.pot = 0; G.status = `${w.name} 폴드 승리`;
+    recordBustedPlayers();
+    render();
+    hub.persistActiveBundle();
+  }
+
+  function doShowdown() {
+    G.handOver = true; G.street = "SHOWDOWN";
+    const pots = computeSidePots();
+    G.sidePots = pots;
+    const evalMap = new Map();
+    for (const p of G.players) {
+      if (!p.folded && p.hole.length === 2) {
+        const ev = evalBest([...p.hole, ...G.board]);
+        evalMap.set(p.id, ev);
+        if (p.id === 0 && ev) G.bestHeroHandName = ev.name;
+      }
+    }
+
+    const summaries = [];
+    for (const pot of pots) {
+      let bestEv = null; let winners = [];
+      for (const id of pot.eligible) {
+        const ev = evalMap.get(id); if (!ev) continue;
+        if (!bestEv || cmpHand(ev, bestEv) > 0) { bestEv = ev; winners = [id]; }
+        else if (cmpHand(ev, bestEv) === 0) winners.push(id);
+      }
+      if (!winners.length) continue;
+      const share = Math.floor(pot.amount / winners.length);
+      let rem = pot.amount - share * winners.length;
+      for (const wid of winners) {
+        const gain = share + (rem > 0 ? 1 : 0);
+        if (rem > 0) rem--;
+        G.players[wid].stack += gain; G.players[wid].wonAmount += gain;
+      }
+      if (bestEv) {
+        bestEv.cards.forEach((c) => G.highlightKeys.add(c.key));
+        summaries.push(`${winners.map((id) => G.players[id].name).join(",")} (${bestEv.name}·${pot.amount})`);
+      }
+    }
+
+    const maxWon = Math.max(0, ...G.players.map((p) => p.wonAmount));
+    G.winnerIds = maxWon > 0 ? G.players.filter((p) => p.wonAmount === maxWon).map((p) => p.id) : [];
+    G.winnerHandText = summaries.join(" / ");
+    G.pot = 0; G.status = `쇼다운: ${G.winnerHandText}`;
+    recordBustedPlayers();
+    render();
+    const alive = G.players.filter((p) => p.stack > 0);
+    if (alive.length <= 1) settleMatch(false);
+    else hub.persistActiveBundle();
+  }
+
+  function preflopStrength(hole) {
+    const hi = Math.max(hole[0].r, hole[1].r), lo = Math.min(hole[0].r, hole[1].r);
+    const suited = hole[0].s === hole[1].s, pair = hi === lo, gap = hi - lo;
+    if (pair) return hi >= 10 ? 0.92 + (hi - 10) * 0.03 : hi >= 8 ? 0.80 + (hi - 8) * 0.04 : hi >= 5 ? 0.64 + (hi - 5) * 0.04 : 0.50 + hi * 0.02;
+    if (hi === 12) return lo >= 11 ? (suited ? 0.93 : 0.88) : lo >= 10 ? (suited ? 0.85 : 0.79) : lo >= 9 ? (suited ? 0.78 : 0.70) : lo >= 7 ? (suited ? 0.68 : 0.58) : (suited ? 0.55 : 0.42) + lo * 0.01;
+    if (hi === 11 && lo >= 10) return suited ? 0.76 : 0.67;
+    return Math.min(0.72, (hi + 2) * 0.028 + (lo + 2) * 0.014 + (suited ? 0.06 : 0) + (gap === 1 ? 0.04 : 0));
+  }
+
+  function classifyHandBucket(hole, board) {
+    const hasBlocker = hole.some((c) => c.r >= 11);
+    if (board.length < 3) {
+      const s = preflopStrength(hole);
+      if (s >= 0.86) return { bucket: "MONSTER", strength: s, hasBlocker };
+      if (s >= 0.72) return { bucket: "STRONG", strength: s, hasBlocker };
+      if (s >= 0.56) return { bucket: "CATCHER", strength: s, hasBlocker };
+      if (hole[0].s === hole[1].s || Math.abs(hole[0].r - hole[1].r) === 1) return { bucket: "DRAW", strength: s, hasBlocker };
+      return { bucket: "AIR", strength: s, hasBlocker };
+    }
+    const holeKeys = new Set(hole.map((c) => c.key));
+    const ev = evalBest([...hole, ...board]);
+    const r = ev ? ev.rank : 0;
+    const holeUsed = ev ? ev.cards.filter((c) => holeKeys.has(c.key)).length : 0;
+    const allCards = [...hole, ...board];
+    const flushDraw = [0, 1, 2, 3].some((s) => { const sc = allCards.filter((c) => c.s === s); return sc.length >= 4 && sc.some((c) => holeKeys.has(c.key)); });
+    const boardMax = Math.max(...board.map((c) => c.r));
+    if (r >= 6 && holeUsed >= 1) return { bucket: "MONSTER", strength: 0.96, hasBlocker };
+    if ((r === 5 || r === 4) && holeUsed >= 1) return { bucket: "MONSTER", strength: 0.91, hasBlocker };
+    if (r === 3 && holeUsed >= 1) return { bucket: holeUsed >= 2 ? "MONSTER" : "STRONG", strength: holeUsed >= 2 ? 0.93 : 0.84, hasBlocker };
+    if (r === 2 && holeUsed >= 1) return { bucket: holeUsed >= 2 ? "STRONG" : "CATCHER", strength: holeUsed >= 2 ? 0.82 : 0.66, hasBlocker };
+    if (r === 1 && holeUsed >= 1) { const isTop = ev.tie[0] >= boardMax; return { bucket: isTop ? "STRONG" : "CATCHER", strength: isTop ? 0.69 : 0.48, hasBlocker }; }
+    if (flushDraw) return { bucket: "DRAW", strength: 0.52, hasBlocker };
+    return { bucket: "AIR", strength: 0.18, hasBlocker };
+  }
+
+  function gtoCallFrequency(toCall, pot, heroAllInRate, bucket) {
+    const mdf = 1 / (1 + (toCall / Math.max(1, pot)));
+    const exploitBoost = Math.min(0.34, Math.max(0, heroAllInRate - 0.25) * 0.68 + G.heroAllInStreak * 0.08);
+    if (bucket === "MONSTER") return 1.0;
+    if (bucket === "STRONG") return Math.min(0.95, mdf + 0.25 + exploitBoost);
+    if (bucket === "CATCHER") return Math.min(0.76, mdf * 0.65 + exploitBoost);
+    if (bucket === "DRAW") return Math.min(0.45, mdf * 0.35 + exploitBoost * 0.5);
+    return 0.0;
+  }
+
+  function decideGtoAction(p, info, toCall, pot, heroAllInRate) {
+    const roll = Math.random();
+    if (toCall === 0) {
+      if (info.bucket === "MONSTER" && roll < 0.38) return { type: "call" };
+      if (info.bucket === "STRONG" && roll < 0.54) return { type: "call" };
+      if (info.bucket === "CATCHER" && roll < 0.72) return { type: "call" };
+      if (info.bucket === "DRAW" && roll < 0.46) return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 0.75)) };
+      if (roll < 0.18 && info.hasBlocker) return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 1.1)) };
+      if (info.bucket === "MONSTER" || info.bucket === "STRONG") return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * (roll < 0.5 ? 0.45 : 0.9))) };
+      return { type: "call" };
+    }
+    const isAllInFacing = G.players.some((x) => x.id !== p.id && !x.folded && x.allIn) || toCall >= p.stack * 0.8;
+    if (isAllInFacing) {
+      const callFreq = gtoCallFrequency(toCall, pot, heroAllInRate, info.bucket);
+      if (info.bucket === "MONSTER" && p.stack > toCall && roll < 0.38) return { type: "raise", target: p.streetBet + p.stack };
+      return roll < callFreq ? { type: "call" } : { type: "fold" };
+    }
+    if ((info.bucket === "MONSTER" || (info.bucket === "DRAW" && info.hasBlocker)) && p.stack > toCall * 2 && roll < 0.28) {
+      return { type: "raise", target: G.currentBet + Math.max(G.minRaise, Math.round(pot * 0.85)) };
+    }
+    const potOdds = toCall / (pot + toCall);
+    if (info.strength >= potOdds + 0.12 || (info.bucket === "CATCHER" && roll < 0.55 + heroAllInRate * 0.3)) return { type: "call" };
+    return { type: "fold" };
+  }
+
+  async function simulateRemainingMatch() {
+    if (G.matchSettled || G.matchOver) return;
+    const hero = G.players[0];
+    if (!hero || hero.stack > 0) return;
+
+    G.transitioning = false;
+    G.toAct = -1;
+
+    let guard = 0;
+    while (guard < 500) {
+      guard += 1;
+      recordBustedPlayers();
+      const alive = G.players.filter((p) => p.stack > 0);
+      if (alive.length <= 1) break;
+
+      if (G.handNum > 0) G.heroAllInStreak = G.heroAllInThisHand ? G.heroAllInStreak + 1 : Math.max(0, G.heroAllInStreak - 1);
+      G.heroAllInThisHand = false;
+      G.handNum += 1;
+      updateBlindsForHand(G.handNum);
+      if (G.handNum > 1) G.dealerIdx = nextSeat(G.dealerIdx, (p) => p.stack > 0);
+
+      G.deck = createDeck(); G.board = []; G.pot = 0; G.sidePots = [];
+      G.currentBet = 0; G.minRaise = G.bb; G.street = "PREFLOP"; G.handOver = false;
+      G.winnerIds = []; G.winnerHandText = ""; G.highlightKeys.clear();
+
+      G.players.forEach((p) => {
+        p.hole = p.stack > 0 ? [G.deck.pop(), G.deck.pop()] : [];
+        p.streetBet = 0; p.handBet = 0; p.folded = p.stack <= 0; p.allIn = false; p.acted = false;
+        p.actionType = p.folded ? "fold" : ""; p.lastAction = p.folded ? "OUT" : ""; p.wonAmount = 0;
+      });
+
+      const sbIdx = nextSeat(G.dealerIdx, (p) => !p.folded);
+      const bbIdx = nextSeat(sbIdx, (p) => !p.folded);
+      const sbPaid = postBlind(sbIdx, G.sb);
+      const bbPaid = postBlind(bbIdx, G.bb);
+      G.currentBet = Math.max(sbPaid, bbPaid);
+
+      let turnGuard = 0;
+      while (turnGuard < 400) {
+        turnGuard += 1;
+        const contenders = activeContenders();
+        if (contenders.length <= 1) {
+          const w = contenders[0];
+          if (w) { w.stack += G.pot; w.wonAmount = G.pot; G.winnerIds = [w.id]; G.winnerHandText = `폴드 승리 (+${G.pot})`; }
+          G.pot = 0; G.handOver = true; G.street = "SHOWDOWN";
+          break;
+        }
+        const canAct = canActPlayers();
+        if (canAct.length <= 1 || canAct.every((p) => p.acted && p.streetBet === G.currentBet)) {
+          if (G.street === "PREFLOP") { G.street = "FLOP"; G.board.push(G.deck.pop(), G.deck.pop(), G.deck.pop()); }
+          else if (G.street === "FLOP") { G.street = "TURN"; G.board.push(G.deck.pop()); }
+          else if (G.street === "TURN") { G.street = "RIVER"; G.board.push(G.deck.pop()); }
+          else {
+            const pots = computeSidePots();
+            G.sidePots = pots;
+            const evalMap = new Map();
+            for (const p of G.players) if (!p.folded && p.hole.length === 2) evalMap.set(p.id, evalBest([...p.hole, ...G.board]));
+            const summaries = [];
+            for (const pot of pots) {
+              let bestEv = null; let winners = [];
+              for (const id of pot.eligible) {
+                const ev = evalMap.get(id); if (!ev) continue;
+                if (!bestEv || cmpHand(ev, bestEv) > 0) { bestEv = ev; winners = [id]; }
+                else if (cmpHand(ev, bestEv) === 0) winners.push(id);
+              }
+              if (!winners.length) continue;
+              const share = Math.floor(pot.amount / winners.length);
+              let rem = pot.amount - share * winners.length;
+              for (const wid of winners) {
+                const gain = share + (rem > 0 ? 1 : 0);
+                if (rem > 0) rem--;
+                G.players[wid].stack += gain; G.players[wid].wonAmount += gain;
+              }
+              if (bestEv) {
+                bestEv.cards.forEach((c) => G.highlightKeys.add(c.key));
+                summaries.push(`${winners.map((id) => G.players[id].name).join(",")} (${bestEv.name}·${pot.amount})`);
+              }
+            }
+            const maxWon = Math.max(0, ...G.players.map((p) => p.wonAmount));
+            G.winnerIds = maxWon > 0 ? G.players.filter((p) => p.wonAmount === maxWon).map((p) => p.id) : [];
+            G.winnerHandText = summaries.join(" / ");
+            G.pot = 0; G.handOver = true; G.street = "SHOWDOWN";
+            break;
+          }
+          G.players.forEach((p) => { p.streetBet = 0; p.acted = false; });
+          G.currentBet = 0; G.minRaise = G.bb;
+          continue;
+        }
+        const actorIdx = nextSeat(G.dealerIdx, (p) => !p.folded && !p.allIn && (!p.acted || p.streetBet < G.currentBet));
+        if (actorIdx === -1) break;
+        const actor = G.players[actorIdx];
+        const toCall = Math.max(0, G.currentBet - actor.streetBet);
+        const info = classifyHandBucket(actor.hole, G.board);
+        const act = decideGtoAction(actor, info, toCall, Math.max(G.bb, G.pot), 0);
+        if (act.type === "fold") { actor.folded = true; actor.acted = true; }
+        else if (act.type === "raise") {
+          const minTarget = G.currentBet + G.minRaise;
+          const maxTarget = actor.streetBet + actor.stack;
+          const finalBet = Math.min(maxTarget, Math.max(G.currentBet + 1, act.target || minTarget));
+          const diff = Math.max(0, finalBet - actor.streetBet);
+          const delta = finalBet - G.currentBet;
+          actor.stack -= diff; actor.streetBet = finalBet; actor.handBet += diff; G.pot += diff;
+          if (actor.stack === 0) actor.allIn = true;
+          if (delta > 0) {
+            if (delta >= G.minRaise) G.minRaise = delta;
+            G.currentBet = finalBet;
+            G.players.forEach((other) => { if (other.id !== actorIdx && !other.folded && !other.allIn) other.acted = false; });
+          }
+          actor.acted = true;
+        } else {
+          const pay = Math.min(actor.stack, toCall);
+          actor.stack -= pay; actor.streetBet += pay; actor.handBet += pay; G.pot += pay;
+          if (actor.stack === 0) actor.allIn = true;
+          actor.acted = true;
+        }
+      }
+      recordBustedPlayers();
+    }
+
+    const champ = G.players.slice().sort((a, b) => b.stack - a.stack)[0] || G.players[0];
+    G.handOver = true; G.matchOver = true; G.street = "SHOWDOWN";
+    G.status = `스킵 완료 — 최종 우승 ${champ.name}`;
+    render();
+    await settleMatch(false);
+  }
+
+  function scheduleAiIfNeeded() {
+    if (hub.pageType !== "holdem" || G.handOver || G.transitioning || G.toAct <= 0) return;
+    setTimeout(() => {
+      if (hub.pageType !== "holdem" || G.handOver || G.transitioning || G.toAct <= 0) return;
+      const p = G.players[G.toAct];
+      const toCall = Math.max(0, G.currentBet - p.streetBet);
+      const heroAllInRate = G.handNum > 0 ? (G.heroAllInCount / G.handNum) : 0;
+      const info = classifyHandBucket(p.hole, G.board);
+      const act = decideGtoAction(p, info, toCall, Math.max(G.bb, G.pot), heroAllInRate);
+      applyAction(p.id, act.type, act.target || null);
+    }, 230);
+  }
+
+  function renderCard(card, hidden, glow) {
+    const el = document.createElement("div");
+    if (!card) { el.className = "card empty"; return el; }
+    if (hidden) { el.className = "card back"; return el; }
+    const red = card.suit === "♥" || card.suit === "♦";
+    el.className = `card${red ? " red" : ""}${glow ? " glow" : ""}`;
+    el.innerHTML = `<span class="c-r">${card.rank}</span><span class="c-s">${card.suit}</span>`;
+    return el;
+  }
+
+  function syncSlider() {
+    const me = G.players[0];
+    const slider = document.getElementById("bet-slider");
+    const betVal = document.getElementById("bet-val");
+    if (!slider || !betVal) return;
+    const minTarget = Math.min(me.streetBet + me.stack, G.currentBet + G.minRaise);
+    const maxTarget = me.streetBet + me.stack;
+    slider.min = String(minTarget); slider.max = String(Math.max(minTarget, maxTarget));
+    slider.step = String(Math.max(10, Math.round(G.bb / 2)));
+    const cur = Number(slider.value);
+    if (cur < minTarget || cur > maxTarget) slider.value = String(minTarget);
+    betVal.textContent = Number(slider.value).toLocaleString();
+  }
+
+  function render() {
+    if (hub.pageType !== "holdem") return;
+    const blindsEl = document.getElementById("table-blinds");
+    if (!blindsEl) return;
+    blindsEl.textContent = `LV.${G.blindLevel + 1} · BB ${G.sb}/${G.bb}`;
+    blindsEl.classList.toggle("level-up", G.levelUpFlash);
+    document.getElementById("hand-badge").textContent = `핸드#${G.handNum}`;
+    document.getElementById("pot-amt").textContent = G.pot.toLocaleString();
+
+    const sideEl = document.getElementById("side-pots");
+    if (G.sidePots.length > 1) {
+      sideEl.style.display = "inline-block";
+      sideEl.textContent = "사이드팟 " + G.sidePots.map((sp) => sp.amount.toLocaleString()).join("/");
+    } else sideEl.style.display = "none";
+
+    const boardEl = document.getElementById("board-row");
+    boardEl.innerHTML = "";
+    for (let i = 0; i < 5; i++) { const c = G.board[i] || null; boardEl.appendChild(renderCard(c, false, c && G.highlightKeys.has(c.key))); }
+
+    const me = G.players[0];
+    document.getElementById("status-text").textContent = G.status;
+    document.getElementById("showdown-hand-label").textContent = G.winnerHandText;
+
+    const nextWrap = document.getElementById("center-next-wrap");
+    const alive = G.players.filter((p) => p.stack > 0).length;
+    const heroEliminated = me.stack <= 0;
+    const skipBtn = document.getElementById("btn-skip-match");
+    document.getElementById("btn-next-hand").style.display = (alive > 1 && !G.matchOver && !heroEliminated) ? "inline-block" : "none";
+    if (skipBtn) skipBtn.style.display = (heroEliminated && alive > 1 && !G.matchSettled) ? "inline-block" : "none";
+    nextWrap.classList.toggle("visible", G.handOver || (heroEliminated && alive > 1 && !G.matchSettled));
+
+    const seatsLayer = document.getElementById("seats-layer");
+    seatsLayer.innerHTML = "";
+    G.players.forEach((p, idx) => {
+      const seat = document.createElement("div");
+      const isWin = G.winnerIds.includes(p.id);
+      seat.className = `seat ${seatCssClass[idx]}${p.folded ? " folded" : ""}${G.toAct === p.id && !G.handOver ? " active" : ""}${isWin ? " winner" : ""}`;
+      if (isWin) {
+        const wb = document.createElement("div");
+        wb.className = "winner-banner"; wb.textContent = "WINNER!"; seat.appendChild(wb);
+      }
+      const cardsRow = document.createElement("div"); cardsRow.className = "seat-cards-row";
+      const cardsEl = document.createElement("div"); cardsEl.className = "seat-cards";
+      const reveal = G.street === "SHOWDOWN" && !p.folded;
+      p.hole.forEach((c) => { const show = idx === 0 || reveal; cardsEl.appendChild(renderCard(c, !show, show && G.highlightKeys.has(c.key))); });
+      cardsRow.appendChild(cardsEl);
+      if ((idx === 0 || reveal) && p.hole.length === 2) {
+        const t = document.createElement("div");
+        t.className = `seat-hand-tag${idx === 0 ? " hero" : ""}${isWin ? " win" : ""}`;
+        t.textContent = getDisplayHandText(p.hole, G.board);
+        cardsRow.appendChild(t);
+      }
+      seat.appendChild(cardsRow);
+      const posLabel = POS_NAMES_9[(idx - G.dealerIdx + SEAT_COUNT) % SEAT_COUNT];
+      const actionText = p.lastAction || (p.streetBet ? `베팅 ${p.streetBet}` : "대기");
+      const box = document.createElement("div"); box.className = "seat-box";
+      box.innerHTML = `
+        ${G.dealerIdx === idx ? '<div class="dealer-btn">D</div>' : ''}
+        <div class="seat-top"><span>${p.name}</span><span class="seat-pos">${posLabel}</span></div>
+        <div class="seat-action ${p.actionType || ""}">${actionText}</div>
+        <div class="seat-stack">${p.stack.toLocaleString()}</div>
+      `;
+      seat.appendChild(box); seatsLayer.appendChild(seat);
+    });
+
+    const canAct = !G.handOver && !G.transitioning && G.toAct === 0;
+    const toCall = Math.max(0, G.currentBet - me.streetBet);
+    syncSlider();
+    const checkCallBtn = document.getElementById("btn-check-call");
+    document.getElementById("btn-fold").disabled = !canAct;
+    checkCallBtn.disabled = !canAct;
+    checkCallBtn.textContent = toCall === 0 ? "체크" : `콜 ${Math.min(me.stack, toCall)}`;
+    checkCallBtn.className = toCall === 0 ? "check-btn" : "call-btn";
+    document.getElementById("btn-bet-raise").disabled = !canAct || me.stack <= toCall;
+    document.getElementById("btn-bet-raise").textContent = G.currentBet === 0 ? "베팅" : "레이즈";
+    document.getElementById("btn-all-in").disabled = !canAct || me.stack <= 0;
+  }
+
+  function applySavedState(saved) {
+    if (saved && Array.isArray(saved.players) && saved.players.length === 9 && !saved.matchOver) {
+      G.matchId = saved.matchId || "";
+      G.matchSettled = Boolean(saved.matchSettled);
+      G.matchStartedAt = saved.matchStartedAt || Date.now();
+      G.handNum = saved.handNum || 0;
+      G.blindLevel = saved.blindLevel || 0;
+      G.sb = BLIND_LEVELS[G.blindLevel]?.sb || 10;
+      G.bb = BLIND_LEVELS[G.blindLevel]?.bb || 20;
+      G.dealerIdx = saved.dealerIdx || 0;
+      G.bustOrder = Array.isArray(saved.bustOrder) ? saved.bustOrder : [];
+      G.heroAllInCount = saved.heroAllInCount || 0;
+      G.heroAllInStreak = saved.heroAllInStreak || 0;
+      G.bestHeroHandName = saved.bestHeroHandName || "";
+      saved.players.forEach((sp, i) => {
+        G.players[i].stack = typeof sp.stack === "number" ? sp.stack : START_STACK;
+      });
+      startHand(false);
+    } else {
+      resetMatch(false);
+    }
+  }
+
+  function bindHoldemEvents() {
+    if (hub.pageType !== "holdem") return;
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const me = G.players[0];
+        const maxT = me.streetBet + me.stack, minT = Math.min(maxT, G.currentBet + G.minRaise);
+        const p = btn.dataset.preset;
+        let target = minT;
+        if (p === "33") target = G.currentBet + Math.round(G.pot * 0.33);
+        else if (p === "50") target = G.currentBet + Math.round(G.pot * 0.5);
+        else if (p === "75") target = G.currentBet + Math.round(G.pot * 0.75);
+        else if (p === "100") target = G.currentBet + G.pot;
+        target = Math.max(minT, Math.min(maxT, target));
+        document.getElementById("bet-slider").value = String(target);
+        document.getElementById("bet-val").textContent = target.toLocaleString();
+      });
+    });
+    document.getElementById("bet-slider")?.addEventListener("input", (e) => {
+      document.getElementById("bet-val").textContent = Number(e.target.value).toLocaleString();
+    });
+    document.getElementById("btn-fold")?.addEventListener("click", () => applyAction(0, "fold"));
+    document.getElementById("btn-check-call")?.addEventListener("click", () => applyAction(0, "call"));
+    document.getElementById("btn-bet-raise")?.addEventListener("click", () => applyAction(0, "raise", Number(document.getElementById("bet-slider").value)));
+    document.getElementById("btn-all-in")?.addEventListener("click", () => { const me = G.players[0]; applyAction(0, "raise", me.streetBet + me.stack); });
+    document.getElementById("btn-next-hand")?.addEventListener("click", () => startHand(true));
+    document.getElementById("btn-skip-match")?.addEventListener("click", () => simulateRemainingMatch());
+    document.getElementById("btn-reset")?.addEventListener("click", () => {
+      hub.runWithForfeitGuard(
+        async () => resetMatch(true),
+        "진행 중인 홀덤 매치를 포기하면 <strong>9위(-4pt)</strong>로 기록됩니다."
+      );
+    });
+  }
+
+  bindHoldemEvents();
+
+  hub.registerGame("holdem", {
+    onUserDataLoaded({ savedGame }) {
+      applySavedState(savedGame);
+    },
+    applySavedState,
+    getSnapshot() {
+      return {
+        matchId: G.matchId,
+        matchSettled: G.matchSettled,
+        matchStartedAt: G.matchStartedAt,
+        handNum: G.handNum,
+        blindLevel: G.blindLevel,
+        dealerIdx: G.dealerIdx,
+        bustOrder: G.bustOrder,
+        heroAllInCount: G.heroAllInCount,
+        heroAllInStreak: G.heroAllInStreak,
+        bestHeroHandName: G.bestHeroHandName,
+        matchOver: G.matchOver,
+        updatedAt: G.updatedAt,
+        players: G.players.map((p) => ({ id: p.id, name: p.name, stack: p.stack }))
+      };
+    },
+    updateLobbyBadge(saved) {
+      const badge = document.getElementById("badge-holdem");
+      if (!badge) return;
+      if (saved && !saved.matchOver && saved.handNum > 0) {
+        badge.textContent = `진행 중 (핸드#${saved.handNum})`;
+        badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-yellow-500/25 text-yellow-300 font-bold mb-1.5";
+      } else {
+        badge.textContent = "9-Max · 0pt 시작";
+        badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5";
+      }
+    },
+    renderAll: render,
+    needsForfeit() {
+      return !G.matchOver && G.handNum > 0 && !G.matchSettled;
+    },
+    getForfeitMessage(actionLabel) {
+      return `홀덤 매치가 진행 중입니다. ${actionLabel}하면 현재 매치는 <strong>9위(-4pt)</strong>로 기록됩니다.`;
+    },
+    async onForfeitConfirmed() {
+      await settleMatch(true);
+    },
+    async startNewGame() {
+      resetMatch(true);
+    },
+    getHelpContent() {
+      return {
+        title: "9-Max 홀덤 규칙 및 포인트",
+        html: `
+          <p><strong>9인 텍사스 홀덤:</strong> 최후의 1인이 남을 때까지 진행하며, <strong>10핸드마다 블라인드 업</strong>이 적용됩니다.</p>
+          <p><strong>포인트 배점(0점 시작 합산):</strong> 1위 <strong>+8</strong> · 2위 +3 · 3위 +1 · 4위 0 · 5위 -1 · 6위 -1 · 7위 -2 · 8위 -3 · 9위 <strong>-4</strong></p>
+          <p><strong>전체 랭킹 연동:</strong> 1위 우승만 전체 승수에 합산되며, 승률에는 포함되지 않습니다.</p>
+        `
+      };
+    }
+  });
+})();
