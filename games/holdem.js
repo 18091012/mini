@@ -7,7 +7,16 @@
   const SEAT_COUNT = 9;
   const RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
   const SUITS = ["♠", "♥", "♦", "♣"];
-  const POS_NAMES_9 = ["BTN", "SB", "BB", "UTG", "UTG+1", "LJ", "HJ", "CO", "MP"];
+  const POS_TABLES = {
+    9: ["BTN", "SB", "BB", "UTG", "UTG+1", "LJ", "HJ", "CO", "MP"],
+    8: ["BTN", "SB", "BB", "UTG", "LJ", "HJ", "CO", "MP"],
+    7: ["BTN", "SB", "BB", "UTG", "HJ", "CO", "MP"],
+    6: ["BTN", "SB", "BB", "UTG", "HJ", "CO"],
+    5: ["BTN", "SB", "BB", "UTG", "CO"],
+    4: ["BTN", "SB", "BB", "CO"],
+    3: ["BTN", "SB", "BB"],
+    2: ["BTN/SB", "BB"]
+  };
   const AI_PROFILES = [
     { name: "YOU", style: "human" },
     { name: "BOT-1", style: "GTO" },
@@ -143,6 +152,24 @@
       if (pred(G.players[idx])) return idx;
     }
     return -1;
+  }
+
+  function getActivePositionMap() {
+    const aliveIds = [];
+    for (let step = 0; step < SEAT_COUNT; step++) {
+      const idx = (G.dealerIdx + step) % SEAT_COUNT;
+      if (G.players[idx].stack > 0) aliveIds.push(idx);
+    }
+
+    const posMap = new Map();
+    const count = aliveIds.length;
+    if (count === 0) return posMap;
+
+    const table = POS_TABLES[count] || POS_TABLES[9];
+    aliveIds.forEach((seatIdx, order) => {
+      posMap.set(seatIdx, table[order] || "");
+    });
+    return posMap;
   }
 
   function activeContenders() { return G.players.filter((p) => !p.folded); }
@@ -744,6 +771,7 @@
     const seatsLayer = document.getElementById("seats-layer");
     seatsLayer.innerHTML = "";
     const rankMap = getCurrentRankMap();
+    const posMap = getActivePositionMap();
 
     G.players.forEach((p, idx) => {
       const seat = document.createElement("div");
@@ -765,7 +793,7 @@
         cardsRow.appendChild(t);
       }
       seat.appendChild(cardsRow);
-      const posLabel = POS_NAMES_9[(idx - G.dealerIdx + SEAT_COUNT) % SEAT_COUNT];
+      const posLabel = p.stack > 0 ? (posMap.get(idx) || "") : "OUT";
       const rankNum = rankMap.get(p.id);
       const rankBadge = rankNum ? `<span style="color:#facc15;font-weight:900;margin-right:2px;">${rankNum}위</span>` : "";
       const actionText = p.lastAction || (p.streetBet ? `베팅 ${p.streetBet}` : "대기");
