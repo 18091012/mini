@@ -63,6 +63,7 @@
     winnerIds: [],
     winnerHandText: "",
     bestHeroHandName: "",
+    bestHeroHandRecord: "",
     highlightKeys: new Set(),
     status: "",
     heroAllInThisHand: false,
@@ -73,9 +74,52 @@
     players: AI_PROFILES.map((p, i) => ({
       id: i, name: p.name, style: p.style, stack: START_STACK,
       hole: [], streetBet: 0, handBet: 0, folded: false, allIn: false, acted: false,
-      actionType: "", lastAction: "", wonAmount: 0
+      actionType: "", lastAction: "", wonAmount: 0, bestHandRecord: ""
     }))
   };
+
+  function serializeHandEval(ev) {
+    if (!ev) return "";
+    const tieStr = Array.isArray(ev.tie) ? ev.tie.join(",") : "";
+    const sortedCards = Array.isArray(ev.cards)
+      ? [...ev.cards].sort((a, b) => (b.r - a.r) || (b.s - a.s))
+      : [];
+    const cardsStr = sortedCards.map((c) => `${c.rank}${c.suit}`).join(",");
+    return `${ev.rank}|${tieStr}|${ev.name}|${cardsStr}`;
+  }
+
+  function parseHandEvalKey(raw) {
+    if (!raw || typeof raw !== "string") return [-1];
+    const [rankStr, tieStr] = raw.split("|");
+    const rank = Number(rankStr);
+    if (Number.isNaN(rank)) return [-1];
+    const tie = tieStr ? tieStr.split(",").map(Number).filter((n) => !Number.isNaN(n)) : [];
+    return [rank, ...tie];
+  }
+
+  function cmpHandKey(aRaw, bRaw) {
+    const a = parseHandEvalKey(aRaw);
+    const b = parseHandEvalKey(bRaw);
+    const len = Math.max(a.length, b.length);
+    for (let i = 0; i < len; i++) {
+      const av = a[i] ?? -1;
+      const bv = b[i] ?? -1;
+      if (av !== bv) return av - bv;
+    }
+    return 0;
+  }
+
+  function recordBestHandForPlayer(p, ev) {
+    if (!p || !ev) return;
+    const serialized = serializeHandEval(ev);
+    if (cmpHandKey(serialized, p.bestHandRecord) > 0) {
+      p.bestHandRecord = serialized;
+    }
+    if (p.id === 0 && cmpHandKey(serialized, G.bestHeroHandRecord) > 0) {
+      G.bestHeroHandRecord = serialized;
+      G.bestHeroHandName = ev.name;
+    }
+  }
 
   function createDeck() {
     const d = [];
@@ -264,10 +308,12 @@
     const heroPlacement = heroEntry ? heroEntry.placement : 9;
     const elapsedSec = G.matchStartedAt > 0 ? Math.max(1, Math.round((Date.now() - G.matchStartedAt) / 1000)) : 0;
 
+    const heroBestRecord = G.players[0]?.bestHandRecord || G.bestHeroHandRecord || "";
+
     await hub.insertRecordToSupabase({
       game_type: "holdem",
       mode: "9max",
-      target_word: G.bestHeroHandName || "",
+      target_word: heroBestRecord,
       attempts: G.handNum,
       placement: heroPlacement,
       is_win: heroPlacement === 1,
@@ -280,7 +326,8 @@
         bot_id: x.name,
         placement: x.placement,
         is_win: x.placement === 1,
-        points: POINTS_MAP[x.placement] ?? 0
+        points: POINTS_MAP[x.placement] ?? 0,
+        best_hand: G.players[x.id]?.bestHandRecord || ""
       }));
 
     if (typeof hub.recordBotResults === "function") {
@@ -330,8 +377,8 @@
     G.handNum = 0; G.blindLevel = 0; G.sb = BLIND_LEVELS[0].sb; G.bb = BLIND_LEVELS[0].bb;
     G.levelUpFlash = false; G.dealerIdx = 0; G.transitioning = false; G.matchOver = false;
     G.heroAllInThisHand = false; G.heroAllInStreak = 0; G.heroAllInCount = 0;
-    G.bustOrder = []; G.bestHeroHandName = "";
-    G.players.forEach((p) => { p.stack = START_STACK; });
+    G.bustOrder = []; G.bestHeroHandName = ""; G.bestHeroHandRecord = "";
+    G.players.forEach((p) => { p.stack = START_STACK; p.bestHandRecord = ""; });
     shuffleBotsForNewMatch();
     startHand(shouldPersist);
   }
@@ -510,7 +557,7 @@
       if (!p.folded && p.hole.length === 2) {
         const ev = evalBest([...p.hole, ...G.board]);
         evalMap.set(p.id, ev);
-        if (p.id === 0 && ev) G.bestHeroHandName = ev.name;
+        recordBestHandForPlayer(p, ev);
       }
     }
 
@@ -726,7 +773,13 @@
             const pots = computeSidePots();
             G.sidePots = pots;
             const evalMap = new Map();
-            for (const p of G.players) if (!p.folded && p.hole.length === 2) evalMap.set(p.id, evalBest([...p.hole, ...G.board]));
+            for (const p of G.players) {
+              if (!p.folded && p.hole.length === 2) {
+                const ev = evalBest([...p.hole, ...G.board]);
+                evalMap.set(p.id, ev);
+                recordBestHandForPlayer(p, ev);
+              }
+            }
             const summaries = [];
             const potWinnerIds = new Set();
             for (const pot of pots) {
@@ -944,6 +997,7 @@
       G.heroAllInStreak = saved.heroAllInStreak || 0;
       G.heroAllInThisHand = Boolean(saved.heroAllInThisHand);
       G.bestHeroHandName = saved.bestHeroHandName || "";
+      G.bestHeroHandRecord = saved.bestHeroHandRecord || "";
       G.street = saved.street || "PREFLOP";
       G.deck = Array.isArray(saved.deck) ? saved.deck : createDeck();
       G.board = Array.isArray(saved.board) ? saved.board : [];
@@ -974,7 +1028,8 @@
           acted: Boolean(sp.acted),
           actionType: sp.actionType || "",
           lastAction: sp.lastAction || "",
-          wonAmount: Number(sp.wonAmount) || 0
+          wonAmount: Number(sp.wonAmount) || 0,
+          bestHandRecord: sp.bestHandRecord || ""
         });
       });
 
@@ -1136,6 +1191,7 @@
         heroAllInStreak: G.heroAllInStreak,
         heroAllInThisHand: G.heroAllInThisHand,
         bestHeroHandName: G.bestHeroHandName,
+        bestHeroHandRecord: G.bestHeroHandRecord,
         street: G.street,
         deck: G.deck,
         board: G.board,
@@ -1164,7 +1220,8 @@
           acted: p.acted,
           actionType: p.actionType,
           lastAction: p.lastAction,
-          wonAmount: p.wonAmount
+          wonAmount: p.wonAmount,
+          bestHandRecord: p.bestHandRecord
         }))
       };
     },
