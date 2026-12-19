@@ -155,6 +155,31 @@
     </div>
   </div>
 
+  <div id="modal-result" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
+      <div id="result-emoji" class="text-4xl mb-2">🏆</div>
+      <h2 id="result-title" class="text-xl font-black text-white mb-1">매치 종료!</h2>
+      <p id="result-subtitle" class="text-xs text-zinc-400 mb-5"></p>
+      <div class="grid grid-cols-3 gap-2 mb-5 text-center">
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2.5">
+          <div id="res-col1" class="text-base font-black text-white">-</div>
+          <div class="text-[11px] text-zinc-400 mt-0.5">이번 순위</div>
+        </div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2.5">
+          <div id="res-col2" class="text-base font-black text-amber-400">-</div>
+          <div class="text-[11px] text-zinc-400 mt-0.5">획득 포인트</div>
+        </div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2.5">
+          <div id="res-col3" class="text-base font-black text-sky-400">-</div>
+          <div class="text-[11px] text-zinc-400 mt-0.5">누적 포인트</div>
+        </div>
+      </div>
+      <button type="button" id="btn-modal-next" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm transition">
+        새 게임
+      </button>
+    </div>
+  </div>
+  
   <div id="modal-forfeit" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-rose-500/50 rounded-2xl max-w-sm w-full p-5 text-center">
       <h2 class="text-lg font-black text-white mb-1.5">진행 중인 판이 패배 처리됩니다</h2>
