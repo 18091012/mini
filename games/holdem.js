@@ -515,6 +515,7 @@
     }
 
     const summaries = [];
+    const potWinnerIds = new Set();
     for (const pot of pots) {
       let bestEv = null; let winners = [];
       for (const id of pot.eligible) {
@@ -523,6 +524,7 @@
         else if (cmpHand(ev, bestEv) === 0) winners.push(id);
       }
       if (!winners.length) continue;
+      winners.forEach((id) => potWinnerIds.add(id));
       const share = Math.floor(pot.amount / winners.length);
       let rem = pot.amount - share * winners.length;
       for (const wid of winners) {
@@ -536,8 +538,7 @@
       }
     }
 
-    const maxWon = Math.max(0, ...G.players.map((p) => p.wonAmount));
-    G.winnerIds = maxWon > 0 ? G.players.filter((p) => p.wonAmount === maxWon).map((p) => p.id) : [];
+    G.winnerIds = [...potWinnerIds];
     G.winnerHandText = summaries.join(" / ");
     G.pot = 0; G.status = `쇼다운: ${G.winnerHandText}`;
     recordBustedPlayers();
@@ -727,6 +728,7 @@
             const evalMap = new Map();
             for (const p of G.players) if (!p.folded && p.hole.length === 2) evalMap.set(p.id, evalBest([...p.hole, ...G.board]));
             const summaries = [];
+            const potWinnerIds = new Set();
             for (const pot of pots) {
               let bestEv = null; let winners = [];
               for (const id of pot.eligible) {
@@ -735,6 +737,7 @@
                 else if (cmpHand(ev, bestEv) === 0) winners.push(id);
               }
               if (!winners.length) continue;
+              winners.forEach((id) => potWinnerIds.add(id));
               const share = Math.floor(pot.amount / winners.length);
               let rem = pot.amount - share * winners.length;
               for (const wid of winners) {
@@ -747,8 +750,7 @@
                 summaries.push(`${winners.map((id) => G.players[id].name).join(",")} (${bestEv.name}·${pot.amount})`);
               }
             }
-            const maxWon = Math.max(0, ...G.players.map((p) => p.wonAmount));
-            G.winnerIds = maxWon > 0 ? G.players.filter((p) => p.wonAmount === maxWon).map((p) => p.id) : [];
+            G.winnerIds = [...potWinnerIds];
             G.winnerHandText = summaries.join(" / ");
             G.pot = 0; G.handOver = true; G.street = "SHOWDOWN";
             break;
@@ -918,11 +920,11 @@
     const checkCallBtn = document.getElementById("btn-check-call");
     document.getElementById("btn-fold").disabled = !canAct;
     checkCallBtn.disabled = !canAct;
-    checkCallBtn.innerHTML = `${toCall === 0 ? "체크" : `콜 ${Math.min(me.stack, toCall)}`} <span class="text-[10px] opacity-75 ml-0.5">S</span>`;
-    checkCallBtn.className = `act-btn ${toCall === 0 ? "check-btn" : "call-btn"}`;
+    checkCallBtn.innerHTML = `${toCall === 0 ? "체크" : `콜 ${Math.min(me.stack, toCall)}`}<span class="key-inline">s</span>`;
+    checkCallBtn.className = toCall === 0 ? "check-btn" : "call-btn";
     const betRaiseBtn = document.getElementById("btn-bet-raise");
     betRaiseBtn.disabled = !canAct || me.stack <= toCall;
-    betRaiseBtn.innerHTML = `${G.currentBet === 0 ? "베팅" : "레이즈"} <span class="text-[10px] opacity-75 ml-0.5">D</span>`;
+    betRaiseBtn.innerHTML = `${G.currentBet === 0 ? "베팅" : "레이즈"}<span class="key-inline">d</span>`;
     document.getElementById("btn-all-in").disabled = !canAct || me.stack <= 0;
   }
 
