@@ -213,6 +213,30 @@
     return uniq.map((id, idx) => ({ id, name: G.players[id].name, placement: idx + 1 }));
   }
 
+  function openResultModal(heroPlacement) {
+    const pt = POINTS_MAP[heroPlacement] ?? 0;
+    const records = typeof hub.getUserRecordsByType === "function"
+      ? hub.getUserRecordsByType("holdem")
+      : [];
+    const totalPts = records.reduce((acc, r) => acc + (POINTS_MAP[Number(r.placement)] ?? 0), 0);
+
+    const emojiEl = document.getElementById("result-emoji");
+    const titleEl = document.getElementById("result-title");
+    const subEl = document.getElementById("result-subtitle");
+    const col1El = document.getElementById("res-col1");
+    const col2El = document.getElementById("res-col2");
+    const col3El = document.getElementById("res-col3");
+    if (!emojiEl || !titleEl || !subEl || !col1El || !col2El || !col3El) return;
+
+    emojiEl.textContent = heroPlacement === 1 ? "🏆" : heroPlacement <= 3 ? "🥈" : "♠";
+    titleEl.textContent = heroPlacement === 1 ? "텍사스홀덤 우승!" : `매치 종료 (${heroPlacement}위)`;
+    subEl.textContent = `총 ${G.handNum}핸드 진행 · ${heroPlacement === 1 ? "최후의 1인이 되었습니다." : "다음 판에서 다시 도전해보세요."}`;
+    col1El.textContent = `${heroPlacement}위`;
+    col2El.textContent = `${pt >= 0 ? "+" : ""}${pt}pt`;
+    col3El.textContent = `${totalPts >= 0 ? "+" : ""}${totalPts}pt`;
+    document.getElementById("modal-result")?.classList.remove("hidden");
+  }
+
   async function settleMatch(forfeitHero = false) {
     if (G.matchSettled) return;
     G.matchSettled = true;
@@ -252,6 +276,10 @@
     const pt = POINTS_MAP[heroPlacement] ?? 0;
     hub.showToast(`매치 종료! ${heroPlacement}위 (${pt >= 0 ? "+" : ""}${pt}pt)`, 3000);
     await hub.persistActiveBundle();
+    render();
+    if (!forfeitHero) {
+      setTimeout(() => openResultModal(heroPlacement), 250);
+    }
   }
 
   function updateBlindsForHand(nextHandNum) {
@@ -764,8 +792,18 @@
     const alive = G.players.filter((p) => p.stack > 0).length;
     const heroEliminated = me.stack <= 0;
     const skipBtn = document.getElementById("btn-skip-match");
+    const resetBtn = document.getElementById("btn-reset");
     document.getElementById("btn-next-hand").style.display = (alive > 1 && !G.matchOver && !heroEliminated) ? "inline-block" : "none";
     if (skipBtn) skipBtn.style.display = (heroEliminated && alive > 1 && !G.matchSettled) ? "inline-block" : "none";
+    if (resetBtn) {
+      if (G.matchOver || G.matchSettled) {
+        resetBtn.textContent = "새 게임";
+        resetBtn.className = "center-next-btn";
+      } else {
+        resetBtn.textContent = "리셋(포기)";
+        resetBtn.className = "center-reset-btn";
+      }
+    }
     nextWrap.classList.toggle("visible", G.handOver || (heroEliminated && alive > 1 && !G.matchSettled));
 
     const seatsLayer = document.getElementById("seats-layer");
@@ -917,7 +955,15 @@
     document.getElementById("btn-all-in")?.addEventListener("click", () => { const me = G.players[0]; applyAction(0, "raise", me.streetBet + me.stack); });
     document.getElementById("btn-next-hand")?.addEventListener("click", () => startHand(true));
     document.getElementById("btn-skip-match")?.addEventListener("click", () => simulateRemainingMatch());
+    document.getElementById("btn-modal-next")?.addEventListener("click", () => {
+      hub.closeAllModals();
+      resetMatch(true);
+    });
     document.getElementById("btn-reset")?.addEventListener("click", () => {
+      if (G.matchOver || G.matchSettled) {
+        resetMatch(true);
+        return;
+      }
       hub.runWithForfeitGuard(
         async () => resetMatch(true),
         "진행 중인 텍사스홀덤 매치를 포기하면 <strong>9위(-4pt)</strong>로 기록됩니다."
@@ -930,7 +976,7 @@
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
-      const modalOpen = ["modal-forfeit", "modal-help", "modal-stats"].some(
+      const modalOpen = ["modal-forfeit", "modal-help", "modal-stats", "modal-result"].some(
         (id) => !document.getElementById(id)?.classList.contains("hidden")
       );
       if (modalOpen) return;
