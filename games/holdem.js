@@ -90,8 +90,8 @@
     const sortedCards = rawCards.sort((a, b) => {
       const ca = cntMap.get(a.r) || 0;
       const cb = cntMap.get(b.r) || 0;
-      if (cb !== ca) return cb - ca; // 4장 > 3장 > 2장 > 1장 우선
-      if (b.r !== a.r) return b.r - a.r; // 같은 개수면 숫자 내림차순
+      if (cb !== ca) return cb - ca;
+      if (b.r !== a.r) return b.r - a.r;
       return b.s - a.s;
     });
     const cardsStr = sortedCards.map((c) => `${c.rank}${c.suit}`).join(",");
@@ -987,18 +987,8 @@
     const alive = G.players.filter((p) => p.stack > 0).length;
     const heroEliminated = me.stack <= 0;
     const skipBtn = document.getElementById("btn-skip-match");
-    const resetBtn = document.getElementById("btn-reset");
     document.getElementById("btn-next-hand").style.display = (alive > 1 && !G.matchOver && !heroEliminated) ? "inline-block" : "none";
     if (skipBtn) skipBtn.style.display = (heroEliminated && alive > 1 && !G.matchSettled) ? "inline-block" : "none";
-    if (resetBtn) {
-      if (G.matchOver || G.matchSettled) {
-        resetBtn.textContent = "새 게임";
-        resetBtn.className = "center-next-btn";
-      } else {
-        resetBtn.textContent = "리셋(포기)";
-        resetBtn.className = "center-reset-btn";
-      }
-    }
     nextWrap.classList.toggle("visible", G.handOver || (heroEliminated && alive > 1 && !G.matchSettled));
 
     const seatsLayer = document.getElementById("seats-layer");
@@ -1176,16 +1166,6 @@
     document.getElementById("btn-all-in")?.addEventListener("click", () => { const me = G.players[0]; applyAction(0, "raise", me.streetBet + me.stack); });
     document.getElementById("btn-next-hand")?.addEventListener("click", () => startHand(true));
     document.getElementById("btn-skip-match")?.addEventListener("click", () => simulateRemainingMatch());
-    document.getElementById("btn-reset")?.addEventListener("click", () => {
-      if (G.matchOver || G.matchSettled) {
-        resetMatch(true);
-        return;
-      }
-      hub.runWithForfeitGuard(
-        async () => resetMatch(true),
-        "진행 중인 텍사스홀덤 매치를 포기하면 <strong>9위(-4pt)</strong>로 기록됩니다."
-      );
-    });
 
     window.addEventListener("keydown", (e) => {
       if (hub.pageType !== "holdem") return;
