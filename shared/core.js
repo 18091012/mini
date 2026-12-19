@@ -237,10 +237,28 @@
   function renderHandCardsRow(raw, compact = false) {
     const parsed = parseHandRecord(raw);
     if (!parsed || !parsed.cards.length) return "";
+    const rankOrder = { "2": 0, "3": 1, "4": 2, "5": 3, "6": 4, "7": 5, "8": 6, "9": 7, "10": 8, "J": 9, "Q": 10, "K": 11, "A": 12 };
+    const getRankKey = (cardStr) => {
+      const r = cardStr.replace(/[♠♥♦♣]/g, "");
+      return rankOrder[r] ?? -1;
+    };
+    const cntMap = new Map();
+    for (const c of parsed.cards) {
+      const rk = getRankKey(c);
+      cntMap.set(rk, (cntMap.get(rk) || 0) + 1);
+    }
+    const sortedCards = [...parsed.cards].sort((a, b) => {
+      const ra = getRankKey(a);
+      const rb = getRankKey(b);
+      const ca = cntMap.get(ra) || 0;
+      const cb = cntMap.get(rb) || 0;
+      if (cb !== ca) return cb - ca;
+      return rb - ra;
+    });
     const sizeCls = compact
       ? "w-[26px] h-[22px] text-[9px]"
       : "w-[28px] h-[24px] text-[10px]";
-    const cardsHtml = parsed.cards.map((c) => {
+    const cardsHtml = sortedCards.map((c) => {
       const red = c.includes("♥") || c.includes("♦");
       return `<span class="inline-flex items-center justify-center ${sizeCls} rounded bg-white font-black leading-none tracking-tighter shrink-0 ${red ? "text-red-600" : "text-zinc-900"}">${c}</span>`;
     }).join("");
