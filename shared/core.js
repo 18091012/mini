@@ -9,6 +9,7 @@
   const PAGE_TYPE = document.body?.dataset?.page || "lobby";
   const gameModules = {};
 
+  const POINT_GAME_TYPES = new Set(["holdem"]);
   const HOLDEM_POINTS_MAP = { 1: 8, 2: 3, 3: 1, 4: 0, 5: -1, 6: -1, 7: -2, 8: -3, 9: -4 };
   const HOLDEM_HAND_FALLBACK_RANK = {
     "하이카드": 0,
@@ -19,7 +20,7 @@
     "플러시": 5,
     "풀하우스": 6,
     "포카드": 7,
-    "스트레이트 플러시": 8,
+    "스티플": 8,
     "로티플": 9
   };
 
@@ -901,8 +902,8 @@
 
     const totalPlayed = records.length;
     const totalWins = records.filter((r) => Boolean(r.is_win)).length;
-    const nonHoldem = records.filter((r) => (r.game_type || "word") !== "holdem");
-    const nhWins = nonHoldem.filter((r) => Boolean(r.is_win)).length;
+    const nonPointGames = records.filter((r) => !POINT_GAME_TYPES.has(r.game_type || "word"));
+    const npWins = nonPointGames.filter((r) => Boolean(r.is_win)).length;
 
     const wRecs = records.filter((r) => (r.game_type || "word") === "word");
     const sRecs = records.filter((r) => r.game_type === "sudoku");
@@ -924,11 +925,11 @@
     if (titleEl) titleEl.textContent = "전체 게임 전적 및 랭킹";
     if (userLabelEl) userLabelEl.textContent = `${nickname} · 전체 ${totalPlayed}전 ${totalWins}승`;
     document.getElementById("st-wins").textContent = `${totalWins}승`;
-    document.getElementById("st-winrate").textContent = `${getWinRate(nhWins, nonHoldem.length)}%`;
+    document.getElementById("st-winrate").textContent = `${getWinRate(npWins, nonPointGames.length)}%`;
     document.getElementById("st-metric3-lbl").textContent = "총 판수";
     document.getElementById("st-metric3").textContent = `${totalPlayed}전`;
     document.getElementById("st-metric4-lbl").textContent = "승률대상";
-    document.getElementById("st-metric4").textContent = `${nonHoldem.length}전`;
+    document.getElementById("st-metric4").textContent = `${nonPointGames.length}전`;
 
     subCards.className = "grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3 text-xs";
     subCards.innerHTML = `
@@ -1029,7 +1030,8 @@
     const sorts = gType === "lobby"
       ? [
           { id: "wins", label: "승수 순" },
-          { id: "winrate", label: "승률 순" }
+          { id: "winrate", label: "승률 순" },
+          { id: "points", label: "포인트 순" }
         ]
       : getGameRankingSorts(gType);
 
@@ -1211,8 +1213,9 @@
           name: r.player_name || (uid === hubState.currentUser?.id ? getUserDisplayName(hubState.currentUser) : `플레이어 ${uid.slice(0, 5)}`),
           played: 0,
           wins: 0,
-          nonHoldemPlayed: 0,
-          nonHoldemWins: 0,
+          nonPointPlayed: 0,
+          nonPointWins: 0,
+          points: 0,
           totalAttempts: 0,
           winAttempts: 0,
           winSecSum: 0,
@@ -1222,14 +1225,18 @@
       }
       const entry = map.get(uid);
       if (r.player_name) entry.name = r.player_name;
-      const isHoldem = (r.game_type || "word") === "holdem";
+      const gTypeRow = r.game_type || "word";
+      const isPointGame = POINT_GAME_TYPES.has(gTypeRow);
       entry.played += 1;
-      if (!isHoldem) entry.nonHoldemPlayed += 1;
+      if (!isPointGame) entry.nonPointPlayed += 1;
+      if (isPointGame) {
+        entry.points += (HOLDEM_POINTS_MAP[Number(r.placement)] ?? 0);
+      }
       const att = Number(r.attempts) || 6;
       entry.totalAttempts += att;
       if (r.is_win) {
         entry.wins += 1;
-        if (!isHoldem) entry.nonHoldemWins += 1;
+        if (!isPointGame) entry.nonPointWins += 1;
         entry.winAttempts += att;
         const sec = Number(r.clear_seconds);
         if (!Number.isNaN(sec) && sec >= 0) {
@@ -1243,7 +1250,7 @@
     const items = Array.from(map.values()).map((it) => ({
       ...it,
       winRate: gType === "lobby"
-        ? getWinRate(it.nonHoldemWins, it.nonHoldemPlayed)
+        ? getWinRate(it.nonPointWins, it.nonPointPlayed)
         : getWinRate(it.wins, it.played),
       avgAttempts: (gType === "baseball" || gType === "word")
         ? (it.wins > 0 ? Number((it.winAttempts / it.wins).toFixed(1)) : 99.9)
@@ -1253,14 +1260,19 @@
 
     items.sort((a, b) => {
       if (gType === "lobby") {
+        if (hubState.rankSort === "points") {
+          if (b.points !== a.points) return b.points - a.points;
+          if (b.wins !== a.wins) return b.wins - a.wins;
+          return b.winRate - a.winRate;
+        }
         if (hubState.rankSort === "winrate") {
           if (b.winRate !== a.winRate) return b.winRate - a.winRate;
           if (b.wins !== a.wins) return b.wins - a.wins;
-          return b.played - a.played;
+          return b.points - a.points;
         }
         if (b.wins !== a.wins) return b.wins - a.wins;
         if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-        return b.played - a.played;
+        return b.points - a.points;
       }
 
       if (gType === "sudoku" || gType === "nonogram" || gType === "crowns" || gType === "numberlink") {
@@ -1317,7 +1329,12 @@
       let subInfo = `${p.played}전 ${p.wins}승 · 승률 ${p.winRate}%`;
 
       if (gType === "lobby") {
-        if (hubState.rankSort === "winrate") {
+        const ptStr = `${p.points >= 0 ? "+" : ""}${p.points}pt`;
+        subInfo = `${p.wins}승 · 승률 ${p.winRate}% · ${ptStr}`;
+        if (hubState.rankSort === "points") {
+          rightMain = ptStr;
+          rightColor = p.points >= 0 ? "text-yellow-300" : "text-rose-400";
+        } else if (hubState.rankSort === "winrate") {
           rightMain = `${p.winRate}%`;
           rightColor = "text-emerald-400";
         }
