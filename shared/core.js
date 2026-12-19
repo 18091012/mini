@@ -233,17 +233,27 @@
     return 0;
   }
 
+  function renderHandCardsRow(raw, compact = false) {
+    const parsed = parseHandRecord(raw);
+    if (!parsed || !parsed.cards.length) return "";
+    const sizeCls = compact
+      ? "w-[26px] h-[22px] text-[9px]"
+      : "w-[28px] h-[24px] text-[10px]";
+    const cardsHtml = parsed.cards.map((c) => {
+      const red = c.includes("♥") || c.includes("♦");
+      return `<span class="inline-flex items-center justify-center ${sizeCls} rounded bg-white font-black leading-none tracking-tighter shrink-0 ${red ? "text-red-600" : "text-zinc-900"}">${c}</span>`;
+    }).join("");
+    return `<div class="inline-flex items-center gap-1 flex-nowrap">${cardsHtml}</div>`;
+  }
+
   function renderHandCardsBadge(raw) {
     const parsed = parseHandRecord(raw);
     if (!parsed || !parsed.name) return "";
-    const cardsHtml = parsed.cards.map((c) => {
-      const red = c.includes("♥") || c.includes("♦");
-      return `<span class="inline-block px-1 py-0.5 rounded bg-white text-[10px] font-black leading-none ${red ? "text-red-600" : "text-zinc-900"}">${c}</span>`;
-    }).join("");
+    const cardsHtml = renderHandCardsRow(raw, false);
     return `
       <div class="flex items-center gap-1.5 mt-1 flex-wrap">
         <span class="text-[10px] font-bold text-amber-300">최고 ${parsed.name}</span>
-        <span class="inline-flex items-center gap-0.5">${cardsHtml}</span>
+        ${cardsHtml}
       </div>
     `;
   }
@@ -1124,13 +1134,20 @@
           mainText = avgStr;
           mainColor = "text-sky-400";
           subText = ptStr;
-        } else if (isBestHandTab) {
-          mainText = parsedHand?.name || "-";
-          mainColor = parsedHand?.name ? "text-amber-300" : "text-zinc-500";
-          subText = ptStr;
         }
 
-        const handBadgeHtml = isBestHandTab ? renderHandCardsBadge(p.bestHand) : "";
+        const leftSubHtml = isBestHandTab
+          ? `<div class="text-[11px] font-bold text-amber-300 mt-0.5">${parsedHand?.name || "-"}</div>`
+          : `<div class="text-[11px] text-zinc-400">${p.played}전 ${p.wins}우승 · 평균 ${avgStr}</div>`;
+
+        const rightHtml = isBestHandTab
+          ? (parsedHand?.cards?.length
+              ? renderHandCardsRow(p.bestHand, true)
+              : `<div class="font-black text-zinc-500 text-sm">${parsedHand?.name || "-"}</div>`)
+          : `
+            <div class="font-black ${mainColor} text-sm">${mainText}</div>
+            <div class="text-[11px] text-zinc-400">${subText}</div>
+          `;
 
         const row = document.createElement("div");
         row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border ${
@@ -1145,13 +1162,11 @@
                 ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ""}
                 ${p.isBot ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 font-bold">BOT</span>' : ""}
               </div>
-              <div class="text-[11px] text-zinc-400">${p.played}전 ${p.wins}우승 · 평균 ${avgStr}</div>
-              ${handBadgeHtml}
+              ${leftSubHtml}
             </div>
           </div>
           <div class="text-right shrink-0">
-            <div class="font-black ${mainColor} text-sm">${mainText}</div>
-            <div class="text-[11px] text-zinc-400">${subText}</div>
+            ${rightHtml}
           </div>
         `;
         listEl.appendChild(row);
