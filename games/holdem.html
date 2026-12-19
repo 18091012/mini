@@ -1,158 +1,178 @@
 <!DOCTYPE html>
-<html lang="ko" class="dark">
+<html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>텍사스홀덤 - 미니게임 허브</title>
+  <title>텍사스홀덤 (9인) - 미니게임 허브</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../shared/style.css" />
   <style>
-    :root {
-      --bg: #0c0e12; --panel: #151921; --panel-2: #1e2430; --border: #2c3445;
-      --text: #f3f6fb; --muted: #9aa4b5; --accent: #22c55e;
-      --check-bg: #22c55e; --check-bd: #15803d;
-      --call-bg: #3b82f6; --call-bd: #2563eb;
-      --raise-bg: #eab308; --raise-bd: #ca8a04;
-      --gold: #facc15; --felt-1: #1d4ed8; --felt-2: #112a6e;
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body { font-family: 'Noto Sans KR', sans-serif; background: #121213; color: #fff; margin: 0; min-height: 100dvh; display: flex; flex-direction: column; overflow-x: hidden; }
-    .hm-wrap { width: 100%; max-width: 680px; margin: 0 auto; flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 6px; }
-    .table-stage { position: relative; flex: 1 1 auto; width: 100%; min-height: 460px; background: #10131a; border: 1px solid var(--border); border-radius: 20px; overflow: hidden; }
-    .oval-rail { position: absolute; left: 23%; top: 9%; width: 54%; height: 80%; border-radius: 999px; background: #1a1d24; border: 3px solid #2b3140; box-shadow: inset 0 0 0 5px #0d0f14; }
-    .oval-felt { position: absolute; left: 26.2%; top: 11.6%; width: 47.6%; height: 74.8%; border-radius: 999px; background: radial-gradient(circle at 50% 45%, var(--felt-1), var(--felt-2)); border: 2px solid rgba(255,255,255,0.14); }
-    .table-blinds { position: absolute; left: 50%; top: 18.5%; transform: translate(-50%,-50%); z-index: 4; background: rgba(9,13,24,0.8); border: 1px solid rgba(255,255,255,0.22); color: #dbeafe; font-size: clamp(10px,1.3vw,13px); font-weight: 800; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
-    .table-blinds.level-up { background: rgba(234,179,8,0.95); color: #0c0e12; }
-    .pot-center { position: absolute; left: 50%; top: 29.5%; transform: translate(-50%,-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; z-index: 4; }
-    .pot-label { font-size: 10px; font-weight: 800; color: #bfdbfe; }
-    .pot-amt { background: rgba(9,13,24,0.86); border: 1px solid rgba(255,255,255,0.26); border-radius: 10px; padding: 3px 12px; font-size: clamp(13px,2vw,20px); font-weight: 900; color: var(--gold); }
-    .side-pots { font-size: 9px; color: #dbeafe; background: rgba(9,13,24,0.75); padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
-    .board-row { position: absolute; left: 50%; top: 48.5%; transform: translate(-50%,-50%); display: flex; gap: clamp(2px,0.7vw,7px); z-index: 4; }
-    .center-next-wrap { position: absolute; left: 50%; top: 63.5%; transform: translate(-50%,-50%); z-index: 12; display: none; align-items: center; gap: 7px; }
+    html, body { height: 100%; margin: 0; background: #0f1115; color: #f4f4f5; overflow: hidden; }
+    .app-wrap { height: 100dvh; display: flex; flex-direction: column; max-width: 1120px; margin: 0 auto; padding: 8px 10px; gap: 8px; }
+    .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 6px 10px; }
+    .top-title { font-weight: 900; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+    .top-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .hub-btn { font-size: 11px; font-weight: 800; padding: 5px 9px; border-radius: 8px; border: 1px solid #3f3f46; background: #27272a; color: #e4e4e7; cursor: pointer; }
+    .hub-btn:hover { background: #3f3f46; }
+    .hub-btn.primary { background: #059669; border-color: #10b981; color: #fff; }
+    .hub-btn.primary:hover { background: #10b981; }
+
+    .table-stage { position: relative; flex: 1; min-height: 360px; border-radius: 24px; background: radial-gradient(circle at 50% 45%, #1d6f49 0%, #145335 62%, #0c3321 100%); border: 8px solid #2b211a; box-shadow: inset 0 0 42px rgba(0,0,0,.55), 0 12px 28px rgba(0,0,0,.45); overflow: hidden; }
+    .table-rail { position: absolute; inset: 10px; border-radius: 18px; border: 2px solid rgba(255,255,255,.16); pointer-events: none; }
+    .table-blinds { position: absolute; top: 14px; left: 16px; z-index: 4; font-size: 11px; font-weight: 900; color: #fde68a; background: rgba(0,0,0,.45); border: 1px solid rgba(253,230,138,.35); padding: 3px 9px; border-radius: 999px; transition: transform .2s ease; }
+    .table-blinds.level-up { background: rgba(245,158,11,.92); color: #18181b; border-color: #fef08a; transform: scale(1.06); }
+    .hand-badge { position: absolute; top: 14px; right: 16px; z-index: 4; font-size: 11px; font-weight: 800; color: #e4e4e7; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.18); padding: 3px 9px; border-radius: 999px; }
+
+    .center-board { position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%); z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(92%, 470px); text-align: center; }
+    .pot-pill { font-size: 12px; font-weight: 900; color: #fef08a; background: rgba(0,0,0,.58); border: 1px solid rgba(250,204,21,.4); padding: 3px 12px; border-radius: 999px; }
+    .side-pots { font-size: 10px; font-weight: 700; color: #d4d4d8; background: rgba(0,0,0,.42); padding: 2px 8px; border-radius: 999px; display: none; }
+    .board-row { display: flex; gap: 6px; justify-content: center; align-items: center; }
+    .status-text { font-size: 11px; font-weight: 800; color: #fff; background: rgba(0,0,0,.52); padding: 3px 10px; border-radius: 8px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .showdown-hand-label { font-size: 11px; font-weight: 900; color: #fde047; text-shadow: 0 1px 4px rgba(0,0,0,.85); min-height: 15px; }
+    .center-next-wrap { display: none; gap: 6px; align-items: center; justify-content: center; margin-top: 2px; flex-wrap: wrap; }
     .center-next-wrap.visible { display: flex; }
-    .center-next-btn { background: var(--gold); color: #0f172a; border: 2px solid #fef08a; border-radius: 999px; padding: 9px 18px; font-size: 14px; font-weight: 900; cursor: pointer; white-space: nowrap; }
-    .center-skip-btn { background: rgba(59,130,246,0.24); color: #93c5fd; border: 1.5px solid rgba(59,130,246,0.65); border-radius: 999px; padding: 8px 14px; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
-    .center-reset-btn { background: rgba(30,36,48,0.96); color: #fca5a5; border: 1.5px solid rgba(239,68,68,0.6); border-radius: 999px; padding: 8px 12px; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
-    .hero-side-left { position: absolute; top: 92%; left: 6px; transform: translateY(-50%); z-index: 6; }
-    .hand-badge { background: rgba(21,25,33,0.95); border: 1px solid var(--border); font-size: 11px; font-weight: 800; padding: 5px 8px; border-radius: 8px; }
-    .seat { position: absolute; transform: translate(-50%,-50%); width: clamp(74px,19vw,130px); display: flex; flex-direction: column; align-items: center; gap: 2px; z-index: 5; }
-    .seat.folded { opacity: 0.5; }
-    .seat.active .seat-box { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(250,204,21,0.42); }
-    .seat.winner { z-index: 8; }
-    .seat.winner .seat-box { border-color: var(--accent); box-shadow: 0 0 14px rgba(34,197,94,0.7); }
-    .seat-cards-row { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-    .seat-cards { display: flex; gap: 2px; }
-    .seat-hand-tag { background: rgba(9,13,24,0.94); border: 1px solid rgba(147,197,253,0.55); color: #93c5fd; font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 5px; white-space: nowrap; }
-    .seat-hand-tag.hero { border-color: rgba(250,204,21,0.7); color: #fde047; }
-    .seat-hand-tag.win { background: rgba(34,197,94,0.26); border-color: var(--accent); color: #86efac; }
-    .seat-box { width: 100%; background: rgba(15,19,28,0.96); border: 1px solid #384154; border-radius: 8px; padding: 3px 5px; text-align: center; position: relative; }
-    .seat-top { display: flex; justify-content: space-between; font-size: 9px; font-weight: 700; }
-    .seat-pos { color: var(--muted); }
-    .seat-action { font-size: 11px; font-weight: 900; min-height: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .seat-action.fold { color: #fecaca; } .seat-action.check { color: #4ade80; } .seat-action.call { color: #60a5fa; } .seat-action.raise { color: #facc15; } .seat-action.allin { color: #ff1e56; }
-    .seat-stack { font-size: 9px; color: #94a3b8; }
-    .dealer-btn { position: absolute; right: -6px; top: -6px; width: 16px; height: 16px; border-radius: 999px; background: #f8fafc; color: #0f172a; font-size: 9px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
-    .winner-banner { position: absolute; top: -15px; background: var(--accent); color: #052e16; font-size: 8px; font-weight: 900; padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
-    .card { width: clamp(27px,5.6vw,46px); height: clamp(39px,8vw,66px); border-radius: 5px; background: #fff; color: #0f172a; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; line-height: 0.95; }
-    .board-row .card { width: clamp(36px,8.2vw,64px); height: clamp(52px,11.8vw,92px); border-radius: 7px; }
-    .card.red { color: #dc2626; } .card.back { background: linear-gradient(135deg,#1e3a8a,#3b82f6); border: 1.5px solid rgba(255,255,255,0.35); }
-    .card.empty { background: rgba(255,255,255,0.08); border: 1px dashed rgba(255,255,255,0.25); }
-    .card.glow { outline: 2px solid var(--gold); }
-    .c-r, .c-s { font-size: clamp(13px,2.8vw,23px); letter-spacing: -0.05em; }
-    .board-row .c-r, .board-row .c-s { font-size: clamp(17px,3.9vw,32px); letter-spacing: -0.05em; }
-    .seat-0 { left: 53%; top: 91.5%; width: clamp(132px,34vw,220px); }
-    .seat-1 { left: 11.5%; top: 80%; } .seat-2 { left: 11.5%; top: 58.5%; } .seat-3 { left: 11.5%; top: 37%; } .seat-4 { left: 13.5%; top: 15.5%; }
-    .seat-5 { left: 86.5%; top: 15.5%; } .seat-6 { left: 88.5%; top: 37%; } .seat-7 { left: 88.5%; top: 58.5%; } .seat-8 { left: 88.5%; top: 80%; }
-    .hm-controls { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-    .hm-status { font-size: 12px; font-weight: 700; color: #fde68a; display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-    .hm-slider-row { display: flex; align-items: center; gap: 10px; }
-    .hm-slider-row input { flex: 1; accent-color: var(--raise-bg); }
-    .bet-val { min-width: 72px; text-align: right; font-weight: 800; color: var(--gold); }
-    .btn-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; }
-    .preset-grid { display: grid; grid-template-columns: repeat(5,1fr); gap: 6px; }
-    .hm-controls button { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); border-radius: 9px; padding: 8px 6px; font-size: 12px; font-weight: 800; cursor: pointer; }
-    .hm-controls button:disabled { opacity: 0.38; cursor: not-allowed; }
-    .hm-controls button.check-btn { background: var(--check-bg); border-color: var(--check-bd); color: #052e16; }
-    .hm-controls button.call-btn { background: var(--call-bg); border-color: var(--call-bd); color: #090d16; }
-    .hm-controls button.primary { background: var(--raise-bg); border-color: var(--raise-bd); color: #1c1917; }
-    .hm-controls button.allin-btn { background: var(--raise-bg); border-color: var(--raise-bd); color: #ff1e56; }
-    .hm-controls button.danger { background: rgba(239,68,68,0.22); border-color: rgba(239,68,68,0.65); color: #fecaca; }
-    @media (min-width: 769px) { .hm-wrap { max-width: 920px; } .table-stage { min-height: 700px; } .seat-0 { left: 50%; } .seat-cards-row { flex-direction: row; gap: 5px; } }
+    .center-next-btn { font-size: 11px; font-weight: 900; padding: 6px 14px; border-radius: 10px; border: 1px solid #34d399; background: #059669; color: #fff; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+    .center-next-btn:hover { background: #10b981; }
+    .center-reset-btn { font-size: 11px; font-weight: 900; padding: 6px 12px; border-radius: 10px; border: 1px solid #f87171; background: #7f1d1d; color: #fee2e2; cursor: pointer; }
+    .center-reset-btn:hover { background: #991b1b; }
+
+    .card { width: 42px; height: 58px; border-radius: 7px; background: #fff; color: #111827; border: 1px solid #d4d4d8; display: flex; flex-direction: column; justify-content: space-between; padding: 3px 4px; font-weight: 900; box-shadow: 0 3px 8px rgba(0,0,0,.35); user-select: none; position: relative; }
+    .card.red { color: #dc2626; }
+    .card.back { background: repeating-linear-gradient(45deg, #1d4ed8, #1d4ed8 5px, #1e3a8a 5px, #1e3a8a 10px); border-color: #93c5fd; color: transparent; }
+    .card.empty { background: rgba(255,255,255,.08); border: 1px dashed rgba(255,255,255,.28); box-shadow: none; }
+    .card.glow { box-shadow: 0 0 0 2px #facc15, 0 0 14px rgba(250,204,21,.9); transform: translateY(-2px); }
+    .c-r { font-size: 12px; line-height: 1; }
+    .c-s { font-size: 13px; line-height: 1; align-self: center; }
+
+    .seats-layer { position: absolute; inset: 0; z-index: 3; }
+    .seat { position: absolute; transform: translate(-50%, -50%); width: 126px; display: flex; flex-direction: column; align-items: center; gap: 3px; transition: opacity .2s ease; }
+    .seat.folded { opacity: .42; }
+    .seat.active .seat-box { border-color: #facc15; box-shadow: 0 0 0 2px rgba(250,204,21,.45), 0 6px 16px rgba(0,0,0,.55); }
+    .seat.winner .seat-box { border-color: #34d399; box-shadow: 0 0 0 2px rgba(52,211,153,.65), 0 0 18px rgba(16,185,129,.55); }
+    .winner-banner { font-size: 9px; font-weight: 900; letter-spacing: .04em; color: #052e16; background: #34d399; padding: 1px 7px; border-radius: 999px; }
+    .seat-cards-row { display: flex; align-items: center; justify-content: center; gap: 4px; }
+    .seat-cards { display: flex; gap: 3px; justify-content: center; }
+    .seat .card { width: 32px; height: 44px; padding: 2px 3px; border-radius: 5px; }
+    .seat .c-r { font-size: 10px; }
+    .seat .c-s { font-size: 10px; }
+    .seat-hand-tag { font-size: 9px; font-weight: 900; padding: 2px 5px; border-radius: 6px; background: rgba(9,9,11,.86); color: #e4e4e7; border: 1px solid #3f3f46; white-space: nowrap; }
+    .seat-hand-tag.hero { color: #fde047; border-color: rgba(250,204,21,.55); }
+    .seat-hand-tag.win { color: #6ee7b7; border-color: rgba(52,211,153,.75); }
+
+    .seat-box { width: 100%; background: rgba(24,24,27,.92); border: 1.5px solid #3f3f46; border-radius: 10px; padding: 4px 6px; position: relative; }
+    .dealer-btn { position: absolute; -top: 7px; -right: 7px; width: 18px; height: 18px; border-radius: 999px; background: #facc15; color: #18181b; font-size: 10px; font-weight: 900; display: flex; align-items: center; justify-content: center; border: 1px solid #fef08a; }
+    .seat-top { display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: 800; }
+    .seat-pos { font-size: 9px; color: #a1a1aa; }
+    .seat-action { font-size: 9px; font-weight: 800; color: #93c5fd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .seat-action.fold { color: #f87171; }
+    .seat-action.raise, .seat-action.allin { color: #fbbf24; }
+    .seat-action.check, .seat-action.call { color: #6ee7b7; }
+    .seat-stack { font-size: 11px; font-weight: 900; color: #fef08a; }
+
+    .seat-0 { left: 50%; top: 87%; }
+    .seat-1 { left: 21%; top: 81%; }
+    .seat-2 { left: 9%;  top: 57%; }
+    .seat-3 { left: 15%; top: 27%; }
+    .seat-4 { left: 34%; top: 13%; }
+    .seat-5 { left: 66%; top: 13%; }
+    .seat-6 { left: 85%; top: 27%; }
+    .seat-7 { left: 91%; top: 57%; }
+    .seat-8 { left: 79%; top: 81%; }
+
+    .controls { background: #18181b; border: 1px solid #27272a; border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; gap: 7px; }
+    .preset-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .preset-btn { font-size: 11px; font-weight: 800; padding: 5px 4px; border-radius: 8px; background: #27272a; border: 1px solid #3f3f46; color: #e4e4e7; cursor: pointer; }
+    .preset-btn:hover { background: #3f3f46; }
+    .slider-row { display: flex; align-items: center; gap: 8px; }
+    .slider-key { font-size: 10px; font-weight: 900; color: #a1a1aa; background: #27272a; border: 1px solid #3f3f46; border-radius: 6px; padding: 2px 6px; user-select: none; }
+    .slider-row input[type="range"] { flex: 1; accent-color: #10b981; }
+    .bet-readout { font-size: 12px; font-weight: 900; color: #fde047; min-width: 74px; text-align: right; }
+    .action-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .act-btn { font-size: 12px; font-weight: 900; padding: 9px 6px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; }
+    .act-btn:disabled { opacity: .38; cursor: not-allowed; }
+    .fold-btn { background: #7f1d1d; border-color: #ef4444; color: #fee2e2; }
+    .call-btn { background: #1d4ed8; border-color: #60a5fa; color: #eff6ff; }
+    .check-btn { background: #0f766e; border-color: #2dd4bf; color: #f0fdfa; }
+    .raise-btn { background: #b45309; border-color: #fbbf24; color: #fffbeb; }
+    .allin-btn { background: #9f1239; border-color: #fb7185; color: #ffe4e6; }
+
+    @media (max-width: 640px) {
+      .seat { width: 96px; }
+      .seat .card { width: 25px; height: 35px; }
+      .card { width: 35px; height: 49px; }
+      .seat-box { padding: 3px 4px; }
+      .seat-stack { font-size: 10px; }
+      .seat-hand-tag { display: none; }
+    }
   </style>
 </head>
 <body data-page="holdem">
-  <div id="auth-gate" class="fixed inset-0 z-50 bg-[#121213] flex items-center justify-center p-4">
-    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
-      <div class="text-4xl mb-2">♠</div>
-      <h1 class="text-xl font-black text-white mb-2">카카오 로그인이 필요합니다</h1>
-      <button id="btn-gate-kakao-login" type="button" class="w-full py-3 rounded-xl bg-[#FEE500] text-[#191919] font-extrabold text-sm">카카오로 계속하기</button>
-      <p id="auth-gate-status" class="mt-3 text-xs text-zinc-500">세션 확인 중...</p>
+  <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+  <div id="auth-gate" class="min-h-dvh flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 text-center space-y-4">
+      <h1 class="text-xl font-black">텍사스홀덤 (9인)</h1>
+      <p id="auth-gate-status" class="text-xs text-zinc-400">로그인 상태 확인 중...</p>
+      <button id="btn-gate-kakao-login" type="button" class="w-full py-2.5 rounded-xl bg-[#FEE500] text-[#191919] font-extrabold text-sm">카카오로 시작하기</button>
     </div>
   </div>
 
-  <div id="app-shell" class="hidden flex-1 flex flex-col">
-    <header class="w-full border-b border-zinc-800 bg-[#121213]/95 sticky top-0 z-30">
-      <div class="max-w-xl mx-auto px-2.5 py-2 flex items-center justify-between gap-1.5">
-        <div class="flex items-center gap-1 shrink-0">
-          <button id="btn-lobby" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800 text-zinc-200 text-xs font-bold">홈</button>
-          <button id="btn-help" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800/80 text-zinc-200 text-xs font-semibold">규칙</button>
-          <button id="btn-stats" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800/80 text-zinc-200 text-xs font-semibold">랭킹</button>
-        </div>
-        <h1 class="text-base font-black text-white">텍사스홀덤</h1>
-        <div class="flex items-center gap-1 shrink-0">
-          <button id="btn-kakao-logout" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800 text-zinc-300 text-xs font-bold">로그아웃</button>
-          <button id="btn-new-game" type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">새 게임</button>
-        </div>
+  <div id="app-shell" class="app-wrap hidden">
+    <header class="top-bar">
+      <div class="top-title">♠ 텍사스홀덤 <span class="text-[11px] text-zinc-400 font-bold">9인 · 0pt 시작</span></div>
+      <div class="top-actions">
+        <button id="btn-lobby" type="button" class="hub-btn">홈</button>
+        <button id="btn-new-game" type="button" class="hub-btn primary">새 게임</button>
+        <button id="btn-stats" type="button" class="hub-btn">전적/랭킹</button>
+        <button id="btn-help" type="button" class="hub-btn">규칙</button>
+        <button id="btn-kakao-logout" type="button" class="hub-btn">로그아웃</button>
       </div>
     </header>
 
-    <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none"></div>
+    <main class="table-stage">
+      <div class="table-rail"></div>
+      <div id="table-blinds" class="table-blinds">LV.1 · BB 10/20</div>
+      <div id="hand-badge" class="hand-badge">핸드#0</div>
+      <div id="seats-layer" class="seats-layer"></div>
 
-    <div class="hm-wrap">
-      <div class="table-stage" id="table-stage">
-        <div class="oval-rail"></div>
-        <div class="oval-felt"></div>
-        <div class="table-blinds" id="table-blinds">LV.1 · BB 10/20</div>
-        <div class="pot-center">
-          <div class="pot-label">POT</div>
-          <div class="pot-amt" id="pot-amt">0</div>
-          <div class="side-pots" id="side-pots" style="display:none;"></div>
-        </div>
-        <div class="board-row" id="board-row"></div>
-        <div class="center-next-wrap" id="center-next-wrap">
-          <button class="center-next-btn" id="btn-next-hand">다음 핸드</button>
-          <button class="center-skip-btn" id="btn-skip-match" style="display:none;">봇전 스킵</button>
-          <button class="center-reset-btn" id="btn-reset">리셋(포기)</button>
-        </div>
-        <div class="hero-side-left"><span class="hand-badge" id="hand-badge">핸드#1</span></div>
-        <div id="seats-layer"></div>
-      </div>
-
-      <div class="hm-controls">
-        <div class="hm-status">
-          <span id="status-text">대기 중</span>
-          <span id="showdown-hand-label" style="color:#86efac;"></span>
-        </div>
-        <div class="preset-grid">
-          <button type="button" data-preset="min">MIN</button>
-          <button type="button" data-preset="33">⅓ POT</button>
-          <button type="button" data-preset="50">½ POT</button>
-          <button type="button" data-preset="75">¾ POT</button>
-          <button type="button" data-preset="100">POT</button>
-        </div>
-        <div class="hm-slider-row">
-          <input type="range" id="bet-slider" min="20" max="1500" step="10" value="40" />
-          <div class="bet-val" id="bet-val">40</div>
-        </div>
-        <div class="btn-grid">
-          <button type="button" class="danger" id="btn-fold">폴드</button>
-          <button type="button" class="check-btn" id="btn-check-call">체크</button>
-          <button type="button" class="primary" id="btn-bet-raise">베팅</button>
-          <button type="button" class="allin-btn" id="btn-all-in">올인</button>
+      <div class="center-board">
+        <div class="pot-pill">POT <span id="pot-amt">0</span></div>
+        <div id="side-pots" class="side-pots"></div>
+        <div id="board-row" class="board-row"></div>
+        <div id="showdown-hand-label" class="showdown-hand-label"></div>
+        <div id="status-text" class="status-text">준비 중...</div>
+        <div id="center-next-wrap" class="center-next-wrap">
+          <button id="btn-next-hand" type="button" class="center-next-btn leading-tight">
+            다음 핸드<br /><span class="text-[9px] font-bold opacity-85">space</span>
+          </button>
+          <button id="btn-skip-match" type="button" class="center-next-btn" style="display:none;background:#d97706;border-color:#fbbf24;">매치 스킵(결과 정산)</button>
+          <button id="btn-reset" type="button" class="center-reset-btn">리셋(포기)</button>
         </div>
       </div>
-    </div>
+    </main>
+
+    <section class="controls">
+      <div class="preset-row">
+        <button type="button" class="preset-btn" data-preset="min">MIN <span class="text-[9px] opacity-70 ml-0.5">1</span></button>
+        <button type="button" class="preset-btn" data-preset="33">33% <span class="text-[9px] opacity-70 ml-0.5">2</span></button>
+        <button type="button" class="preset-btn" data-preset="50">50% <span class="text-[9px] opacity-70 ml-0.5">3</span></button>
+        <button type="button" class="preset-btn" data-preset="75">75% <span class="text-[9px] opacity-70 ml-0.5">4</span></button>
+        <button type="button" class="preset-btn" data-preset="100">100% <span class="text-[9px] opacity-70 ml-0.5">5</span></button>
+      </div>
+      <div class="slider-row">
+        <span class="slider-key">E</span>
+        <input id="bet-slider" type="range" min="20" max="1500" step="10" value="40" />
+        <span class="slider-key">R</span>
+        <div class="bet-readout"><span id="bet-val">40</span></div>
+      </div>
+      <div class="action-row">
+        <button id="btn-fold" type="button" class="act-btn fold-btn">폴드 <span class="text-[10px] opacity-75 ml-0.5">A</span></button>
+        <button id="btn-check-call" type="button" class="act-btn call-btn">체크/콜 <span class="text-[10px] opacity-75 ml-0.5">S</span></button>
+        <button id="btn-bet-raise" type="button" class="act-btn raise-btn">레이즈 <span class="text-[10px] opacity-75 ml-0.5">D</span></button>
+        <button id="btn-all-in" type="button" class="act-btn allin-btn">올인 <span class="text-[10px] opacity-75 ml-0.5">F</span></button>
+      </div>
+    </section>
   </div>
 
   <div id="modal-result" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
@@ -179,61 +199,60 @@
       </button>
     </div>
   </div>
-  
+
   <div id="modal-forfeit" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-    <div class="bg-zinc-900 border border-rose-500/50 rounded-2xl max-w-sm w-full p-5 text-center">
-      <h2 class="text-lg font-black text-white mb-1.5">진행 중인 판이 패배 처리됩니다</h2>
-      <p id="forfeit-desc" class="text-xs text-zinc-300 mb-4"></p>
-      <div class="flex gap-2">
-        <button type="button" id="btn-cancel-forfeit" class="flex-1 py-2.5 rounded-xl bg-zinc-800 text-white font-bold text-sm">계속 플레이</button>
-        <button type="button" id="btn-confirm-forfeit" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-extrabold text-sm">포기하고 진행</button>
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-sm w-full p-5 space-y-4 text-center">
+      <div class="text-amber-400 text-3xl">⚠️</div>
+      <h2 class="text-lg font-black">진행 중인 매치가 있습니다</h2>
+      <p id="forfeit-desc" class="text-xs text-zinc-300 leading-relaxed">이동하면 현재 매치는 <strong>9위(-4pt)</strong>로 기록됩니다.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btn-cancel-forfeit" type="button" class="py-2.5 rounded-xl bg-zinc-800 font-bold text-sm">계속 플레이</button>
+        <button id="btn-confirm-forfeit" type="button" class="py-2.5 rounded-xl bg-rose-600 font-bold text-sm">포기하고 진행</button>
       </div>
     </div>
   </div>
 
   <div id="modal-help" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 max-h-[88dvh] overflow-y-auto">
-      <div class="flex items-center justify-between mb-3">
-        <h2 id="help-title" class="text-lg font-black text-white">게임 규칙</h2>
-        <button type="button" id="btn-close-help" class="text-zinc-400 p-1 font-bold">✕</button>
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-lg w-full p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 id="help-title" class="text-base font-black">규칙 안내</h2>
+        <button id="btn-close-help" type="button" class="hub-btn">닫기</button>
       </div>
-      <div id="help-game-tabs" class="mb-3"></div>
-      <div id="help-body" class="space-y-2 text-xs sm:text-sm text-zinc-300"></div>
-      <button type="button" id="btn-confirm-help" class="mt-4 w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">확인</button>
+      <div id="help-game-tabs"></div>
+      <div id="help-body" class="text-xs text-zinc-300 space-y-2 max-h-[60vh] overflow-y-auto"></div>
+      <button id="btn-confirm-help" type="button" class="w-full py-2 rounded-xl bg-emerald-600 font-bold text-sm">확인</button>
     </div>
   </div>
 
   <div id="modal-stats" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 max-h-[90dvh] overflow-y-auto">
-      <div class="flex items-center justify-between mb-3">
-        <div>
-          <h2 id="stats-modal-title" class="text-lg font-black text-white">전적 및 사람들 랭킹</h2>
-          <p id="stats-user-label" class="text-xs text-zinc-400"></p>
-        </div>
-        <button type="button" id="btn-close-stats" class="text-zinc-400 p-1 font-bold">✕</button>
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-xl w-full p-5 space-y-3 max-h-[88dvh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h2 id="stats-modal-title" class="text-base font-black">전적 및 랭킹</h2>
+        <button id="btn-close-stats" type="button" class="hub-btn">닫기</button>
       </div>
-      <div id="stats-game-tabs" class="mb-2.5"></div>
-      <div id="stats-sub-tabs" class="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-4 text-xs font-extrabold">
-        <button type="button" id="tab-my-stats" class="py-2 rounded-lg bg-zinc-700 text-white">내 전적</button>
-        <button type="button" id="tab-ranking" class="py-2 rounded-lg text-zinc-400">사람들 랭킹</button>
+      <div id="stats-game-tabs"></div>
+      <div id="stats-sub-tabs" class="grid grid-cols-2 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 text-xs font-extrabold">
+        <button id="tab-my-stats" type="button" class="py-2 rounded-lg text-zinc-400">내 전적</button>
+        <button id="tab-ranking" type="button" class="py-2 rounded-lg bg-zinc-700 text-white">랭킹</button>
       </div>
-      <div id="panel-my-stats">
-        <div class="grid grid-cols-4 gap-2 text-center mb-4">
-          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-wins" class="text-lg font-black text-white">0</div><div class="text-[11px] text-zinc-400">우승</div></div>
-          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-winrate" class="text-lg font-black text-emerald-400">0pt</div><div class="text-[11px] text-zinc-400">포인트</div></div>
-          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-metric3" class="text-lg font-black text-amber-400">-</div><div id="st-metric3-lbl" class="text-[11px] text-zinc-400">평균 순위</div></div>
-          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-metric4" class="text-lg font-black text-sky-400">0전</div><div id="st-metric4-lbl" class="text-[11px] text-zinc-400">총 판수</div></div>
+      <div id="panel-my-stats" class="hidden space-y-2">
+        <div id="stats-user-label" class="text-xs text-zinc-400"></div>
+        <div class="grid grid-cols-4 gap-2 text-center text-xs">
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-wins" class="font-black text-white">-</div><div class="text-[10px] text-zinc-400">우승</div></div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-winrate" class="font-black text-yellow-300">-</div><div class="text-[10px] text-zinc-400">포인트</div></div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-metric3" class="font-black text-white">-</div><div id="st-metric3-lbl" class="text-[10px] text-zinc-400">평균 순위</div></div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-metric4" class="font-black text-white">-</div><div id="st-metric4-lbl" class="text-[10px] text-zinc-400">총 판수</div></div>
         </div>
-        <div id="stats-sub-cards" class="mb-4"></div>
+        <div id="stats-sub-cards"></div>
         <div id="word-dist-wrap" class="hidden"></div>
       </div>
-      <div id="panel-ranking" class="hidden">
-        <div id="rank-filter-bar" class="mb-2"></div>
-        <div class="flex items-center justify-between gap-2 mb-3 text-xs">
-          <div id="rank-sort-bar"></div>
-          <button type="button" id="btn-refresh-ranking" class="text-emerald-400 font-bold shrink-0">새로고침</button>
+      <div id="panel-ranking" class="space-y-2">
+        <div id="rank-filter-bar"></div>
+        <div class="flex items-center gap-2">
+          <div id="rank-sort-bar" class="flex-1"></div>
+          <button id="btn-refresh-ranking" type="button" class="hub-btn">새로고침</button>
         </div>
-        <div id="ranking-list" class="space-y-2 text-xs"></div>
+        <div id="ranking-list" class="space-y-1.5 text-xs"></div>
       </div>
     </div>
   </div>
