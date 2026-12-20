@@ -755,28 +755,33 @@
     const roll = Math.random();
     const styleMods = getBotStyleMods(p.style);
     const bbLeft = p.stack / Math.max(1, G.bb);
-    const isShortStack = bbLeft <= 10;
+    const isEarlyLevel = G.blindLevel <= 1;
+    const isShortStack = bbLeft <= 7;
     const isBigStack = bbLeft > 25 || p.stack > pot * 4;
+    const isMegaStack = p.stack >= START_STACK * 3.5; // 5,250+ 칩 독식 구간
     const posMod = G.street === "PREFLOP" ? getPreflopPositionMod(p.id) : 0.0;
     const effStrength = info.strength + posMod;
     const hasOwnHand = (info.ownContribution ?? 1) >= 1;
 
     if (toCall === 0) {
-      if (isShortStack && (info.bucket === "MONSTER" || (info.bucket === "STRONG" && info.strength >= 0.82))) {
+      if (isShortStack && (info.bucket === "MONSTER" || (info.bucket === "STRONG" && info.strength >= 0.85 && bbLeft <= 5))) {
         return { type: "raise", target: p.streetBet + p.stack };
       }
-      if (info.bucket === "MONSTER" && roll < 0.36) return { type: "call" };
-      if (info.bucket === "STRONG" && roll < 0.52 - styleMods.aggro - posMod) return { type: "call" };
-      if (info.bucket === "CATCHER" && roll < 0.74 - styleMods.aggro - posMod) return { type: "call" };
-      if (info.bucket === "DRAW" && !isBigStack && roll < Math.max(0.10, 0.28 + styleMods.aggro + posMod)) {
-        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 0.55)) };
+      if (info.bucket === "MONSTER" && roll < (isMegaStack ? 0.55 : 0.36)) return { type: "call" };
+      if (info.bucket === "STRONG" && roll < (isMegaStack ? 0.70 : 0.52) - styleMods.aggro - posMod) return { type: "call" };
+      if (info.bucket === "CATCHER" && roll < 0.78 - styleMods.aggro - posMod) return { type: "call" };
+      if (info.bucket === "DRAW" && !isBigStack && !isEarlyLevel && roll < Math.max(0.08, 0.22 + styleMods.aggro + posMod)) {
+        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 0.5)) };
       }
-      if (!isBigStack && hasOwnHand && roll < Math.max(0.02, 0.07 + styleMods.bluffBoost + Math.max(0, posMod)) && info.hasBlocker) {
-        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 0.7)) };
+      if (!isBigStack && !isMegaStack && hasOwnHand && roll < Math.max(0.02, 0.05 + styleMods.bluffBoost + Math.max(0, posMod)) && info.hasBlocker) {
+        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 0.65)) };
       }
-      if ((info.bucket === "MONSTER" || info.bucket === "STRONG") && hasOwnHand) {
-        const mult = isBigStack ? 0.55 : (roll < 0.5 ? 0.42 : 0.70);
-        const capTarget = isBigStack ? Math.min(p.streetBet + p.stack, p.streetBet + Math.round(p.stack * 0.35)) : p.streetBet + Math.max(G.bb, Math.round(pot * mult));
+      if ((info.bucket === "MONSTER" || (info.bucket === "STRONG" && !isMegaStack)) && hasOwnHand) {
+        const mult = isMegaStack ? 0.35 : (isBigStack ? 0.48 : (roll < 0.5 ? 0.42 : 0.65));
+        const capRatio = isMegaStack ? 0.20 : 0.35;
+        const capTarget = isBigStack
+          ? Math.min(p.streetBet + p.stack, p.streetBet + Math.round(p.stack * capRatio))
+          : p.streetBet + Math.max(G.bb, Math.round(pot * mult));
         return { type: "raise", target: Math.max(G.currentBet + G.minRaise, capTarget) };
       }
       return { type: "call" };
@@ -784,12 +789,12 @@
 
     const isAllInFacing = G.players.some((x) => x.id !== p.id && !x.folded && x.allIn) || toCall >= p.stack * 0.8;
     if (isAllInFacing) {
-      const callFreq = gtoCallFrequency(toCall, pot, heroAllInRate, info.bucket, styleMods, isShortStack, isBigStack);
-      // 빅스택은 상대 올인에 재셔브(연쇄 올인) 차단
-      if (!isBigStack && info.bucket === "MONSTER" && hasOwnHand && p.stack > toCall && roll < 0.20) {
+      const callFreq = gtoCallFrequency(toCall, pot, heroAllInRate, info.bucket, styleMods, isShortStack, isBigStack || isMegaStack);
+      const earlyPenalty = isEarlyLevel && info.bucket !== "MONSTER" ? 0.65 : 1.0;
+      if (!isBigStack && !isMegaStack && info.bucket === "MONSTER" && hasOwnHand && p.stack > toCall && roll < 0.15) {
         return { type: "raise", target: p.streetBet + p.stack };
       }
-      return roll < callFreq ? { type: "call" } : { type: "fold" };
+      return roll < callFreq * earlyPenalty ? { type: "call" } : { type: "fold" };
     }
 
     if (isShortStack && info.bucket === "MONSTER" && hasOwnHand) {
