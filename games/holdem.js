@@ -749,6 +749,37 @@
     }
   }
 
+  const BOT_STATS_CACHE = new Map();
+
+  function refreshBotStatsCache() {
+    if (typeof hub.getBotStatsByGame === "function") {
+      const rows = hub.getBotStatsByGame("holdem");
+      if (Array.isArray(rows)) {
+        BOT_STATS_CACHE.clear();
+        for (const row of rows) {
+          if (row?.bot_id) BOT_STATS_CACHE.set(row.bot_id, row);
+        }
+      }
+    }
+  }
+
+  function getAdaptiveBotStyleMods(player) {
+    const base = getBotStyleMods(player.style);
+    const stat = BOT_STATS_CACHE.get(player.name);
+    const matches = Number(stat?.matches ?? stat?.games ?? 0);
+    if (!stat || matches < 10) return base;
+
+    // 기대 포인트(약 0pt 기준) 대비 편차를 아주 작은 콜 성향 오프셋으로만 반영
+    const avgPts = Number(stat.total_points ?? stat.points ?? 0) / matches;
+    const rawDelta = -avgPts * 0.008;
+    const callOffset = Math.max(-0.03, Math.min(0.03, rawDelta));
+
+    return {
+      ...base,
+      callBoost: Math.max(-0.12, Math.min(0.10, base.callBoost + callOffset))
+    };
+  }
+
   function getPreflopPositionMod(seatId) {
     const posMap = getActivePositionMap();
     const pos = posMap.get(seatId) || "";
@@ -807,7 +838,7 @@
 
   function decideGtoAction(p, info, toCall, pot, heroAllInRate) {
     const roll = Math.random();
-    const styleMods = getBotStyleMods(p.style);
+    const styleMods = getAdaptiveBotStyleMods(p);
     const bbLeft = p.stack / Math.max(1, G.bb);
     const aliveCount = G.players.filter((x) => x.stack > 0).length;
     const activeCount = activeContenders().length;
