@@ -699,7 +699,13 @@
     const hi = Math.max(hole[0].r, hole[1].r), lo = Math.min(hole[0].r, hole[1].r);
     const suited = hole[0].s === hole[1].s, pair = hi === lo, gap = hi - lo;
     if (pair) return hi >= 10 ? 0.92 + (hi - 10) * 0.03 : hi >= 8 ? 0.80 + (hi - 8) * 0.04 : hi >= 5 ? 0.64 + (hi - 5) * 0.04 : 0.50 + hi * 0.02;
-    if (hi === 12) return lo >= 11 ? (suited ? 0.93 : 0.88) : lo >= 10 ? (suited ? 0.85 : 0.79) : lo >= 9 ? (suited ? 0.78 : 0.70) : lo >= 7 ? (suited ? 0.68 : 0.58) : (suited ? 0.55 : 0.42) + lo * 0.01;
+    if (hi === 12) {
+      if (lo >= 11) return suited ? 0.93 : 0.88;
+      if (lo >= 10) return suited ? 0.85 : 0.79;
+      if (lo >= 9) return suited ? 0.78 : 0.66;
+      if (lo >= 7) return suited ? 0.66 : 0.52;
+      return (suited ? 0.52 : 0.38) + lo * 0.01;
+    }
     if (hi === 11 && lo >= 10) return suited ? 0.76 : 0.67;
     return Math.min(0.72, (hi + 2) * 0.028 + (lo + 2) * 0.014 + (suited ? 0.06 : 0) + (gap === 1 ? 0.04 : 0));
   }
@@ -709,7 +715,7 @@
     if (board.length < 3) {
       const s = preflopStrength(hole);
       if (s >= 0.86) return { bucket: "MONSTER", strength: s, hasBlocker, ownContribution: 2 };
-      if (s >= 0.72) return { bucket: "STRONG", strength: s, hasBlocker, ownContribution: 2 };
+      if (s >= 0.75) return { bucket: "STRONG", strength: s, hasBlocker, ownContribution: 2 };
       if (s >= 0.56) return { bucket: "CATCHER", strength: s, hasBlocker, ownContribution: 1 };
       if (hole[0].s === hole[1].s || Math.abs(hole[0].r - hole[1].r) === 1) return { bucket: "DRAW", strength: s, hasBlocker, ownContribution: 1 };
       return { bucket: "AIR", strength: s, hasBlocker, ownContribution: 0 };
@@ -812,16 +818,19 @@
     const mdf = 1 / (1 + (toCall / Math.max(1, pot)));
     const cappedCallBoost = Math.min(0.06, Math.max(-0.10, styleMods.callBoost));
     const exploitBoost = Math.min(0.16, Math.max(0, heroAllInRate - 0.35) * 0.36 + G.heroAllInStreak * 0.03);
+    const isDeepAllIn = !isShortStack && toCall >= Math.max(1, G.bb) * 15;
     if (bucket === "MONSTER") return 1.0;
     if (bucket === "STRONG") {
       const base = Math.min(0.88, mdf * 0.85 + 0.12 + exploitBoost + cappedCallBoost);
-      return isBigStack ? Math.min(0.75, base * 0.88) : base;
+      const deepFactor = isDeepAllIn ? 0.72 : 1.0;
+      return isBigStack ? Math.min(0.75, base * 0.88 * deepFactor) : base * deepFactor;
     }
     if (bucket === "CATCHER") {
+      if (isDeepAllIn) return 0.0;
       const base = Math.min(0.45, mdf * 0.40 + exploitBoost * 0.5 + cappedCallBoost);
       return isBigStack ? base * 0.65 : base;
     }
-    if (bucket === "DRAW") return isShortStack ? Math.min(0.30, mdf * 0.28) : 0.10;
+    if (bucket === "DRAW") return isShortStack ? Math.min(0.30, mdf * 0.28) : 0.0;
     return 0.0;
   }
 
@@ -856,7 +865,7 @@
     const isHeadsUp = aliveCount <= 2;
     const isMultiway = activeCount >= 3;
     const isEarlyLevel = G.blindLevel <= 1;
-    const isShortStack = bbLeft <= (isHeadsUp ? 12 : 7);
+    const isShortStack = bbLeft <= (isHeadsUp ? 15 : 12);
     const isBigStack = bbLeft > 25 || p.stack > pot * 4;
     const isMegaStack = p.stack >= START_STACK * 3.5;
     const posMod = G.street === "PREFLOP" ? getPreflopPositionMod(p.id) : 0.0;
@@ -934,8 +943,21 @@
     }
 
     if (toCall === 0) {
-      if (isShortStack && (info.bucket === "MONSTER" || (info.bucket === "STRONG" && info.strength >= (isHeadsUp ? 0.68 : 0.85) && bbLeft <= (isHeadsUp ? 10 : 5)))) {
-        return { type: "raise", target: p.streetBet + p.stack };
+      if (isShortStack && G.street === "PREFLOP" && raiseCnt === 0) {
+        const pushThreshold =
+          isHeadsUp ? 0.44 :
+          bbLeft <= 6 ? 0.42 :
+          bbLeft <= 9 ? 0.50 : 0.56;
+        const pushProb =
+          bbLeft <= 6 ? 1.0 :
+          bbLeft <= 9 ? 0.75 : 0.45;
+        const canPush =
+          info.bucket === "MONSTER" ||
+          info.bucket === "STRONG" ||
+          (effStrength >= pushThreshold && (info.bucket === "CATCHER" || info.bucket === "DRAW"));
+        if (canPush && roll < pushProb) {
+          return { type: "raise", target: p.streetBet + p.stack };
+        }
       }
 
       if (G.street === "PREFLOP" && raiseCnt === 0) {
@@ -985,6 +1007,14 @@
 
     const isAllInFacing = G.players.some((x) => x.id !== p.id && !x.folded && x.allIn) || toCall >= p.stack * 0.8;
     if (isAllInFacing) {
+      if (G.street === "PREFLOP") {
+        const isPushSpot = bbLeft <= 10;
+        if (!isPushSpot) {
+          if (info.bucket === "AIR" || info.bucket === "DRAW") return { type: "fold" };
+          if (info.bucket === "CATCHER" && effStrength < 0.74) return { type: "fold" };
+          if (info.bucket === "STRONG" && effStrength < 0.80 && roll < 0.65) return { type: "fold" };
+        }
+      }
       const callFreq = gtoCallFrequency(toCall, pot, heroAllInRate, info.bucket, styleMods, isShortStack, isBigStack && !isShortHanded);
       const earlyPenalty = isEarlyLevel && info.bucket !== "MONSTER" ? 0.65 : 1.0;
       if (!isBigStack && info.bucket === "MONSTER" && hasOwnHand && p.stack > toCall && roll < 0.15) {
