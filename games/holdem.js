@@ -787,11 +787,22 @@
   function clampRaiseTarget(p, rawTarget, pot) {
     const maxStackTarget = p.streetBet + p.stack;
     const minTarget = Math.min(maxStackTarget, G.currentBet + G.minRaise);
-    const streetCapMult = G.street === "PREFLOP" ? 4.5 : (G.street === "FLOP" ? 1.5 : 1.25);
+
+    if (G.street === "PREFLOP") {
+      const raiseCnt = G.streetRaiseCount || 0;
+      const bbCapTarget =
+        raiseCnt === 0 ? G.bb * 3.5 :          // 오픈 레이즈 최대 3.5BB (림퍼 감안 시 4.5BB까지 조정 가능)
+        raiseCnt === 1 ? G.currentBet + G.bb * 8 : // 3-bet 상한
+        G.currentBet + G.bb * 14;              // 4-bet+ 상한
+      const capped = Math.min(bbCapTarget, maxStackTarget);
+      return Math.max(minTarget, Math.round(capped));
+    }
+
+    const streetCapMult = G.street === "FLOP" ? 1.5 : 1.25;
     const potCapTarget = G.currentBet + Math.max(G.minRaise, Math.round(pot * streetCapMult));
-    const bbCapTarget = G.currentBet + G.bb * (G.street === "PREFLOP" ? 12 : 10);
+    const bbCapTarget = G.currentBet + G.bb * 10;
     const capped = Math.min(potCapTarget, bbCapTarget, maxStackTarget);
-    return Math.max(minTarget, capped);
+    return Math.max(minTarget, Math.round(capped));
   }
 
   function decideGtoAction(p, info, toCall, pot, heroAllInRate) {
