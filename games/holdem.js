@@ -957,16 +957,17 @@
             return { type: "raise", target: clampRaiseTarget(p, getPreflopOpenTarget(p), pot) };
           }
 
+          const effectiveFloor = openFloor - 0.06;
           const baseOpenProb =
-            info.bucket === "CATCHER" ? (isShortHanded ? 0.78 : 0.62) :
-            info.bucket === "DRAW" ? (isShortHanded ? 0.65 : 0.46) :
+            info.bucket === "CATCHER" ? (isShortHanded ? 0.85 : 0.72) :
+            info.bucket === "DRAW" ? (isShortHanded ? 0.72 : 0.55) :
             0.0;
-          const posOpenProb = Math.min(0.92, Math.max(0, baseOpenProb + styleMods.aggro + posMod));
-          if (effStrength >= openFloor && roll < posOpenProb) {
+          const posOpenProb = Math.min(0.95, Math.max(0, baseOpenProb + styleMods.aggro + posMod));
+          if (effStrength >= effectiveFloor && roll < posOpenProb) {
             return { type: "raise", target: clampRaiseTarget(p, getPreflopOpenTarget(p), pot) };
           }
 
-          if (pos === "SB" && effStrength >= 0.36 && roll < 0.25) return { type: "call" };
+          if (pos === "SB" && effStrength >= 0.42 && roll < 0.15) return { type: "call" };
           return { type: "fold" };
         }
       }
