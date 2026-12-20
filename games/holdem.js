@@ -714,10 +714,14 @@
     const hasBlocker = hole.some((c) => c.r >= 11);
     if (board.length < 3) {
       const s = preflopStrength(hole);
+      const hi = Math.max(hole[0].r, hole[1].r), lo = Math.min(hole[0].r, hole[1].r);
+      const suited = hole[0].s === hole[1].s;
+      const connected = (hi - lo) === 1 && lo >= 4;
+      const playableSuited = suited && (hi >= 8 || (hi - lo) <= 2 && lo >= 4);
       if (s >= 0.86) return { bucket: "MONSTER", strength: s, hasBlocker, ownContribution: 2 };
       if (s >= 0.75) return { bucket: "STRONG", strength: s, hasBlocker, ownContribution: 2 };
       if (s >= 0.56) return { bucket: "CATCHER", strength: s, hasBlocker, ownContribution: 1 };
-      if (hole[0].s === hole[1].s || Math.abs(hole[0].r - hole[1].r) === 1) return { bucket: "DRAW", strength: s, hasBlocker, ownContribution: 1 };
+      if (playableSuited || connected) return { bucket: "DRAW", strength: s, hasBlocker, ownContribution: 1 };
       return { bucket: "AIR", strength: s, hasBlocker, ownContribution: 0 };
     }
     const holeKeys = new Set(hole.map((c) => c.key));
@@ -1013,6 +1017,13 @@
           if (info.bucket === "AIR" || info.bucket === "DRAW") return { type: "fold" };
           if (info.bucket === "CATCHER" && effStrength < 0.74) return { type: "fold" };
           if (info.bucket === "STRONG" && effStrength < 0.80 && roll < 0.65) return { type: "fold" };
+        }
+      } else {
+        if (G.street === "RIVER" && (info.bucket === "AIR" || info.bucket === "DRAW")) {
+          return { type: "fold" };
+        }
+        if ((info.ownContribution ?? 0) === 0 && info.bucket !== "MONSTER") {
+          return { type: "fold" };
         }
       }
       const callFreq = gtoCallFrequency(toCall, pot, heroAllInRate, info.bucket, styleMods, isShortStack, isBigStack && !isShortHanded);
