@@ -38,6 +38,7 @@
   const AI_STEP_DELAY_MS = 380;
 
   const seatCssClass = ["seat-0", "seat-1", "seat-2", "seat-3", "seat-4", "seat-5", "seat-6", "seat-7", "seat-8"];
+  const BOT_STATS_CACHE = new Map();
 
   const G = {
     matchId: "",
@@ -83,6 +84,18 @@
       actionType: "", lastAction: "", wonAmount: 0, bestHandRecord: "", knockouts: 0
     }))
   };
+
+  function refreshBotStatsCache() {
+    if (typeof hub.getBotStatsByGame === "function") {
+      const rows = hub.getBotStatsByGame("holdem");
+      if (Array.isArray(rows)) {
+        BOT_STATS_CACHE.clear();
+        for (const row of rows) {
+          if (row?.bot_id) BOT_STATS_CACHE.set(row.bot_id, row);
+        }
+      }
+    }
+  }
 
   function serializeHandEval(ev) {
     if (!ev) return "";
@@ -368,6 +381,7 @@
     if (typeof hub.recordBotResults === "function") {
       await hub.recordBotResults("holdem", botResults);
     }
+    refreshBotStatsCache();
 
     const pt = POINTS_MAP[heroPlacement] ?? 0;
     hub.showToast(`매치 종료! ${heroPlacement}위 (${pt >= 0 ? "+" : ""}${pt}pt)`, 3000);
@@ -749,27 +763,12 @@
     }
   }
 
-  const BOT_STATS_CACHE = new Map();
-
-  function refreshBotStatsCache() {
-    if (typeof hub.getBotStatsByGame === "function") {
-      const rows = hub.getBotStatsByGame("holdem");
-      if (Array.isArray(rows)) {
-        BOT_STATS_CACHE.clear();
-        for (const row of rows) {
-          if (row?.bot_id) BOT_STATS_CACHE.set(row.bot_id, row);
-        }
-      }
-    }
-  }
-
   function getAdaptiveBotStyleMods(player) {
     const base = getBotStyleMods(player.style);
     const stat = BOT_STATS_CACHE.get(player.name);
     const matches = Number(stat?.matches ?? stat?.games ?? 0);
     if (!stat || matches < 10) return base;
 
-    // 기대 포인트(약 0pt 기준) 대비 편차를 아주 작은 콜 성향 오프셋으로만 반영
     const avgPts = Number(stat.total_points ?? stat.points ?? 0) / matches;
     const rawDelta = -avgPts * 0.008;
     const callOffset = Math.max(-0.03, Math.min(0.03, rawDelta));
@@ -798,6 +797,17 @@
     }
   }
 
+  function getPreflopLimperCount() {
+    if (G.street !== "PREFLOP" || (G.streetRaiseCount || 0) > 0) return 0;
+    return G.players.filter((x) => !x.folded && x.acted && x.streetBet === G.bb).length;
+  }
+
+  function getPreflopOpenTarget(p) {
+    const limpers = getPreflopLimperCount();
+    const baseMult = 2.3 + Math.random() * 0.6;
+    return Math.round(G.bb * (baseMult + limpers));
+  }
+
   function gtoCallFrequency(toCall, pot, heroAllInRate, bucket, styleMods, isShortStack, isBigStack) {
     const mdf = 1 / (1 + (toCall / Math.max(1, pot)));
     const cappedCallBoost = Math.min(0.06, Math.max(-0.10, styleMods.callBoost));
@@ -822,17 +832,17 @@
     if (G.street === "PREFLOP") {
       const raiseCnt = G.streetRaiseCount || 0;
       const bbCapTarget =
-        raiseCnt === 0 ? G.bb * 3.5 :          // 오픈 레이즈 최대 3.5BB (림퍼 감안 시 4.5BB까지 조정 가능)
-        raiseCnt === 1 ? G.currentBet + G.bb * 8 : // 3-bet 상한
-        G.currentBet + G.bb * 14;              // 4-bet+ 상한
-      const capped = Math.min(bbCapTarget, maxStackTarget);
+        raiseCnt === 0 ? G.bb * 4.5 :
+        raiseCnt === 1 ? G.bb * 12 :
+        G.bb * 26;
+      const capped = Math.min(rawTarget, bbCapTarget, maxStackTarget);
       return Math.max(minTarget, Math.round(capped));
     }
 
     const streetCapMult = G.street === "FLOP" ? 1.5 : 1.25;
     const potCapTarget = G.currentBet + Math.max(G.minRaise, Math.round(pot * streetCapMult));
     const bbCapTarget = G.currentBet + G.bb * 10;
-    const capped = Math.min(potCapTarget, bbCapTarget, maxStackTarget);
+    const capped = Math.min(rawTarget, potCapTarget, bbCapTarget, maxStackTarget);
     return Math.max(minTarget, Math.round(capped));
   }
 
@@ -854,10 +864,10 @@
     const hasOwnHand = (info.ownContribution ?? 1) >= 1;
     const raiseCnt = G.streetRaiseCount || 0;
 
-    // 1. 프리플랍 전용: 미오픈(0), 오픈 대응(1=3-bet), 3-bet 대응(2=4-bet), 4-bet+ 대응(3+)
     if (G.street === "PREFLOP") {
       const posMap = getActivePositionMap();
       const pos = posMap.get(p.id) || "";
+      const inPosition = pos === "BTN" || pos === "BTN/SB" || pos === "CO" || pos === "HJ";
       const minOpenStrength =
         pos === "UTG" ? 0.54 :
         pos === "UTG+1" ? 0.51 :
@@ -868,7 +878,6 @@
         pos === "BTN" ? 0.35 : 0.38;
       const openFloor = isShortHanded ? minOpenStrength - 0.06 : minOpenStrength;
 
-      // 1-A. 아직 레이즈 없음 (림프 / 오픈 레이즈 / 폴드)
       if (raiseCnt === 0) {
         if (toCall === 0 && !isShortStack && info.bucket !== "MONSTER" && info.bucket !== "STRONG") {
           const openFoldProb = (pos === "SB" || isHeadsUp) ? 0.20 : 0.48;
@@ -882,7 +891,6 @@
         }
       }
 
-      // 1-B. 앞 포지션 오픈 레이즈(2-bet) 맞았을 때 -> 3-bet / 콜 / 폴드
       if (raiseCnt === 1 && toCall > 0 && toCall < p.stack * 0.8) {
         const threeBetProb =
           info.bucket === "MONSTER" ? 0.72 + styleMods.aggro :
@@ -890,7 +898,7 @@
           (info.bucket === "DRAW" && info.hasBlocker && !isEarlyLevel) ? 0.14 + styleMods.bluffBoost : 0;
 
         if (threeBetProb > 0 && roll < Math.min(0.90, Math.max(0, threeBetProb))) {
-          const raw3Bet = G.currentBet + Math.max(G.bb * 2, Math.round(pot * 0.85));
+          const raw3Bet = Math.round(G.currentBet * (inPosition ? 3.0 : 3.6));
           return { type: "raise", target: clampRaiseTarget(p, raw3Bet, pot) };
         }
         if (info.bucket === "AIR" && roll < 0.78) return { type: "fold" };
@@ -898,7 +906,6 @@
         return { type: "call" };
       }
 
-      // 1-C. 3-bet 맞았을 때 -> 4-bet(또는 올인) / 콜 / 폴드
       if (raiseCnt === 2 && toCall > 0 && toCall < p.stack * 0.8) {
         const fourBetProb =
           info.bucket === "MONSTER" ? 0.65 + styleMods.aggro :
@@ -906,7 +913,7 @@
 
         if (fourBetProb > 0 && roll < Math.min(0.85, Math.max(0, fourBetProb))) {
           if (bbLeft <= 22 && info.bucket === "MONSTER") return { type: "raise", target: p.streetBet + p.stack };
-          const raw4Bet = G.currentBet + Math.max(G.bb * 3, Math.round(pot * 0.90));
+          const raw4Bet = Math.round(G.currentBet * 2.3);
           return { type: "raise", target: clampRaiseTarget(p, raw4Bet, pot) };
         }
         if (info.bucket === "MONSTER") return { type: "call" };
@@ -915,7 +922,6 @@
         return { type: "fold" };
       }
 
-      // 1-D. 4-bet 이상 맞았을 때 -> 5-bet 올인 / 콜 / 폴드
       if (raiseCnt >= 3 && toCall > 0) {
         if (info.bucket === "MONSTER") {
           return roll < 0.62 ? { type: "raise", target: p.streetBet + p.stack } : { type: "call" };
@@ -927,10 +933,21 @@
       }
     }
 
-    // 2. toCall === 0 (포스트플랍 체크/오픈 베팅 및 프리플랍 미레이즈 오픈)
     if (toCall === 0) {
       if (isShortStack && (info.bucket === "MONSTER" || (info.bucket === "STRONG" && info.strength >= (isHeadsUp ? 0.68 : 0.85) && bbLeft <= (isHeadsUp ? 10 : 5)))) {
         return { type: "raise", target: p.streetBet + p.stack };
+      }
+
+      if (G.street === "PREFLOP" && raiseCnt === 0) {
+        const shouldOpen =
+          info.bucket === "MONSTER" ||
+          info.bucket === "STRONG" ||
+          (info.bucket === "CATCHER" && roll < (isShortHanded ? 0.60 : 0.35) + Math.max(0, posMod)) ||
+          (info.bucket === "DRAW" && roll < (isShortHanded ? 0.45 : 0.25) + styleMods.aggro + Math.max(0, posMod));
+        if (shouldOpen) {
+          return { type: "raise", target: clampRaiseTarget(p, getPreflopOpenTarget(p), pot) };
+        }
+        return { type: "call" };
       }
 
       const checkMonsterProb = isShortHanded ? (isHeadsUp ? 0.14 : 0.22) : (isMegaStack ? 0.55 : 0.36);
@@ -966,7 +983,6 @@
       return { type: "call" };
     }
 
-    // 3. 올인 대응
     const isAllInFacing = G.players.some((x) => x.id !== p.id && !x.folded && x.allIn) || toCall >= p.stack * 0.8;
     if (isAllInFacing) {
       const callFreq = gtoCallFrequency(toCall, pot, heroAllInRate, info.bucket, styleMods, isShortStack, isBigStack && !isShortHanded);
@@ -981,7 +997,6 @@
       return { type: "raise", target: p.streetBet + p.stack };
     }
 
-    // 4. 포스트플랍 리레이즈(체크-레이즈 / 턴·리버 레이즈)
     if ((info.bucket === "MONSTER" || (info.bucket === "DRAW" && info.hasBlocker && !isEarlyLevel)) && hasOwnHand && p.stack > toCall * 2.5 && raiseCnt < 3 && roll < Math.max(0.08, (isShortHanded ? 0.26 : 0.18) + styleMods.aggro + posMod)) {
       const desired = G.currentBet + Math.max(G.minRaise, Math.round(pot * (isShortHanded ? 0.72 : (isMegaStack ? 0.42 : (isBigStack ? 0.55 : 0.65)))));
       const bigCap = p.streetBet + Math.round(p.stack * (isShortHanded ? 0.60 : (isMegaStack ? 0.28 : 0.40)));
@@ -1521,6 +1536,7 @@
 
   hub.registerGame("holdem", {
     onUserDataLoaded({ savedGame }) {
+      refreshBotStatsCache();
       applySavedState(savedGame);
     },
     applySavedState,
