@@ -556,6 +556,7 @@
     if (idx === 0) G.hasActed = true;
     const p = G.players[idx];
     const toCall = Math.max(0, G.currentBet - p.streetBet);
+    if (type === "fold" && toCall === 0) type = "call";
 
     if (type === "fold") {
       p.folded = true; p.acted = true; p.actionType = "fold"; p.lastAction = "폴드";
@@ -938,6 +939,8 @@
         }
 
         if (toCall === 0) {
+          if (pos === "BB") return { type: "call" }; // 체크
+
           if (isShortStack) {
             const pushThreshold = isHeadsUp ? 0.44 : bbLeft <= 6 ? 0.42 : bbLeft <= 9 ? 0.50 : 0.56;
             const pushProb = bbLeft <= 6 ? 1.0 : bbLeft <= 9 ? 0.75 : 0.45;
