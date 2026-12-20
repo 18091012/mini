@@ -991,17 +991,19 @@
       }
 
       if (G.street === "PREFLOP" && raiseCnt === 0) {
-        if (info.bucket === "MONSTER") {
+        if (info.bucket === "MONSTER" || info.bucket === "STRONG") {
           return { type: "raise", target: clampRaiseTarget(p, getPreflopOpenTarget(p), pot) };
         }
-        const shouldOpen =
-          info.bucket === "STRONG" ||
-          (info.bucket === "CATCHER" && roll < (isShortHanded ? 0.60 : 0.35) + Math.max(0, posMod)) ||
-          (info.bucket === "DRAW" && roll < (isShortHanded ? 0.45 : 0.25) + styleMods.aggro + Math.max(0, posMod));
-        if (shouldOpen) {
+        const openChance =
+          info.bucket === "CATCHER" ? (isShortHanded ? 0.75 : 0.58) + Math.max(0, posMod) :
+          info.bucket === "DRAW" ? (isShortHanded ? 0.62 : 0.42) + styleMods.aggro + Math.max(0, posMod) :
+          0;
+        if (openChance > 0 && roll < Math.min(0.92, openChance)) {
           return { type: "raise", target: clampRaiseTarget(p, getPreflopOpenTarget(p), pot) };
         }
-        return { type: "call" };
+        // SB만 제한적 림프 허용, 나머지는 폴드 위주
+        if (pos === "SB" && effStrength >= 0.36 && roll < 0.35) return { type: "call" };
+        return { type: "fold" };
       }
 
       const checkMonsterProb = isShortHanded ? (isHeadsUp ? 0.14 : 0.22) : (isMegaStack ? 0.55 : 0.36);
