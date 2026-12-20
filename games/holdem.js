@@ -1038,11 +1038,15 @@
     const isAllInFacing = G.players.some((x) => x.id !== p.id && !x.folded && x.allIn) || toCall >= p.stack * 0.8;
     if (isAllInFacing) {
       if (G.street === "PREFLOP") {
-        const isPushSpot = bbLeft <= 10;
-        if (!isPushSpot) {
+        const isPushSpot = bbLeft <= (isHeadsUp ? 15 : 10);
+        const committed = p.streetBet > G.bb && toCall <= pot * 1.1;
+
+        if (!isPushSpot && !committed) {
           if (info.bucket === "AIR" || info.bucket === "DRAW") return { type: "fold" };
-          if (info.bucket === "CATCHER" && effStrength < 0.74) return { type: "fold" };
-          if (info.bucket === "STRONG" && effStrength < 0.80 && roll < 0.65) return { type: "fold" };
+          if (info.bucket === "CATCHER" && effStrength < (isHeadsUp ? 0.62 : 0.74)) return { type: "fold" };
+          if (info.bucket === "STRONG" && effStrength < (isHeadsUp ? 0.72 : 0.80) && roll < (isHeadsUp ? 0.35 : 0.65)) {
+            return { type: "fold" };
+          }
         }
       } else {
         if (G.street === "RIVER" && (info.bucket === "AIR" || info.bucket === "DRAW")) {
@@ -1052,12 +1056,14 @@
           return { type: "fold" };
         }
       }
+
       const callFreq = gtoCallFrequency(toCall, pot, heroAllInRate, info.bucket, styleMods, isShortStack, isBigStack && !isShortHanded);
       const earlyPenalty = isEarlyLevel && info.bucket !== "MONSTER" ? 0.65 : 1.0;
+      const huCallBonus = isHeadsUp ? 0.14 : 0.0;
       if (!isBigStack && info.bucket === "MONSTER" && hasOwnHand && p.stack > toCall && roll < 0.15) {
         return { type: "raise", target: p.streetBet + p.stack };
       }
-      return roll < callFreq * earlyPenalty ? { type: "call" } : { type: "fold" };
+      return roll < Math.min(1.0, callFreq * earlyPenalty + huCallBonus) ? { type: "call" } : { type: "fold" };
     }
 
     if (isShortStack && info.bucket === "MONSTER" && hasOwnHand) {
