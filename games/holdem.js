@@ -904,6 +904,18 @@
         pos === "BTN" ? 0.35 : 0.38;
       const openFloor = isShortHanded ? minOpenStrength - 0.06 : minOpenStrength;
 
+      if (raiseCnt === 0 && toCall > 0) {
+        const stackRatio = toCall / Math.max(1, p.stack);
+        if (!isShortStack && stackRatio >= 0.35) {
+          if (info.bucket === "AIR") return { type: "fold" };
+          if (info.bucket === "DRAW" && effStrength < 0.56) return { type: "fold" };
+          if (info.bucket === "CATCHER" && effStrength < 0.62) return { type: "fold" };
+          if (stackRatio >= 0.75 && info.bucket !== "MONSTER" && effStrength < 0.68) {
+            return { type: "fold" };
+          }
+        }
+      }
+      
       if (raiseCnt === 0) {
         if (toCall === 0 && !isShortStack && info.bucket !== "MONSTER" && info.bucket !== "STRONG") {
           const openFoldProb = (pos === "SB" || isHeadsUp) ? 0.20 : 0.48;
