@@ -10,7 +10,7 @@
   const gameModules = {};
 
   const POINT_GAME_TYPES = new Set(["holdem"]);
-  const HOLDEM_POINTS_MAP = { 1: 8, 2: 3, 3: 1, 4: 0, 5: -1, 6: -1, 7: -2, 8: -3, 9: -4 };
+  const HOLDEM_POINTS_MAP = { 1: 12, 2: 5, 3: 1, 4: -3, 5: -3, 6: -3, 7: -3, 8: -3, 9: -3 };
   const HOLDEM_HAND_FALLBACK_RANK = {
     "하이카드": 0,
     "원페어": 1,
