@@ -684,6 +684,9 @@
     const allCards = [...hole, ...board];
     const flushDraw = [0, 1, 2, 3].some((s) => { const sc = allCards.filter((c) => c.s === s); return sc.length >= 4 && sc.some((c) => holeKeys.has(c.key)); });
     const boardMax = Math.max(...board.map((c) => c.r));
+    const boardRankCounts = new Map();
+    for (const c of board) boardRankCounts.set(c.r, (boardRankCounts.get(c.r) || 0) + 1);
+    const boardIsPaired = [...boardRankCounts.values()].some((cnt) => cnt >= 2);
 
     // 보드 자체에 이미 강한 족보가 깔려 있고 내 홀카드 기여가 약하면 과대평가 방지
     const isBoardDominated = boardEv && cmpHand(ev, boardEv) <= 0;
@@ -697,8 +700,14 @@
     if ((r === 5 || r === 4) && holeUsed === 1) return { bucket: "STRONG", strength: 0.75, hasBlocker, ownContribution: 1 };
     if (r === 3 && holeUsed >= 2) return { bucket: "MONSTER", strength: 0.93, hasBlocker, ownContribution: 2 };
     if (r === 3 && holeUsed === 1) return { bucket: "STRONG", strength: 0.82, hasBlocker, ownContribution: 1 };
-    if (r === 2 && holeUsed >= 2) return { bucket: "STRONG", strength: 0.82, hasBlocker, ownContribution: 2 };
-    if (r === 2 && holeUsed === 1) return { bucket: "CATCHER", strength: 0.64, hasBlocker, ownContribution: 1 };
+    if (r === 2) {
+      // 보드가 이미 페어면 투페어는 약한 투페어 가능성이 높아 CATCHER로 하향
+      if (boardIsPaired) {
+        return { bucket: "CATCHER", strength: holeUsed >= 2 ? 0.62 : 0.48, hasBlocker, ownContribution: holeUsed };
+      }
+      if (holeUsed >= 2) return { bucket: "STRONG", strength: 0.82, hasBlocker, ownContribution: 2 };
+      if (holeUsed === 1) return { bucket: "CATCHER", strength: 0.64, hasBlocker, ownContribution: 1 };
+    }
     if (r === 1) {
       if (holeUsed === 0) return { bucket: "AIR", strength: 0.16, hasBlocker, ownContribution: 0 };
       const isTop = ev.tie[0] >= boardMax;
@@ -801,16 +810,30 @@
       return { type: "raise", target: p.streetBet + p.stack };
     }
 
-    if ((info.bucket === "MONSTER" || (info.bucket === "DRAW" && info.hasBlocker)) && hasOwnHand && p.stack > toCall * 2.5 && roll < Math.max(0.08, 0.18 + styleMods.aggro + posMod)) {
-      const desired = G.currentBet + Math.max(G.minRaise, Math.round(pot * (isBigStack ? 0.55 : 0.65)));
-      const bigCap = p.streetBet + Math.round(p.stack * 0.4);
-      const target = isBigStack ? Math.min(desired, bigCap) : desired;
+    if ((info.bucket === "MONSTER" || (info.bucket === "DRAW" && info.hasBlocker && !isEarlyLevel)) && hasOwnHand && p.stack > toCall * 2.5 && roll < Math.max(0.08, 0.18 + styleMods.aggro + posMod)) {
+      const desired = G.currentBet + Math.max(G.minRaise, Math.round(pot * (isMegaStack ? 0.40 : (isBigStack ? 0.55 : 0.65))));
+      const bigCap = p.streetBet + Math.round(p.stack * (isMegaStack ? 0.25 : 0.40));
+      const target = (isBigStack || isMegaStack) ? Math.min(desired, bigCap) : desired;
       if (target > G.currentBet) return { type: "raise", target };
     }
 
     const potOdds = toCall / (pot + toCall);
     const shortCallBonus = isShortStack ? 0.06 : 0;
-    if (effStrength >= potOdds + 0.12 - styleMods.callBoost - shortCallBonus || (info.bucket === "CATCHER" && hasOwnHand && potOdds <= 0.35 && roll < 0.42 + heroAllInRate * 0.15 + styleMods.callBoost + posMod)) {
+    const toCallBb = toCall / Math.max(1, G.bb);
+    const isLateStreetHeavyBet = (G.street === "TURN" || G.street === "RIVER") && toCallBb >= 25;
+
+    // 턴·리버 25BB+ 대형 베팅에서는 MONSTER 또는 진짜 STRONG(ownContribution >= 2)만 콜 허용
+    if (isLateStreetHeavyBet) {
+      const canHeroCall =
+        info.bucket === "MONSTER" ||
+        (info.bucket === "STRONG" && (info.ownContribution ?? 0) >= 2 && potOdds <= 0.28);
+      if (!canHeroCall) return { type: "fold" };
+    }
+
+    if (
+      effStrength >= potOdds + 0.12 - styleMods.callBoost - shortCallBonus ||
+      (info.bucket === "CATCHER" && hasOwnHand && !isLateStreetHeavyBet && potOdds <= 0.35 && roll < 0.42 + heroAllInRate * 0.15 + styleMods.callBoost + posMod)
+    ) {
       return { type: "call" };
     }
     return { type: "fold" };
