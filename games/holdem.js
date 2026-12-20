@@ -891,8 +891,6 @@
     const raiseCnt = G.streetRaiseCount || 0;
 
     if (G.street === "PREFLOP") {
-      const posMap = getActivePositionMap();
-      const pos = posMap.get(p.id) || "";
       const inPosition = pos === "BTN" || pos === "BTN/SB" || pos === "CO" || pos === "HJ";
       const minOpenStrength =
         pos === "UTG" ? 0.54 :
