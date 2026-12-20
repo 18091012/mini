@@ -885,6 +885,8 @@
     const isShortStack = bbLeft <= (isHeadsUp ? 15 : 12);
     const isBigStack = bbLeft > 25 || p.stack > pot * 4;
     const isMegaStack = p.stack >= START_STACK * 3.5;
+    const posMap = getActivePositionMap();
+    const pos = posMap.get(p.id) || "";
     const posMod = G.street === "PREFLOP" ? getPreflopPositionMod(p.id) : 0.0;
     const effStrength = info.strength + posMod;
     const hasOwnHand = (info.ownContribution ?? 1) >= 1;
