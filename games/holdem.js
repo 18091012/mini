@@ -991,8 +991,10 @@
       }
 
       if (G.street === "PREFLOP" && raiseCnt === 0) {
+        if (info.bucket === "MONSTER") {
+          return { type: "raise", target: clampRaiseTarget(p, getPreflopOpenTarget(p), pot) };
+        }
         const shouldOpen =
-          info.bucket === "MONSTER" ||
           info.bucket === "STRONG" ||
           (info.bucket === "CATCHER" && roll < (isShortHanded ? 0.60 : 0.35) + Math.max(0, posMod)) ||
           (info.bucket === "DRAW" && roll < (isShortHanded ? 0.45 : 0.25) + styleMods.aggro + Math.max(0, posMod));
