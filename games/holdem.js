@@ -68,6 +68,8 @@
     handOver: false,
     matchOver: false,
     winnerIds: [],
+    mainWinnerIds: [],
+    sideWinnerIds: [],
     winnerHandText: "",
     bestHeroHandName: "",
     bestHeroHandRecord: "",
@@ -494,7 +496,8 @@
     G.currentBet = 0; G.minRaise = G.bb; G.street = "PREFLOP"; G.handOver = false; G.transitioning = false;
     G.streetRaiseCount = 0; G.lastRaiserId = -1;
     G.sliderResetPending = true;
-    G.winnerIds = []; G.winnerHandText = ""; G.highlightKeys.clear(); G.updatedAt = Date.now();
+    G.winnerIds = []; G.mainWinnerIds = []; G.sideWinnerIds = [];
+    G.winnerHandText = ""; G.highlightKeys.clear(); G.updatedAt = Date.now();
 
     G.players.forEach((p) => {
       p.hole = p.stack > 0 ? [G.deck.pop(), G.deck.pop()] : [];
@@ -641,7 +644,8 @@
     G.handOver = true; G.street = "SHOWDOWN"; G.updatedAt = Date.now();
     const w = G.players[winnerId];
     w.stack += G.pot; w.wonAmount = G.pot;
-    G.winnerIds = [winnerId]; G.winnerHandText = `폴드 승리 (+${G.pot})`;
+    G.winnerIds = [winnerId]; G.mainWinnerIds = [winnerId]; G.sideWinnerIds = [];
+    G.winnerHandText = `폴드 승리 (+${G.pot})`;
     G.pot = 0; G.status = `${w.name} 폴드 승리`;
     recordBustedPlayers([winnerId]);
     render();
@@ -663,15 +667,21 @@
 
     const summaries = [];
     const potWinnerIds = new Set();
-    for (const pot of pots) {
+    const mainWinnerSet = new Set();
+    const sideWinnerSet = new Set();
+    pots.forEach((pot, potIdx) => {
       let bestEv = null; let winners = [];
       for (const id of pot.eligible) {
         const ev = evalMap.get(id); if (!ev) continue;
         if (!bestEv || cmpHand(ev, bestEv) > 0) { bestEv = ev; winners = [id]; }
         else if (cmpHand(ev, bestEv) === 0) winners.push(id);
       }
-      if (!winners.length) continue;
-      winners.forEach((id) => potWinnerIds.add(id));
+      if (!winners.length) return;
+      winners.forEach((id) => {
+        potWinnerIds.add(id);
+        if (potIdx === 0) mainWinnerSet.add(id);
+        else sideWinnerSet.add(id);
+      });
       const share = Math.floor(pot.amount / winners.length);
       let rem = pot.amount - share * winners.length;
       for (const wid of winners) {
@@ -681,10 +691,13 @@
       }
       if (bestEv) {
         bestEv.cards.forEach((c) => G.highlightKeys.add(c.key));
-        summaries.push(`${winners.map((id) => G.players[id].name).join(",")} (${bestEv.name}·${pot.amount})`);
+        const tag = potIdx === 0 ? "메인" : `사이드${potIdx}`;
+        summaries.push(`${tag} ${winners.map((id) => G.players[id].name).join(",")} (${bestEv.name}·${pot.amount})`);
       }
-    }
+    });
 
+    G.mainWinnerIds = [...mainWinnerSet];
+    G.sideWinnerIds = [...sideWinnerSet].filter((id) => !mainWinnerSet.has(id));
     G.winnerIds = [...potWinnerIds];
     G.winnerHandText = summaries.join(" / ");
     G.pot = 0; G.status = `쇼다운: ${G.winnerHandText}`;
@@ -858,7 +871,7 @@
     const capped = Math.min(rawTarget, potCapTarget, bbCapTarget, maxStackTarget);
     return Math.max(minTarget, Math.round(capped));
   }
-  
+
   function decideGtoAction(p, info, toCall, pot, heroAllInRate) {
     const roll = Math.random();
     const styleMods = getAdaptiveBotStyleMods(p);
@@ -1098,7 +1111,8 @@
       G.deck = createDeck(); G.board = []; G.pot = 0; G.sidePots = [];
       G.currentBet = 0; G.minRaise = G.bb; G.street = "PREFLOP"; G.handOver = false;
       G.streetRaiseCount = 0; G.lastRaiserId = -1;
-      G.winnerIds = []; G.winnerHandText = ""; G.highlightKeys.clear();
+      G.winnerIds = []; G.mainWinnerIds = []; G.sideWinnerIds = [];
+      G.winnerHandText = ""; G.highlightKeys.clear();
 
       G.players.forEach((p) => {
         p.hole = p.stack > 0 ? [G.deck.pop(), G.deck.pop()] : [];
@@ -1118,7 +1132,11 @@
         const contenders = activeContenders();
         if (contenders.length <= 1) {
           const w = contenders[0];
-          if (w) { w.stack += G.pot; w.wonAmount = G.pot; G.winnerIds = [w.id]; G.winnerHandText = `폴드 승리 (+${G.pot})`; }
+          if (w) {
+            w.stack += G.pot; w.wonAmount = G.pot;
+            G.winnerIds = [w.id]; G.mainWinnerIds = [w.id]; G.sideWinnerIds = [];
+            G.winnerHandText = `폴드 승리 (+${G.pot})`;
+          }
           G.pot = 0; G.handOver = true; G.street = "SHOWDOWN";
           recordBustedPlayers(w ? [w.id] : []);
           break;
@@ -1141,15 +1159,21 @@
             }
             const summaries = [];
             const potWinnerIds = new Set();
-            for (const pot of pots) {
+            const mainWinnerSet = new Set();
+            const sideWinnerSet = new Set();
+            pots.forEach((pot, potIdx) => {
               let bestEv = null; let winners = [];
               for (const id of pot.eligible) {
                 const ev = evalMap.get(id); if (!ev) continue;
                 if (!bestEv || cmpHand(ev, bestEv) > 0) { bestEv = ev; winners = [id]; }
                 else if (cmpHand(ev, bestEv) === 0) winners.push(id);
               }
-              if (!winners.length) continue;
-              winners.forEach((id) => potWinnerIds.add(id));
+              if (!winners.length) return;
+              winners.forEach((id) => {
+                potWinnerIds.add(id);
+                if (potIdx === 0) mainWinnerSet.add(id);
+                else sideWinnerSet.add(id);
+              });
               const share = Math.floor(pot.amount / winners.length);
               let rem = pot.amount - share * winners.length;
               for (const wid of winners) {
@@ -1159,9 +1183,12 @@
               }
               if (bestEv) {
                 bestEv.cards.forEach((c) => G.highlightKeys.add(c.key));
-                summaries.push(`${winners.map((id) => G.players[id].name).join(",")} (${bestEv.name}·${pot.amount})`);
+                const tag = potIdx === 0 ? "메인" : `사이드${potIdx}`;
+                summaries.push(`${tag} ${winners.map((id) => G.players[id].name).join(",")} (${bestEv.name}·${pot.amount})`);
               }
-            }
+            });
+            G.mainWinnerIds = [...mainWinnerSet];
+            G.sideWinnerIds = [...sideWinnerSet].filter((id) => !mainWinnerSet.has(id));
             G.winnerIds = [...potWinnerIds];
             G.winnerHandText = summaries.join(" / ");
             G.pot = 0; G.handOver = true; G.street = "SHOWDOWN";
@@ -1301,11 +1328,15 @@
 
     G.players.forEach((p, idx) => {
       const seat = document.createElement("div");
-      const isWin = G.winnerIds.includes(p.id);
-      seat.className = `seat ${seatCssClass[idx]}${p.folded ? " folded" : ""}${G.toAct === p.id && !G.handOver ? " active" : ""}${isWin ? " winner" : ""}`;
-      if (isWin) {
+      const isMainWin = G.mainWinnerIds.includes(p.id);
+      const isSideWin = G.sideWinnerIds.includes(p.id);
+      const isWin = isMainWin || isSideWin;
+      seat.className = `seat ${seatCssClass[idx]}${p.folded ? " folded" : ""}${G.toAct === p.id && !G.handOver ? " active" : ""}${isMainWin ? " winner" : isSideWin ? " side-winner" : ""}`;
+      if (isMainWin || isSideWin) {
         const wb = document.createElement("div");
-        wb.className = "winner-banner"; wb.textContent = "WINNER!"; seat.appendChild(wb);
+        wb.className = isMainWin ? "winner-banner" : "winner-banner side";
+        wb.textContent = isMainWin ? "WINNER!" : "SIDE POT";
+        seat.appendChild(wb);
       }
       const cardsRow = document.createElement("div"); cardsRow.className = "seat-cards-row";
       const cardsEl = document.createElement("div"); cardsEl.className = "seat-cards";
@@ -1388,6 +1419,8 @@
       G.matchOver = Boolean(saved.matchOver);
       G.transitioning = false;
       G.winnerIds = Array.isArray(saved.winnerIds) ? saved.winnerIds : [];
+      G.mainWinnerIds = Array.isArray(saved.mainWinnerIds) ? saved.mainWinnerIds : G.winnerIds;
+      G.sideWinnerIds = Array.isArray(saved.sideWinnerIds) ? saved.sideWinnerIds : [];
       G.winnerHandText = saved.winnerHandText || "";
       G.highlightKeys = new Set(Array.isArray(saved.highlightKeys) ? saved.highlightKeys : []);
       G.status = saved.status || `핸드#${G.handNum} 복원됨`;
@@ -1610,6 +1643,8 @@
         handOver: G.handOver,
         matchOver: G.matchOver,
         winnerIds: G.winnerIds,
+        mainWinnerIds: G.mainWinnerIds,
+        sideWinnerIds: G.sideWinnerIds,
         winnerHandText: G.winnerHandText,
         highlightKeys: Array.from(G.highlightKeys),
         status: G.status,
