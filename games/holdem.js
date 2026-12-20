@@ -60,6 +60,8 @@
     sidePots: [],
     currentBet: 0,
     minRaise: BLIND_LEVELS[0].bb,
+    streetRaiseCount: 0,
+    lastRaiserId: -1,
     toAct: -1,
     sliderResetPending: true,
     handOver: false,
@@ -411,6 +413,7 @@
     G.hasActed = false;
     G.handNum = 0; G.blindLevel = 0; G.sb = BLIND_LEVELS[0].sb; G.bb = BLIND_LEVELS[0].bb;
     G.levelUpFlash = false; G.dealerIdx = 0; G.transitioning = false; G.matchOver = false;
+    G.streetRaiseCount = 0; G.lastRaiserId = -1;
     G.sliderResetPending = true;
     G.heroAllInThisHand = false; G.heroAllInStreak = 0; G.heroAllInCount = 0;
     G.bustOrder = []; G.bestHeroHandName = ""; G.bestHeroHandRecord = "";
@@ -475,6 +478,7 @@
 
     G.deck = createDeck(); G.board = []; G.pot = 0; G.sidePots = [];
     G.currentBet = 0; G.minRaise = G.bb; G.street = "PREFLOP"; G.handOver = false; G.transitioning = false;
+    G.streetRaiseCount = 0; G.lastRaiserId = -1;
     G.sliderResetPending = true;
     G.winnerIds = []; G.winnerHandText = ""; G.highlightKeys.clear(); G.updatedAt = Date.now();
 
@@ -508,6 +512,17 @@
     return pots;
   }
 
+  function getRaiseActionLabel(raiseCount, finalBet) {
+    if (G.street === "PREFLOP") {
+      if (raiseCount === 1) return `레이즈 ${finalBet}`;
+      if (raiseCount === 2) return `3-BET ${finalBet}`;
+      if (raiseCount === 3) return `4-BET ${finalBet}`;
+      return `${raiseCount + 1}-BET ${finalBet}`;
+    }
+    if (raiseCount === 1) return `베팅 ${finalBet}`;
+    return `레이즈 ${finalBet}`;
+  }
+
   function applyAction(idx, type, targetTotal = null) {
     if (G.handOver || G.transitioning || G.openingAnimating || idx !== G.toAct) return;
     if (idx === 0) G.hasActed = true;
@@ -538,10 +553,12 @@
       if (delta > 0) {
         if (delta >= G.minRaise) G.minRaise = delta;
         G.currentBet = finalBet;
+        G.streetRaiseCount += 1;
+        G.lastRaiserId = idx;
         G.players.forEach((other) => { if (other.id !== idx && !other.folded && !other.allIn) other.acted = false; });
         p.acted = true;
         if (p.allIn) { p.actionType = "allin"; p.lastAction = `올인 ${finalBet}`; }
-        else { p.actionType = "raise"; p.lastAction = `레이즈 ${finalBet}`; }
+        else { p.actionType = "raise"; p.lastAction = getRaiseActionLabel(G.streetRaiseCount, finalBet); }
       } else {
         p.acted = true; p.actionType = "allin"; p.lastAction = `올인 ${finalBet}`;
       }
@@ -587,6 +604,7 @@
     G.updatedAt = Date.now();
     G.players.forEach((p) => { p.streetBet = 0; p.acted = false; if (!p.folded && !p.allIn) { p.actionType = ""; p.lastAction = ""; } });
     G.currentBet = 0; G.minRaise = G.bb;
+    G.streetRaiseCount = 0; G.lastRaiserId = -1;
     if (G.street === "PREFLOP") { G.street = "FLOP"; G.board.push(G.deck.pop(), G.deck.pop(), G.deck.pop()); }
     else if (G.street === "FLOP") { G.street = "TURN"; G.board.push(G.deck.pop()); }
     else if (G.street === "TURN") { G.street = "RIVER"; G.board.push(G.deck.pop()); }
@@ -766,7 +784,6 @@
     return 0.0;
   }
 
-  // 일반 베팅·레이즈에만 상한 적용 (올인 경로는 그대로 유지)
   function clampRaiseTarget(p, rawTarget, pot) {
     const maxStackTarget = p.streetBet + p.stack;
     const minTarget = Math.min(maxStackTarget, G.currentBet + G.minRaise);
@@ -793,33 +810,82 @@
     const posMod = G.street === "PREFLOP" ? getPreflopPositionMod(p.id) : 0.0;
     const effStrength = info.strength + posMod;
     const hasOwnHand = (info.ownContribution ?? 1) >= 1;
+    const raiseCnt = G.streetRaiseCount || 0;
 
-    if (G.street === "PREFLOP" && !isHeadsUp) {
+    // 1. 프리플랍 전용: 미오픈(0), 오픈 대응(1=3-bet), 3-bet 대응(2=4-bet), 4-bet+ 대응(3+)
+    if (G.street === "PREFLOP") {
       const posMap = getActivePositionMap();
       const pos = posMap.get(p.id) || "";
       const minOpenStrength =
-        pos === "UTG" ? 0.66 :
-        pos === "UTG+1" ? 0.63 :
-        pos === "LJ" ? 0.60 :
-        pos === "MP" ? 0.58 :
-        pos === "HJ" ? 0.54 :
-        pos === "CO" ? 0.49 :
-        pos === "BTN" ? 0.44 : 0.50;
-      const openFloor = isShortHanded ? minOpenStrength - 0.08 : minOpenStrength;
+        pos === "UTG" ? 0.54 :
+        pos === "UTG+1" ? 0.51 :
+        pos === "LJ" ? 0.48 :
+        pos === "MP" ? 0.46 :
+        pos === "HJ" ? 0.43 :
+        pos === "CO" ? 0.39 :
+        pos === "BTN" ? 0.35 : 0.38;
+      const openFloor = isShortHanded ? minOpenStrength - 0.06 : minOpenStrength;
 
-      if (toCall === 0 && !isShortStack && info.bucket !== "MONSTER" && info.bucket !== "STRONG") {
-        if (effStrength < openFloor && roll < 0.82) return { type: "fold" };
-      }
-      if (toCall > 0 && toCall < p.stack * 0.8) {
-        const callBb = toCall / Math.max(1, G.bb);
-        const callFloor = callBb >= 4 ? 0.72 : (callBb >= 2.5 ? 0.60 : 0.50);
-        if (info.bucket === "AIR" || (info.bucket === "DRAW" && callBb >= 3 && roll < 0.75)) {
-          return { type: "fold" };
+      // 1-A. 아직 레이즈 없음 (림프 / 오픈 레이즈 / 폴드)
+      if (raiseCnt === 0) {
+        if (toCall === 0 && !isShortStack && info.bucket !== "MONSTER" && info.bucket !== "STRONG") {
+          const openFoldProb = (pos === "SB" || isHeadsUp) ? 0.20 : 0.48;
+          if (effStrength < openFloor && roll < openFoldProb) return { type: "fold" };
         }
-        if (effStrength < callFloor && roll < 0.72) return { type: "fold" };
+        if (toCall > 0 && toCall < p.stack * 0.8) {
+          const callBb = toCall / Math.max(1, G.bb);
+          const callFloor = callBb >= 12 ? 0.68 : (callBb >= 6 ? 0.52 : 0.34);
+          if (info.bucket === "AIR" && callBb >= 5 && roll < 0.65) return { type: "fold" };
+          if (effStrength < callFloor && roll < (callBb >= 6 ? 0.55 : 0.32)) return { type: "fold" };
+        }
+      }
+
+      // 1-B. 앞 포지션 오픈 레이즈(2-bet) 맞았을 때 -> 3-bet / 콜 / 폴드
+      if (raiseCnt === 1 && toCall > 0 && toCall < p.stack * 0.8) {
+        const threeBetProb =
+          info.bucket === "MONSTER" ? 0.72 + styleMods.aggro :
+          info.bucket === "STRONG" ? 0.34 + styleMods.aggro + Math.max(0, posMod) :
+          (info.bucket === "DRAW" && info.hasBlocker && !isEarlyLevel) ? 0.14 + styleMods.bluffBoost : 0;
+
+        if (threeBetProb > 0 && roll < Math.min(0.90, Math.max(0, threeBetProb))) {
+          const raw3Bet = G.currentBet + Math.max(G.bb * 2, Math.round(pot * 0.85));
+          return { type: "raise", target: clampRaiseTarget(p, raw3Bet, pot) };
+        }
+        if (info.bucket === "AIR" && roll < 0.78) return { type: "fold" };
+        if (effStrength < 0.48 && roll < 0.55) return { type: "fold" };
+        return { type: "call" };
+      }
+
+      // 1-C. 3-bet 맞았을 때 -> 4-bet(또는 올인) / 콜 / 폴드
+      if (raiseCnt === 2 && toCall > 0 && toCall < p.stack * 0.8) {
+        const fourBetProb =
+          info.bucket === "MONSTER" ? 0.65 + styleMods.aggro :
+          (info.bucket === "STRONG" && info.hasBlocker) ? 0.22 + styleMods.bluffBoost : 0;
+
+        if (fourBetProb > 0 && roll < Math.min(0.85, Math.max(0, fourBetProb))) {
+          if (bbLeft <= 22 && info.bucket === "MONSTER") return { type: "raise", target: p.streetBet + p.stack };
+          const raw4Bet = G.currentBet + Math.max(G.bb * 3, Math.round(pot * 0.90));
+          return { type: "raise", target: clampRaiseTarget(p, raw4Bet, pot) };
+        }
+        if (info.bucket === "MONSTER") return { type: "call" };
+        if (info.bucket === "STRONG" && roll < 0.68 + styleMods.callBoost) return { type: "call" };
+        if (info.bucket === "CATCHER" && roll < 0.22 + styleMods.callBoost) return { type: "call" };
+        return { type: "fold" };
+      }
+
+      // 1-D. 4-bet 이상 맞았을 때 -> 5-bet 올인 / 콜 / 폴드
+      if (raiseCnt >= 3 && toCall > 0) {
+        if (info.bucket === "MONSTER") {
+          return roll < 0.62 ? { type: "raise", target: p.streetBet + p.stack } : { type: "call" };
+        }
+        if (info.bucket === "STRONG" && info.strength >= 0.80 && roll < 0.35 + styleMods.callBoost) {
+          return { type: "call" };
+        }
+        return { type: "fold" };
       }
     }
 
+    // 2. toCall === 0 (포스트플랍 체크/오픈 베팅 및 프리플랍 미레이즈 오픈)
     if (toCall === 0) {
       if (isShortStack && (info.bucket === "MONSTER" || (info.bucket === "STRONG" && info.strength >= (isHeadsUp ? 0.68 : 0.85) && bbLeft <= (isHeadsUp ? 10 : 5)))) {
         return { type: "raise", target: p.streetBet + p.stack };
@@ -858,6 +924,7 @@
       return { type: "call" };
     }
 
+    // 3. 올인 대응
     const isAllInFacing = G.players.some((x) => x.id !== p.id && !x.folded && x.allIn) || toCall >= p.stack * 0.8;
     if (isAllInFacing) {
       const callFreq = gtoCallFrequency(toCall, pot, heroAllInRate, info.bucket, styleMods, isShortStack, isBigStack && !isShortHanded);
@@ -872,7 +939,8 @@
       return { type: "raise", target: p.streetBet + p.stack };
     }
 
-    if ((info.bucket === "MONSTER" || (info.bucket === "DRAW" && info.hasBlocker && !isEarlyLevel)) && hasOwnHand && p.stack > toCall * 2.5 && roll < Math.max(0.08, (isShortHanded ? 0.26 : 0.18) + styleMods.aggro + posMod)) {
+    // 4. 포스트플랍 리레이즈(체크-레이즈 / 턴·리버 레이즈)
+    if ((info.bucket === "MONSTER" || (info.bucket === "DRAW" && info.hasBlocker && !isEarlyLevel)) && hasOwnHand && p.stack > toCall * 2.5 && raiseCnt < 3 && roll < Math.max(0.08, (isShortHanded ? 0.26 : 0.18) + styleMods.aggro + posMod)) {
       const desired = G.currentBet + Math.max(G.minRaise, Math.round(pot * (isShortHanded ? 0.72 : (isMegaStack ? 0.42 : (isBigStack ? 0.55 : 0.65)))));
       const bigCap = p.streetBet + Math.round(p.stack * (isShortHanded ? 0.60 : (isMegaStack ? 0.28 : 0.40)));
       const rawTarget = (isBigStack && !isShortHanded) ? Math.min(desired, bigCap) : desired;
@@ -930,6 +998,7 @@
 
       G.deck = createDeck(); G.board = []; G.pot = 0; G.sidePots = [];
       G.currentBet = 0; G.minRaise = G.bb; G.street = "PREFLOP"; G.handOver = false;
+      G.streetRaiseCount = 0; G.lastRaiserId = -1;
       G.winnerIds = []; G.winnerHandText = ""; G.highlightKeys.clear();
 
       G.players.forEach((p) => {
@@ -1002,6 +1071,7 @@
           }
           G.players.forEach((p) => { p.streetBet = 0; p.acted = false; });
           G.currentBet = 0; G.minRaise = G.bb;
+          G.streetRaiseCount = 0; G.lastRaiserId = -1;
           continue;
         }
         const actorIdx = nextSeat(G.dealerIdx, (p) => !p.folded && !p.allIn && (!p.acted || p.streetBet < G.currentBet));
@@ -1023,6 +1093,8 @@
           if (delta > 0) {
             if (delta >= G.minRaise) G.minRaise = delta;
             G.currentBet = finalBet;
+            G.streetRaiseCount += 1;
+            G.lastRaiserId = actorIdx;
             G.players.forEach((other) => { if (other.id !== actorIdx && !other.folded && !other.allIn) other.acted = false; });
           }
           actor.acted = true;
@@ -1209,6 +1281,8 @@
       G.sidePots = Array.isArray(saved.sidePots) ? saved.sidePots : [];
       G.currentBet = Number(saved.currentBet) || 0;
       G.minRaise = Number(saved.minRaise) || G.bb;
+      G.streetRaiseCount = Number(saved.streetRaiseCount) || 0;
+      G.lastRaiserId = typeof saved.lastRaiserId === "number" ? saved.lastRaiserId : -1;
       G.toAct = typeof saved.toAct === "number" ? saved.toAct : -1;
       G.sliderResetPending = G.toAct === 0;
       G.handOver = Boolean(saved.handOver);
@@ -1430,6 +1504,8 @@
         sidePots: G.sidePots,
         currentBet: G.currentBet,
         minRaise: G.minRaise,
+        streetRaiseCount: G.streetRaiseCount,
+        lastRaiserId: G.lastRaiserId,
         toAct: G.toAct,
         handOver: G.handOver,
         matchOver: G.matchOver,
