@@ -2,7 +2,7 @@
   const hub = window.GameHub;
   if (!hub) return;
 
-  const POINTS_MAP = hub.HOLDEM_POINTS_MAP || { 1: 8, 2: 3, 3: 1, 4: 0, 5: -1, 6: -1, 7: -2, 8: -3, 9: -4 };
+  const POINTS_MAP = hub.HOLDEM_POINTS_MAP || { 1: 12, 2: 5, 3: 1, 4: -3, 5: -3, 6: -3, 7: -3, 8: -3, 9: -3 };
 
   const SEAT_COUNT = 9;
   const RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
@@ -1319,7 +1319,7 @@
         title: "텍사스홀덤 규칙 및 포인트",
         html: `
           <p><strong>9인 텍사스홀덤:</strong> 최후의 1인이 남을 때까지 진행하며, <strong>10핸드마다 블라인드 업</strong>이 적용됩니다.</p>
-          <p><strong>포인트 배점(0점 시작 합산):</strong> 1위 <strong>+8</strong> · 2위 +3 · 3위 +1 · 4위 0 · 5위 -1 · 6위 -1 · 7위 -2 · 8위 -3 · 9위 <strong>-4</strong></p>
+          <p><strong>포인트 배점(참가비 -3 · 상금 지급):</strong> 1위 <strong>+12</strong> · 2위 +5 · 3위 +1 · 4~9위 -3</p>
           <p><strong>단축키:</strong> 1~5 프리셋 · A 폴드 · S 체크/콜 · D 레이즈 · F 올인 · E/↓/- 감소 · R/↑/+ 증가 · N/Space 다음 핸드</p>
           <p><strong>전체 랭킹 연동:</strong> 1위 우승만 전체 승수에 합산되며, 승률에는 포함되지 않습니다.</p>
         `
