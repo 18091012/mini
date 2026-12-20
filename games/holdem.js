@@ -2,7 +2,7 @@
   const hub = window.GameHub;
   if (!hub) return;
 
-  const POINTS_MAP = hub.HOLDEM_POINTS_MAP || { 1: 12, 2: 5, 3: 1, 4: -3, 5: -3, 6: -3, 7: -3, 8: -3, 9: -3 };
+  const POINTS_MAP = hub.HOLDEM_POINTS_MAP || { 1: 11, 2: 5, 3: 2, 4: -3, 5: -3, 6: -3, 7: -3, 8: -3, 9: -3 };
 
   const SEAT_COUNT = 9;
   const RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
@@ -670,31 +670,42 @@
     const hasBlocker = hole.some((c) => c.r >= 11);
     if (board.length < 3) {
       const s = preflopStrength(hole);
-      if (s >= 0.86) return { bucket: "MONSTER", strength: s, hasBlocker };
-      if (s >= 0.72) return { bucket: "STRONG", strength: s, hasBlocker };
-      if (s >= 0.56) return { bucket: "CATCHER", strength: s, hasBlocker };
-      if (hole[0].s === hole[1].s || Math.abs(hole[0].r - hole[1].r) === 1) return { bucket: "DRAW", strength: s, hasBlocker };
-      return { bucket: "AIR", strength: s, hasBlocker };
+      if (s >= 0.86) return { bucket: "MONSTER", strength: s, hasBlocker, ownContribution: 2 };
+      if (s >= 0.72) return { bucket: "STRONG", strength: s, hasBlocker, ownContribution: 2 };
+      if (s >= 0.56) return { bucket: "CATCHER", strength: s, hasBlocker, ownContribution: 1 };
+      if (hole[0].s === hole[1].s || Math.abs(hole[0].r - hole[1].r) === 1) return { bucket: "DRAW", strength: s, hasBlocker, ownContribution: 1 };
+      return { bucket: "AIR", strength: s, hasBlocker, ownContribution: 0 };
     }
     const holeKeys = new Set(hole.map((c) => c.key));
     const ev = evalBest([...hole, ...board]);
+    const boardEv = board.length >= 5 ? evalBest(board) : null;
     const r = ev ? ev.rank : 0;
     const holeUsed = ev ? ev.cards.filter((c) => holeKeys.has(c.key)).length : 0;
     const allCards = [...hole, ...board];
     const flushDraw = [0, 1, 2, 3].some((s) => { const sc = allCards.filter((c) => c.s === s); return sc.length >= 4 && sc.some((c) => holeKeys.has(c.key)); });
     const boardMax = Math.max(...board.map((c) => c.r));
 
-    if (r >= 6 && holeUsed >= 1) return { bucket: "MONSTER", strength: 0.96, hasBlocker };
-    if ((r === 5 || r === 4) && holeUsed >= 1) return { bucket: "MONSTER", strength: 0.91, hasBlocker };
-    if (r === 3 && holeUsed >= 1) return { bucket: holeUsed >= 2 ? "MONSTER" : "STRONG", strength: holeUsed >= 2 ? 0.93 : 0.84, hasBlocker };
-    if (r === 2 && holeUsed >= 1) return { bucket: holeUsed >= 2 ? "STRONG" : "CATCHER", strength: holeUsed >= 2 ? 0.82 : 0.66, hasBlocker };
-    if (r === 1) {
-      if (holeUsed === 0) return { bucket: "AIR", strength: 0.16, hasBlocker };
-      const isTop = ev.tie[0] >= boardMax;
-      return { bucket: isTop ? "STRONG" : "CATCHER", strength: isTop ? 0.69 : 0.46, hasBlocker };
+    // 보드 자체에 이미 강한 족보가 깔려 있고 내 홀카드 기여가 약하면 과대평가 방지
+    const isBoardDominated = boardEv && cmpHand(ev, boardEv) <= 0;
+    if (isBoardDominated && r >= 4) {
+      return { bucket: "CATCHER", strength: 0.42, hasBlocker, ownContribution: 0 };
     }
-    if (flushDraw) return { bucket: "DRAW", strength: 0.50, hasBlocker };
-    return { bucket: "AIR", strength: 0.16, hasBlocker };
+
+    if (r >= 6 && holeUsed >= 2) return { bucket: "MONSTER", strength: 0.96, hasBlocker, ownContribution: 2 };
+    if (r >= 6 && holeUsed === 1) return { bucket: "STRONG", strength: 0.80, hasBlocker, ownContribution: 1 };
+    if ((r === 5 || r === 4) && holeUsed >= 2) return { bucket: "MONSTER", strength: 0.91, hasBlocker, ownContribution: 2 };
+    if ((r === 5 || r === 4) && holeUsed === 1) return { bucket: "STRONG", strength: 0.75, hasBlocker, ownContribution: 1 };
+    if (r === 3 && holeUsed >= 2) return { bucket: "MONSTER", strength: 0.93, hasBlocker, ownContribution: 2 };
+    if (r === 3 && holeUsed === 1) return { bucket: "STRONG", strength: 0.82, hasBlocker, ownContribution: 1 };
+    if (r === 2 && holeUsed >= 2) return { bucket: "STRONG", strength: 0.82, hasBlocker, ownContribution: 2 };
+    if (r === 2 && holeUsed === 1) return { bucket: "CATCHER", strength: 0.64, hasBlocker, ownContribution: 1 };
+    if (r === 1) {
+      if (holeUsed === 0) return { bucket: "AIR", strength: 0.16, hasBlocker, ownContribution: 0 };
+      const isTop = ev.tie[0] >= boardMax;
+      return { bucket: isTop ? "STRONG" : "CATCHER", strength: isTop ? 0.69 : 0.46, hasBlocker, ownContribution: 1 };
+    }
+    if (flushDraw) return { bucket: "DRAW", strength: 0.50, hasBlocker, ownContribution: 1 };
+    return { bucket: "AIR", strength: 0.16, hasBlocker, ownContribution: 0 };
   }
 
   function getBotStyleMods(style) {
@@ -723,14 +734,20 @@
     }
   }
 
-  function gtoCallFrequency(toCall, pot, heroAllInRate, bucket, styleMods, isShortStack) {
+  function gtoCallFrequency(toCall, pot, heroAllInRate, bucket, styleMods, isShortStack, isBigStack) {
     const mdf = 1 / (1 + (toCall / Math.max(1, pot)));
     const cappedCallBoost = Math.min(0.06, Math.max(-0.10, styleMods.callBoost));
     const exploitBoost = Math.min(0.16, Math.max(0, heroAllInRate - 0.35) * 0.36 + G.heroAllInStreak * 0.03);
     if (bucket === "MONSTER") return 1.0;
-    if (bucket === "STRONG") return Math.min(0.88, mdf * 0.85 + 0.12 + exploitBoost + cappedCallBoost);
-    if (bucket === "CATCHER") return Math.min(0.45, mdf * 0.40 + exploitBoost * 0.5 + cappedCallBoost);
-    if (bucket === "DRAW") return isShortStack ? Math.min(0.30, mdf * 0.28) : 0.12;
+    if (bucket === "STRONG") {
+      const base = Math.min(0.88, mdf * 0.85 + 0.12 + exploitBoost + cappedCallBoost);
+      return isBigStack ? Math.min(0.75, base * 0.88) : base;
+    }
+    if (bucket === "CATCHER") {
+      const base = Math.min(0.45, mdf * 0.40 + exploitBoost * 0.5 + cappedCallBoost);
+      return isBigStack ? base * 0.65 : base;
+    }
+    if (bucket === "DRAW") return isShortStack ? Math.min(0.30, mdf * 0.28) : 0.10;
     return 0.0;
   }
 
@@ -739,8 +756,10 @@
     const styleMods = getBotStyleMods(p.style);
     const bbLeft = p.stack / Math.max(1, G.bb);
     const isShortStack = bbLeft <= 10;
+    const isBigStack = bbLeft > 25 || p.stack > pot * 4;
     const posMod = G.street === "PREFLOP" ? getPreflopPositionMod(p.id) : 0.0;
     const effStrength = info.strength + posMod;
+    const hasOwnHand = (info.ownContribution ?? 1) >= 1;
 
     if (toCall === 0) {
       if (isShortStack && (info.bucket === "MONSTER" || (info.bucket === "STRONG" && info.strength >= 0.82))) {
@@ -749,36 +768,44 @@
       if (info.bucket === "MONSTER" && roll < 0.36) return { type: "call" };
       if (info.bucket === "STRONG" && roll < 0.52 - styleMods.aggro - posMod) return { type: "call" };
       if (info.bucket === "CATCHER" && roll < 0.74 - styleMods.aggro - posMod) return { type: "call" };
-      if (info.bucket === "DRAW" && roll < Math.max(0.10, 0.28 + styleMods.aggro + posMod)) {
+      if (info.bucket === "DRAW" && !isBigStack && roll < Math.max(0.10, 0.28 + styleMods.aggro + posMod)) {
         return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 0.55)) };
       }
-      if (roll < Math.max(0.02, 0.07 + styleMods.bluffBoost + Math.max(0, posMod)) && info.hasBlocker) {
+      if (!isBigStack && hasOwnHand && roll < Math.max(0.02, 0.07 + styleMods.bluffBoost + Math.max(0, posMod)) && info.hasBlocker) {
         return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 0.7)) };
       }
-      if (info.bucket === "MONSTER" || info.bucket === "STRONG") {
-        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * (roll < 0.5 ? 0.42 : 0.70))) };
+      if ((info.bucket === "MONSTER" || info.bucket === "STRONG") && hasOwnHand) {
+        const mult = isBigStack ? 0.55 : (roll < 0.5 ? 0.42 : 0.70);
+        const capTarget = isBigStack ? Math.min(p.streetBet + p.stack, p.streetBet + Math.round(p.stack * 0.35)) : p.streetBet + Math.max(G.bb, Math.round(pot * mult));
+        return { type: "raise", target: Math.max(G.currentBet + G.minRaise, capTarget) };
       }
       return { type: "call" };
     }
 
     const isAllInFacing = G.players.some((x) => x.id !== p.id && !x.folded && x.allIn) || toCall >= p.stack * 0.8;
     if (isAllInFacing) {
-      const callFreq = gtoCallFrequency(toCall, pot, heroAllInRate, info.bucket, styleMods, isShortStack);
-      if (info.bucket === "MONSTER" && p.stack > toCall && roll < 0.25) return { type: "raise", target: p.streetBet + p.stack };
+      const callFreq = gtoCallFrequency(toCall, pot, heroAllInRate, info.bucket, styleMods, isShortStack, isBigStack);
+      // 빅스택은 상대 올인에 재셔브(연쇄 올인) 차단
+      if (!isBigStack && info.bucket === "MONSTER" && hasOwnHand && p.stack > toCall && roll < 0.20) {
+        return { type: "raise", target: p.streetBet + p.stack };
+      }
       return roll < callFreq ? { type: "call" } : { type: "fold" };
     }
 
-    if (isShortStack && info.bucket === "MONSTER") {
+    if (isShortStack && info.bucket === "MONSTER" && hasOwnHand) {
       return { type: "raise", target: p.streetBet + p.stack };
     }
 
-    if ((info.bucket === "MONSTER" || (info.bucket === "DRAW" && info.hasBlocker)) && p.stack > toCall * 2.5 && roll < Math.max(0.08, 0.18 + styleMods.aggro + posMod)) {
-      return { type: "raise", target: G.currentBet + Math.max(G.minRaise, Math.round(pot * 0.65)) };
+    if ((info.bucket === "MONSTER" || (info.bucket === "DRAW" && info.hasBlocker)) && hasOwnHand && p.stack > toCall * 2.5 && roll < Math.max(0.08, 0.18 + styleMods.aggro + posMod)) {
+      const desired = G.currentBet + Math.max(G.minRaise, Math.round(pot * (isBigStack ? 0.55 : 0.65)));
+      const bigCap = p.streetBet + Math.round(p.stack * 0.4);
+      const target = isBigStack ? Math.min(desired, bigCap) : desired;
+      if (target > G.currentBet) return { type: "raise", target };
     }
 
     const potOdds = toCall / (pot + toCall);
     const shortCallBonus = isShortStack ? 0.06 : 0;
-    if (effStrength >= potOdds + 0.12 - styleMods.callBoost - shortCallBonus || (info.bucket === "CATCHER" && potOdds <= 0.35 && roll < 0.42 + heroAllInRate * 0.15 + styleMods.callBoost + posMod)) {
+    if (effStrength >= potOdds + 0.12 - styleMods.callBoost - shortCallBonus || (info.bucket === "CATCHER" && hasOwnHand && potOdds <= 0.35 && roll < 0.42 + heroAllInRate * 0.15 + styleMods.callBoost + posMod)) {
       return { type: "call" };
     }
     return { type: "fold" };
@@ -887,8 +914,9 @@
         if (actorIdx === -1) break;
         const actor = G.players[actorIdx];
         const toCall = Math.max(0, G.currentBet - actor.streetBet);
+        const heroAllInRate = G.handNum > 0 ? (G.heroAllInCount / G.handNum) : 0;
         const info = classifyHandBucket(actor.hole, G.board);
-        const act = decideGtoAction(actor, info, toCall, Math.max(G.bb, G.pot), 0);
+        const act = decideGtoAction(actor, info, toCall, Math.max(G.bb, G.pot), heroAllInRate);
         if (act.type === "fold") { actor.folded = true; actor.acted = true; }
         else if (act.type === "raise") {
           const minTarget = G.currentBet + G.minRaise;
@@ -1306,7 +1334,7 @@
       return !G.matchOver && G.handNum > 0 && !G.matchSettled;
     },
     getForfeitMessage(actionLabel) {
-      return `텍사스홀덤 매치가 진행 중입니다. ${actionLabel}하면 현재 매치는 <strong>9위(-4pt)</strong>로 기록됩니다.`;
+      return `텍사스홀덤 매치가 진행 중입니다. ${actionLabel}하면 현재 매치는 <strong>9위(-3pt)</strong>로 기록됩니다.`;
     },
     async onForfeitConfirmed() {
       await settleMatch(true);
@@ -1319,7 +1347,7 @@
         title: "텍사스홀덤 규칙 및 포인트",
         html: `
           <p><strong>9인 텍사스홀덤:</strong> 최후의 1인이 남을 때까지 진행하며, <strong>10핸드마다 블라인드 업</strong>이 적용됩니다.</p>
-          <p><strong>포인트 배점(참가비 -3 · 상금 지급):</strong> 1위 <strong>+12</strong> · 2위 +5 · 3위 +1 · 4~9위 -3</p>
+          <p><strong>포인트 배점(참가비 -3 · 상금 지급):</strong> 1위 <strong>+11</strong> · 2위 +5 · 3위 +2 · 4~9위 -3</p>
           <p><strong>단축키:</strong> 1~5 프리셋 · A 폴드 · S 체크/콜 · D 레이즈 · F 올인 · E/↓/- 감소 · R/↑/+ 증가 · N/Space 다음 핸드</p>
           <p><strong>전체 랭킹 연동:</strong> 1위 우승만 전체 승수에 합산되며, 승률에는 포함되지 않습니다.</p>
         `
