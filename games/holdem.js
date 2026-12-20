@@ -1264,7 +1264,9 @@
 
   function ensureSliderStepButtons() {
     const slider = document.getElementById("bet-slider");
-    if (!slider || !slider.parentElement) return;
+    const parent = slider?.parentElement;
+    if (!slider || !parent) return;
+
     if (!document.getElementById("btn-bet-dec")) {
       const decBtn = document.createElement("button");
       decBtn.type = "button";
@@ -1272,7 +1274,7 @@
       decBtn.className = "preset-btn";
       decBtn.title = "레이즈 감소 (E)";
       decBtn.innerHTML = `-<span class="key-inline">E</span>`;
-      slider.parentElement.insertBefore(decBtn, slider);
+      parent.insertBefore(decBtn, slider);
     }
     if (!document.getElementById("btn-bet-inc")) {
       const incBtn = document.createElement("button");
@@ -1281,7 +1283,7 @@
       incBtn.className = "preset-btn";
       incBtn.title = "레이즈 증가 (R)";
       incBtn.innerHTML = `+<span class="key-inline">R</span>`;
-      slider.parentElement.insertBefore(incBtn, slider.nextSibling);
+      parent.insertBefore(incBtn, slider.nextSibling);
     }
   }
 
