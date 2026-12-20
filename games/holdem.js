@@ -920,27 +920,15 @@
       const openFloor = isShortHanded ? minOpenStrength - 0.06 : minOpenStrength;
 
       if (raiseCnt === 0) {
-        if (toCall > 0) {
-          const stackRatio = toCall / Math.max(1, p.stack);
-          if (!isShortStack && stackRatio >= 0.35) {
-            if (info.bucket === "AIR") return { type: "fold" };
-            if (info.bucket === "DRAW" && effStrength < 0.56) return { type: "fold" };
-            if (info.bucket === "CATCHER" && effStrength < 0.62) return { type: "fold" };
-            if (stackRatio >= 0.75 && info.bucket !== "MONSTER" && effStrength < 0.68) {
-              return { type: "fold" };
-            }
-          }
-          if (toCall < p.stack * 0.8) {
-            const callBb = toCall / Math.max(1, G.bb);
-            const callFloor = callBb >= 12 ? 0.68 : (callBb >= 6 ? 0.52 : 0.34);
-            if (info.bucket === "AIR" && callBb >= 5 && roll < 0.65) return { type: "fold" };
-            if (effStrength < callFloor && roll < (callBb >= 6 ? 0.55 : 0.32)) return { type: "fold" };
-          }
+        const isUnopened = toCall > 0 && toCall <= G.bb; // 아직 아무도 레이즈 안 한 상태 (BB 20만 있음)
+
+        // 1) BB의 공짜 체크
+        if (toCall === 0) {
+          return { type: "call" };
         }
 
-        if (toCall === 0) {
-          if (pos === "BB") return { type: "call" }; // 체크
-
+        // 2) 미오픈(림프/폴드/오픈 레이즈) 구간: 여기서 실제로 레이즈가 나와야 함
+        if (isUnopened) {
           if (isShortStack) {
             const pushThreshold = isHeadsUp ? 0.44 : bbLeft <= 6 ? 0.42 : bbLeft <= 9 ? 0.50 : 0.56;
             const pushProb = bbLeft <= 6 ? 1.0 : bbLeft <= 9 ? 0.75 : 0.45;
@@ -957,18 +945,34 @@
             return { type: "raise", target: clampRaiseTarget(p, getPreflopOpenTarget(p), pot) };
           }
 
-          const effectiveFloor = openFloor - 0.06;
           const baseOpenProb =
-            info.bucket === "CATCHER" ? (isShortHanded ? 0.85 : 0.72) :
-            info.bucket === "DRAW" ? (isShortHanded ? 0.72 : 0.55) :
+            info.bucket === "CATCHER" ? (isShortHanded ? 0.80 : 0.65) :
+            info.bucket === "DRAW" ? (isShortHanded ? 0.68 : 0.50) :
             0.0;
           const posOpenProb = Math.min(0.95, Math.max(0, baseOpenProb + styleMods.aggro + posMod));
-          if (effStrength >= effectiveFloor && roll < posOpenProb) {
+          if (effStrength >= openFloor && roll < posOpenProb) {
             return { type: "raise", target: clampRaiseTarget(p, getPreflopOpenTarget(p), pot) };
           }
 
-          if (pos === "SB" && effStrength >= 0.42 && roll < 0.15) return { type: "call" };
+          if (pos === "SB" && effStrength >= 0.40 && roll < 0.20) return { type: "call" };
           return { type: "fold" };
+        }
+
+        // 3) 이미 누군가 크게 낸 상태 (toCall > G.bb)
+        const stackRatio = toCall / Math.max(1, p.stack);
+        if (!isShortStack && stackRatio >= 0.35) {
+          if (info.bucket === "AIR") return { type: "fold" };
+          if (info.bucket === "DRAW" && effStrength < 0.56) return { type: "fold" };
+          if (info.bucket === "CATCHER" && effStrength < 0.62) return { type: "fold" };
+          if (stackRatio >= 0.75 && info.bucket !== "MONSTER" && effStrength < 0.68) {
+            return { type: "fold" };
+          }
+        }
+        if (toCall < p.stack * 0.8) {
+          const callBb = toCall / Math.max(1, G.bb);
+          const callFloor = callBb >= 12 ? 0.68 : (callBb >= 6 ? 0.52 : 0.34);
+          if (info.bucket === "AIR" && callBb >= 5 && roll < 0.65) return { type: "fold" };
+          if (effStrength < callFloor && roll < (callBb >= 6 ? 0.55 : 0.32)) return { type: "fold" };
         }
       }
 
