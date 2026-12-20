@@ -908,8 +908,11 @@
     const raiseCnt = G.streetRaiseCount || 0;
 
     if (G.street === "PREFLOP") {
-      const inPosition = pos === "BTN" || pos === "BTN/SB" || pos === "CO" || pos === "HJ";
+      const isHeadsUpSb = isHeadsUp && (pos === "BTN/SB" || pos === "SB");
+      const inPosition = isHeadsUpSb || pos === "BTN" || pos === "CO" || pos === "HJ";
+      const effAggro = isHeadsUpSb ? Math.max(0, styleMods.aggro) : styleMods.aggro;
       const minOpenStrength =
+        isHeadsUpSb ? 0.24 :
         pos === "UTG" ? 0.54 :
         pos === "UTG+1" ? 0.51 :
         pos === "LJ" ? 0.48 :
@@ -930,12 +933,12 @@
         // 2) 미오픈(림프/폴드/오픈 레이즈) 구간: 여기서 실제로 레이즈가 나와야 함
         if (isUnopened) {
           if (isShortStack) {
-            const pushThreshold = isHeadsUp ? 0.44 : bbLeft <= 6 ? 0.42 : bbLeft <= 9 ? 0.50 : 0.56;
-            const pushProb = bbLeft <= 6 ? 1.0 : bbLeft <= 9 ? 0.75 : 0.45;
+            const pushThreshold = isHeadsUp ? 0.30 : bbLeft <= 6 ? 0.42 : bbLeft <= 9 ? 0.50 : 0.56;
+            const pushProb = isHeadsUp ? (bbLeft <= 8 ? 0.92 : 0.72) : (bbLeft <= 6 ? 1.0 : bbLeft <= 9 ? 0.75 : 0.45);
             const canPush =
               info.bucket === "MONSTER" ||
               info.bucket === "STRONG" ||
-              (effStrength >= pushThreshold && (info.bucket === "CATCHER" || info.bucket === "DRAW"));
+              effStrength >= pushThreshold;
             if (canPush && roll < pushProb) {
               return { type: "raise", target: p.streetBet + p.stack };
             }
@@ -946,14 +949,15 @@
           }
 
           const baseOpenProb =
-            info.bucket === "CATCHER" ? (isShortHanded ? 0.80 : 0.65) :
-            info.bucket === "DRAW" ? (isShortHanded ? 0.68 : 0.50) :
-            0.0;
-          const posOpenProb = Math.min(0.95, Math.max(0, baseOpenProb + styleMods.aggro + posMod));
+            info.bucket === "CATCHER" ? (isHeadsUp ? 0.88 : (isShortHanded ? 0.80 : 0.65)) :
+            info.bucket === "DRAW" ? (isHeadsUp ? 0.82 : (isShortHanded ? 0.68 : 0.50)) :
+            (isHeadsUpSb ? 0.55 : 0.0);
+          const posOpenProb = Math.min(0.95, Math.max(0, baseOpenProb + effAggro + posMod));
           if (effStrength >= openFloor && roll < posOpenProb) {
             return { type: "raise", target: clampRaiseTarget(p, getPreflopOpenTarget(p), pot) };
           }
 
+          if (isHeadsUpSb && roll < 0.45) return { type: "call" };
           if (pos === "SB" && effStrength >= 0.40 && roll < 0.20) return { type: "call" };
           return { type: "fold" };
         }
