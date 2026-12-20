@@ -993,18 +993,27 @@
       }
 
       if (raiseCnt === 2 && toCall > 0 && toCall < p.stack * 0.8) {
-        const fourBetProb =
-          info.bucket === "MONSTER" ? 0.65 + styleMods.aggro :
-          (info.bucket === "STRONG" && info.hasBlocker) ? 0.22 + styleMods.bluffBoost : 0;
+        const isPremiumFourBet =
+          G.street !== "PREFLOP" ||
+          info.bucket === "MONSTER" ||
+          (info.bucket === "STRONG" && info.strength >= 0.85 && info.hasBlocker);
 
-        if (fourBetProb > 0 && roll < Math.min(0.85, Math.max(0, fourBetProb))) {
-          if (bbLeft <= 22 && info.bucket === "MONSTER") return { type: "raise", target: p.streetBet + p.stack };
-          const raw4Bet = Math.round(G.currentBet * 2.1);
-          return { type: "raise", target: clampRaiseTarget(p, raw4Bet, pot) };
+        if (isPremiumFourBet) {
+          const fourBetProb =
+            info.bucket === "MONSTER" ? 0.65 + styleMods.aggro :
+            0.18 + styleMods.bluffBoost;
+          if (roll < Math.min(0.85, Math.max(0, fourBetProb))) {
+            if (bbLeft <= 22 && info.bucket === "MONSTER") {
+              return { type: "raise", target: p.streetBet + p.stack };
+            }
+            const raw4Bet = Math.round(G.currentBet * 2.1);
+            return { type: "raise", target: clampRaiseTarget(p, raw4Bet, pot) };
+          }
         }
         if (info.bucket === "MONSTER") return { type: "call" };
-        if (info.bucket === "STRONG" && roll < 0.68 + styleMods.callBoost) return { type: "call" };
-        if (info.bucket === "CATCHER" && roll < 0.22 + styleMods.callBoost) return { type: "call" };
+        if (info.bucket === "STRONG" && info.strength >= 0.78 && roll < 0.55 + styleMods.callBoost) {
+          return { type: "call" };
+        }
         return { type: "fold" };
       }
 
