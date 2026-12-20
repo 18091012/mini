@@ -25,9 +25,11 @@
     .table-stage { position: relative; flex: 1 1 auto; width: 100%; min-height: 460px; background: #10131a; border: 1px solid var(--border); border-radius: 20px; overflow: hidden; }
     .oval-rail { position: absolute; left: 23%; top: 9%; width: 54%; height: 80%; border-radius: 999px; background: #1a1d24; border: 3px solid #2b3140; box-shadow: inset 0 0 0 5px #0d0f14; }
     .oval-felt { position: absolute; left: 26.2%; top: 11.6%; width: 47.6%; height: 74.8%; border-radius: 999px; background: radial-gradient(circle at 50% 45%, var(--felt-1), var(--felt-2)); border: 2px solid rgba(255,255,255,0.14); }
-    .table-blinds { position: absolute; left: 50%; top: 18.5%; transform: translate(-50%,-50%); z-index: 4; background: rgba(9,13,24,0.8); border: 1px solid rgba(255,255,255,0.22); color: #dbeafe; font-size: clamp(10px,1.3vw,13px); font-weight: 800; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+    .hero-side-left { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; }
+    .hand-badge { background: rgba(21,25,33,0.95); border: 1px solid var(--border); font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+    .table-blinds { position: absolute; left: 50%; top: 19.5%; transform: translate(-50%,-50%); z-index: 4; background: rgba(9,13,24,0.8); border: 1px solid rgba(255,255,255,0.22); color: #dbeafe; font-size: clamp(10px,1.3vw,13px); font-weight: 800; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
     .table-blinds.level-up { background: rgba(234,179,8,0.95); color: #0c0e12; }
-    .pot-center { position: absolute; left: 50%; top: 29.5%; transform: translate(-50%,-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; z-index: 4; }
+    .pot-center { position: absolute; left: 50%; top: 31%; transform: translate(-50%,-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; z-index: 4; }
     .pot-label { font-size: 10px; font-weight: 800; color: #bfdbfe; }
     .pot-amt { background: rgba(9,13,24,0.86); border: 1px solid rgba(255,255,255,0.26); border-radius: 10px; padding: 3px 12px; font-size: clamp(13px,2vw,20px); font-weight: 900; color: var(--gold); }
     .side-pots { font-size: 9px; color: #dbeafe; background: rgba(9,13,24,0.75); padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
@@ -38,8 +40,6 @@
     .key-sub { display: block; font-size: 9px; font-weight: 800; opacity: 0.78; margin-top: 1px; }
     .key-inline { font-size: 9px; font-weight: 800; opacity: 0.75; margin-left: 3px; }
     .center-skip-btn { background: rgba(59,130,246,0.24); color: #93c5fd; border: 1.5px solid rgba(59,130,246,0.65); border-radius: 999px; padding: 8px 14px; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
-    .hero-side-left { position: absolute; top: 92%; left: 6px; transform: translateY(-50%); z-index: 6; }
-    .hand-badge { background: rgba(21,25,33,0.95); border: 1px solid var(--border); font-size: 11px; font-weight: 800; padding: 5px 8px; border-radius: 8px; }
     .seat { position: absolute; transform: translate(-50%,-50%); width: clamp(74px,19vw,130px); display: flex; flex-direction: column; align-items: center; gap: 2px; z-index: 5; }
     .seat.folded { opacity: 0.5; }
     .seat.active .seat-box { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(250,204,21,0.42); }
@@ -85,7 +85,6 @@
     .hm-controls button.danger { background: rgba(239,68,68,0.22); border-color: rgba(239,68,68,0.65); color: #fecaca; }
     @media (max-width: 768px) {
       .table-stage { min-height: 500px; }
-      .hero-side-left { top: 88.5%; }
       .seat-0 { left: 53%; top: 88.5%; }
       .seat-0 .seat-box { padding: 2px 5px; }
     }
@@ -124,6 +123,7 @@
       <div class="table-stage" id="table-stage">
         <div class="oval-rail"></div>
         <div class="oval-felt"></div>
+        <div class="hero-side-left"><span class="hand-badge" id="hand-badge">핸드#1</span></div>
         <div class="table-blinds" id="table-blinds">LV.1 · BB 10/20</div>
         <div class="pot-center">
           <div class="pot-label">POT</div>
@@ -135,7 +135,6 @@
           <button class="center-next-btn" id="btn-next-hand">다음 핸드<span class="key-sub">space</span></button>
           <button class="center-skip-btn" id="btn-skip-match" style="display:none;">봇전 스킵</button>
         </div>
-        <div class="hero-side-left"><span class="hand-badge" id="hand-badge">핸드#1</span></div>
         <div id="seats-layer"></div>
       </div>
 
