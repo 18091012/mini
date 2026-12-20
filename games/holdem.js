@@ -61,6 +61,7 @@
     currentBet: 0,
     minRaise: BLIND_LEVELS[0].bb,
     toAct: -1,
+    sliderResetPending: true,
     handOver: false,
     matchOver: false,
     winnerIds: [],
@@ -410,6 +411,7 @@
     G.hasActed = false;
     G.handNum = 0; G.blindLevel = 0; G.sb = BLIND_LEVELS[0].sb; G.bb = BLIND_LEVELS[0].bb;
     G.levelUpFlash = false; G.dealerIdx = 0; G.transitioning = false; G.matchOver = false;
+    G.sliderResetPending = true;
     G.heroAllInThisHand = false; G.heroAllInStreak = 0; G.heroAllInCount = 0;
     G.bustOrder = []; G.bestHeroHandName = ""; G.bestHeroHandRecord = "";
     G.players.forEach((p) => { p.stack = START_STACK; p.bestHandRecord = ""; p.knockouts = 0; });
@@ -439,6 +441,7 @@
         G.currentBet = Math.max(G.currentBet, bbPaid);
         G.openingAnimating = false;
         G.toAct = nextSeat(bbIdx, (p) => !p.folded && !p.allIn);
+        if (G.toAct === 0) G.sliderResetPending = true;
         if (G.toAct === -1) {
           queueNextStreetWithGrace(true);
           return;
@@ -472,6 +475,7 @@
 
     G.deck = createDeck(); G.board = []; G.pot = 0; G.sidePots = [];
     G.currentBet = 0; G.minRaise = G.bb; G.street = "PREFLOP"; G.handOver = false; G.transitioning = false;
+    G.sliderResetPending = true;
     G.winnerIds = []; G.winnerHandText = ""; G.highlightKeys.clear(); G.updatedAt = Date.now();
 
     G.players.forEach((p) => {
@@ -567,6 +571,7 @@
     }
     const nextIdx = nextSeat(lastIdx, (p) => !p.folded && !p.allIn && (!p.acted || p.streetBet < G.currentBet));
     G.toAct = nextIdx;
+    if (G.toAct === 0) G.sliderResetPending = true;
     if (nextIdx === -1) {
       queueNextStreetWithGrace(true);
       hub.persistActiveBundle();
@@ -587,6 +592,7 @@
     else if (G.street === "TURN") { G.street = "RIVER"; G.board.push(G.deck.pop()); }
     else { doShowdown(); return; }
     G.toAct = nextSeat(G.dealerIdx, (p) => !p.folded && !p.allIn);
+    if (G.toAct === 0) G.sliderResetPending = true;
     if (G.toAct === -1) { runOutShowdown(); return; }
     G.status = `${G.street} · ${G.players[G.toAct].name} 차례`;
     render();
@@ -772,12 +778,11 @@
     const isEarlyLevel = G.blindLevel <= 1;
     const isShortStack = bbLeft <= (isHeadsUp ? 12 : 7);
     const isBigStack = bbLeft > 25 || p.stack > pot * 4;
-    const isMegaStack = p.stack >= START_STACK * 3.5; // 5,250+ 칩 독식 구간
+    const isMegaStack = p.stack >= START_STACK * 3.5;
     const posMod = G.street === "PREFLOP" ? getPreflopPositionMod(p.id) : 0.0;
     const effStrength = info.strength + posMod;
     const hasOwnHand = (info.ownContribution ?? 1) >= 1;
 
-    // 1. 프리플랍 스탠다드 레인지 폴드 게이트 (9-max 림프/헐렁한 콜 억제)
     if (G.street === "PREFLOP" && !isHeadsUp) {
       const posMap = getActivePositionMap();
       const pos = posMap.get(p.id) || "";
@@ -872,7 +877,6 @@
       if (!canHeroCall) return { type: "fold" };
     }
 
-    // 턴·리버 레이즈/소액 익스플로잇 방어: 약한 핸드의 무지성 콜 감소
     const isLateStreet = G.street === "TURN" || G.street === "RIVER";
     const multiwayPenalty = isMultiway ? 0.08 : 0;
     const lateRaisePenalty = isLateStreet && toCall < pot * 0.25 && info.bucket === "CATCHER" ? 0.22 : 0;
@@ -1054,12 +1058,22 @@
     const slider = document.getElementById("bet-slider");
     const betVal = document.getElementById("bet-val");
     if (!slider || !betVal) return;
-    const minTarget = Math.min(me.streetBet + me.stack, G.currentBet + G.minRaise);
+
     const maxTarget = me.streetBet + me.stack;
-    slider.min = String(minTarget); slider.max = String(Math.max(minTarget, maxTarget));
-    slider.step = String(Math.max(10, Math.round(G.bb / 2)));
+    const rawMin = G.currentBet === 0 ? G.bb : (G.currentBet + G.minRaise);
+    const minTarget = Math.min(maxTarget, rawMin);
+    const step = Math.max(10, Math.round(G.bb / 2));
+
+    slider.min = String(minTarget);
+    slider.max = String(Math.max(minTarget, maxTarget));
+    slider.step = String(step);
+
     const cur = Number(slider.value);
-    if (cur < minTarget || cur > maxTarget) slider.value = String(minTarget);
+    if (G.sliderResetPending || Number.isNaN(cur) || cur < minTarget || cur > maxTarget) {
+      slider.value = String(minTarget);
+      if (G.toAct === 0) G.sliderResetPending = false;
+    }
+
     betVal.textContent = Number(slider.value).toLocaleString();
   }
 
@@ -1181,6 +1195,7 @@
       G.currentBet = Number(saved.currentBet) || 0;
       G.minRaise = Number(saved.minRaise) || G.bb;
       G.toAct = typeof saved.toAct === "number" ? saved.toAct : -1;
+      G.sliderResetPending = G.toAct === 0;
       G.handOver = Boolean(saved.handOver);
       G.matchOver = Boolean(saved.matchOver);
       G.transitioning = false;
@@ -1251,7 +1266,7 @@
     if (!slider || !betVal || raiseBtn?.disabled) return;
 
     const maxT = me.streetBet + me.stack;
-    const minT = Math.min(maxT, G.currentBet + G.minRaise);
+    const minT = Math.min(maxT, G.currentBet === 0 ? G.bb : (G.currentBet + G.minRaise));
     let target = minT;
     if (preset === "33") target = G.currentBet + Math.round(G.pot * 0.33);
     else if (preset === "50") target = G.currentBet + Math.round(G.pot * 0.5);
