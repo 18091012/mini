@@ -766,6 +766,17 @@
     return 0.0;
   }
 
+  // 일반 베팅·레이즈에만 상한 적용 (올인 경로는 그대로 유지)
+  function clampRaiseTarget(p, rawTarget, pot) {
+    const maxStackTarget = p.streetBet + p.stack;
+    const minTarget = Math.min(maxStackTarget, G.currentBet + G.minRaise);
+    const streetCapMult = G.street === "PREFLOP" ? 4.5 : (G.street === "FLOP" ? 1.5 : 1.25);
+    const potCapTarget = G.currentBet + Math.max(G.minRaise, Math.round(pot * streetCapMult));
+    const bbCapTarget = G.currentBet + G.bb * (G.street === "PREFLOP" ? 12 : 10);
+    const capped = Math.min(potCapTarget, bbCapTarget, maxStackTarget);
+    return Math.max(minTarget, capped);
+  }
+
   function decideGtoAction(p, info, toCall, pot, heroAllInRate) {
     const roll = Math.random();
     const styleMods = getBotStyleMods(p.style);
@@ -822,11 +833,13 @@
 
       if (info.bucket === "DRAW" && !isEarlyLevel && roll < Math.max(0.10, (isShortHanded ? 0.34 : 0.22) + styleMods.aggro + posMod)) {
         const sizeMult = isShortHanded ? 0.60 : 0.50;
-        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * sizeMult)) };
+        const rawTarget = p.streetBet + Math.max(G.bb, Math.round(pot * sizeMult));
+        return { type: "raise", target: clampRaiseTarget(p, rawTarget, pot) };
       }
       if (!isMultiway && hasOwnHand && roll < Math.max(0.04, (isShortHanded ? 0.18 : 0.08) + styleMods.bluffBoost + Math.max(0, posMod)) && (info.hasBlocker || isShortHanded)) {
         const sizeMult = isShortHanded ? 0.65 : 0.55;
-        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * sizeMult)) };
+        const rawTarget = p.streetBet + Math.max(G.bb, Math.round(pot * sizeMult));
+        return { type: "raise", target: clampRaiseTarget(p, rawTarget, pot) };
       }
       if ((info.bucket === "MONSTER" || info.bucket === "STRONG") && hasOwnHand) {
         const mult = isShortHanded
@@ -836,10 +849,11 @@
         const capTarget = (isBigStack && !isShortHanded)
           ? Math.min(p.streetBet + p.stack, p.streetBet + Math.round(p.stack * capRatio))
           : p.streetBet + Math.max(G.bb, Math.round(pot * mult));
-        return { type: "raise", target: Math.max(G.currentBet + G.minRaise, capTarget) };
+        return { type: "raise", target: clampRaiseTarget(p, capTarget, pot) };
       }
       if (isShortHanded && roll < (isHeadsUp ? 0.38 : 0.22)) {
-        return { type: "raise", target: p.streetBet + Math.max(G.bb * 2, Math.round(pot * 0.5)) };
+        const rawTarget = p.streetBet + Math.max(G.bb * 2, Math.round(pot * 0.5));
+        return { type: "raise", target: clampRaiseTarget(p, rawTarget, pot) };
       }
       return { type: "call" };
     }
@@ -861,7 +875,8 @@
     if ((info.bucket === "MONSTER" || (info.bucket === "DRAW" && info.hasBlocker && !isEarlyLevel)) && hasOwnHand && p.stack > toCall * 2.5 && roll < Math.max(0.08, (isShortHanded ? 0.26 : 0.18) + styleMods.aggro + posMod)) {
       const desired = G.currentBet + Math.max(G.minRaise, Math.round(pot * (isShortHanded ? 0.72 : (isMegaStack ? 0.42 : (isBigStack ? 0.55 : 0.65)))));
       const bigCap = p.streetBet + Math.round(p.stack * (isShortHanded ? 0.60 : (isMegaStack ? 0.28 : 0.40)));
-      const target = (isBigStack && !isShortHanded) ? Math.min(desired, bigCap) : desired;
+      const rawTarget = (isBigStack && !isShortHanded) ? Math.min(desired, bigCap) : desired;
+      const target = clampRaiseTarget(p, rawTarget, pot);
       if (target > G.currentBet) return { type: "raise", target };
     }
 
