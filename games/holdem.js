@@ -688,7 +688,6 @@
     for (const c of board) boardRankCounts.set(c.r, (boardRankCounts.get(c.r) || 0) + 1);
     const boardIsPaired = [...boardRankCounts.values()].some((cnt) => cnt >= 2);
 
-    // 보드 자체에 이미 강한 족보가 깔려 있고 내 홀카드 기여가 약하면 과대평가 방지
     const isBoardDominated = boardEv && cmpHand(ev, boardEv) <= 0;
     if (isBoardDominated && r >= 4) {
       return { bucket: "CATCHER", strength: 0.42, hasBlocker, ownContribution: 0 };
@@ -701,7 +700,6 @@
     if (r === 3 && holeUsed >= 2) return { bucket: "MONSTER", strength: 0.93, hasBlocker, ownContribution: 2 };
     if (r === 3 && holeUsed === 1) return { bucket: "STRONG", strength: 0.82, hasBlocker, ownContribution: 1 };
     if (r === 2) {
-      // 보드가 이미 페어면 투페어는 약한 투페어 가능성이 높아 CATCHER로 하향
       if (boardIsPaired) {
         return { bucket: "CATCHER", strength: holeUsed >= 2 ? 0.62 : 0.48, hasBlocker, ownContribution: holeUsed };
       }
@@ -731,14 +729,16 @@
     const posMap = getActivePositionMap();
     const pos = posMap.get(seatId) || "";
     switch (pos) {
-      case "UTG": return -0.06;
-      case "UTG+1": return -0.05;
-      case "LJ": return -0.03;
-      case "CO": return 0.04;
+      case "UTG": return -0.08;
+      case "UTG+1": return -0.06;
+      case "LJ": return -0.04;
+      case "MP": return -0.02;
+      case "HJ": return 0.01;
+      case "CO": return 0.05;
       case "BTN":
-      case "BTN/SB": return 0.08;
-      case "SB": return 0.02;
-      case "BB": return 0.03;
+      case "BTN/SB": return 0.10;
+      case "SB": return 0.03;
+      case "BB": return 0.02;
       default: return 0.0;
     }
   }
@@ -764,43 +764,86 @@
     const roll = Math.random();
     const styleMods = getBotStyleMods(p.style);
     const bbLeft = p.stack / Math.max(1, G.bb);
+    const aliveCount = G.players.filter((x) => x.stack > 0).length;
+    const activeCount = activeContenders().length;
+    const isShortHanded = aliveCount <= 3;
+    const isHeadsUp = aliveCount <= 2;
+    const isMultiway = activeCount >= 3;
     const isEarlyLevel = G.blindLevel <= 1;
-    const isShortStack = bbLeft <= 7;
+    const isShortStack = bbLeft <= (isHeadsUp ? 12 : 7);
     const isBigStack = bbLeft > 25 || p.stack > pot * 4;
     const isMegaStack = p.stack >= START_STACK * 3.5; // 5,250+ 칩 독식 구간
     const posMod = G.street === "PREFLOP" ? getPreflopPositionMod(p.id) : 0.0;
     const effStrength = info.strength + posMod;
     const hasOwnHand = (info.ownContribution ?? 1) >= 1;
 
+    // 1. 프리플랍 스탠다드 레인지 폴드 게이트 (9-max 림프/헐렁한 콜 억제)
+    if (G.street === "PREFLOP" && !isHeadsUp) {
+      const posMap = getActivePositionMap();
+      const pos = posMap.get(p.id) || "";
+      const minOpenStrength =
+        pos === "UTG" ? 0.66 :
+        pos === "UTG+1" ? 0.63 :
+        pos === "LJ" ? 0.60 :
+        pos === "MP" ? 0.58 :
+        pos === "HJ" ? 0.54 :
+        pos === "CO" ? 0.49 :
+        pos === "BTN" ? 0.44 : 0.50;
+      const openFloor = isShortHanded ? minOpenStrength - 0.08 : minOpenStrength;
+
+      if (toCall === 0 && !isShortStack && info.bucket !== "MONSTER" && info.bucket !== "STRONG") {
+        if (effStrength < openFloor && roll < 0.82) return { type: "fold" };
+      }
+      if (toCall > 0 && toCall < p.stack * 0.8) {
+        const callBb = toCall / Math.max(1, G.bb);
+        const callFloor = callBb >= 4 ? 0.72 : (callBb >= 2.5 ? 0.60 : 0.50);
+        if (info.bucket === "AIR" || (info.bucket === "DRAW" && callBb >= 3 && roll < 0.75)) {
+          return { type: "fold" };
+        }
+        if (effStrength < callFloor && roll < 0.72) return { type: "fold" };
+      }
+    }
+
     if (toCall === 0) {
-      if (isShortStack && (info.bucket === "MONSTER" || (info.bucket === "STRONG" && info.strength >= 0.85 && bbLeft <= 5))) {
+      if (isShortStack && (info.bucket === "MONSTER" || (info.bucket === "STRONG" && info.strength >= (isHeadsUp ? 0.68 : 0.85) && bbLeft <= (isHeadsUp ? 10 : 5)))) {
         return { type: "raise", target: p.streetBet + p.stack };
       }
-      if (info.bucket === "MONSTER" && roll < (isMegaStack ? 0.55 : 0.36)) return { type: "call" };
-      if (info.bucket === "STRONG" && roll < (isMegaStack ? 0.70 : 0.52) - styleMods.aggro - posMod) return { type: "call" };
-      if (info.bucket === "CATCHER" && roll < 0.78 - styleMods.aggro - posMod) return { type: "call" };
-      if (info.bucket === "DRAW" && !isBigStack && !isEarlyLevel && roll < Math.max(0.08, 0.22 + styleMods.aggro + posMod)) {
-        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 0.5)) };
+
+      const checkMonsterProb = isShortHanded ? (isHeadsUp ? 0.14 : 0.22) : (isMegaStack ? 0.55 : 0.36);
+      const checkStrongProb = isShortHanded ? (isHeadsUp ? 0.24 : 0.35) : (isMegaStack ? 0.70 : 0.52);
+
+      if (info.bucket === "MONSTER" && roll < checkMonsterProb) return { type: "call" };
+      if (info.bucket === "STRONG" && roll < checkStrongProb - styleMods.aggro - posMod) return { type: "call" };
+
+      if (info.bucket === "DRAW" && !isEarlyLevel && roll < Math.max(0.10, (isShortHanded ? 0.34 : 0.22) + styleMods.aggro + posMod)) {
+        const sizeMult = isShortHanded ? 0.60 : 0.50;
+        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * sizeMult)) };
       }
-      if (!isBigStack && !isMegaStack && hasOwnHand && roll < Math.max(0.02, 0.05 + styleMods.bluffBoost + Math.max(0, posMod)) && info.hasBlocker) {
-        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * 0.65)) };
+      if (!isMultiway && hasOwnHand && roll < Math.max(0.04, (isShortHanded ? 0.18 : 0.08) + styleMods.bluffBoost + Math.max(0, posMod)) && (info.hasBlocker || isShortHanded)) {
+        const sizeMult = isShortHanded ? 0.65 : 0.55;
+        return { type: "raise", target: p.streetBet + Math.max(G.bb, Math.round(pot * sizeMult)) };
       }
-      if ((info.bucket === "MONSTER" || (info.bucket === "STRONG" && !isMegaStack)) && hasOwnHand) {
-        const mult = isMegaStack ? 0.35 : (isBigStack ? 0.48 : (roll < 0.5 ? 0.42 : 0.65));
-        const capRatio = isMegaStack ? 0.20 : 0.35;
-        const capTarget = isBigStack
+      if ((info.bucket === "MONSTER" || info.bucket === "STRONG") && hasOwnHand) {
+        const mult = isShortHanded
+          ? (roll < 0.5 ? 0.55 : 0.75)
+          : (isMegaStack ? 0.38 : (isBigStack ? 0.48 : (roll < 0.5 ? 0.45 : 0.68)));
+        const capRatio = isShortHanded ? 0.45 : (isMegaStack ? 0.22 : 0.35);
+        const capTarget = (isBigStack && !isShortHanded)
           ? Math.min(p.streetBet + p.stack, p.streetBet + Math.round(p.stack * capRatio))
           : p.streetBet + Math.max(G.bb, Math.round(pot * mult));
         return { type: "raise", target: Math.max(G.currentBet + G.minRaise, capTarget) };
+      }
+      if (isShortHanded && roll < (isHeadsUp ? 0.38 : 0.22)) {
+        return { type: "raise", target: p.streetBet + Math.max(G.bb * 2, Math.round(pot * 0.5)) };
       }
       return { type: "call" };
     }
 
     const isAllInFacing = G.players.some((x) => x.id !== p.id && !x.folded && x.allIn) || toCall >= p.stack * 0.8;
     if (isAllInFacing) {
-      const callFreq = gtoCallFrequency(toCall, pot, heroAllInRate, info.bucket, styleMods, isShortStack, isBigStack || isMegaStack);
+      const callFreq = gtoCallFrequency(toCall, pot, heroAllInRate, info.bucket, styleMods, isShortStack, isBigStack && !isShortHanded);
       const earlyPenalty = isEarlyLevel && info.bucket !== "MONSTER" ? 0.65 : 1.0;
-      if (!isBigStack && !isMegaStack && info.bucket === "MONSTER" && hasOwnHand && p.stack > toCall && roll < 0.15) {
+      if (!isBigStack && info.bucket === "MONSTER" && hasOwnHand && p.stack > toCall && roll < 0.15) {
         return { type: "raise", target: p.streetBet + p.stack };
       }
       return roll < callFreq * earlyPenalty ? { type: "call" } : { type: "fold" };
@@ -810,10 +853,10 @@
       return { type: "raise", target: p.streetBet + p.stack };
     }
 
-    if ((info.bucket === "MONSTER" || (info.bucket === "DRAW" && info.hasBlocker && !isEarlyLevel)) && hasOwnHand && p.stack > toCall * 2.5 && roll < Math.max(0.08, 0.18 + styleMods.aggro + posMod)) {
-      const desired = G.currentBet + Math.max(G.minRaise, Math.round(pot * (isMegaStack ? 0.40 : (isBigStack ? 0.55 : 0.65))));
-      const bigCap = p.streetBet + Math.round(p.stack * (isMegaStack ? 0.25 : 0.40));
-      const target = (isBigStack || isMegaStack) ? Math.min(desired, bigCap) : desired;
+    if ((info.bucket === "MONSTER" || (info.bucket === "DRAW" && info.hasBlocker && !isEarlyLevel)) && hasOwnHand && p.stack > toCall * 2.5 && roll < Math.max(0.08, (isShortHanded ? 0.26 : 0.18) + styleMods.aggro + posMod)) {
+      const desired = G.currentBet + Math.max(G.minRaise, Math.round(pot * (isShortHanded ? 0.72 : (isMegaStack ? 0.42 : (isBigStack ? 0.55 : 0.65)))));
+      const bigCap = p.streetBet + Math.round(p.stack * (isShortHanded ? 0.60 : (isMegaStack ? 0.28 : 0.40)));
+      const target = (isBigStack && !isShortHanded) ? Math.min(desired, bigCap) : desired;
       if (target > G.currentBet) return { type: "raise", target };
     }
 
@@ -822,7 +865,6 @@
     const toCallBb = toCall / Math.max(1, G.bb);
     const isLateStreetHeavyBet = (G.street === "TURN" || G.street === "RIVER") && toCallBb >= 25;
 
-    // 턴·리버 25BB+ 대형 베팅에서는 MONSTER 또는 진짜 STRONG(ownContribution >= 2)만 콜 허용
     if (isLateStreetHeavyBet) {
       const canHeroCall =
         info.bucket === "MONSTER" ||
@@ -830,9 +872,14 @@
       if (!canHeroCall) return { type: "fold" };
     }
 
+    // 턴·리버 레이즈/소액 익스플로잇 방어: 약한 핸드의 무지성 콜 감소
+    const isLateStreet = G.street === "TURN" || G.street === "RIVER";
+    const multiwayPenalty = isMultiway ? 0.08 : 0;
+    const lateRaisePenalty = isLateStreet && toCall < pot * 0.25 && info.bucket === "CATCHER" ? 0.22 : 0;
+
     if (
-      effStrength >= potOdds + 0.12 - styleMods.callBoost - shortCallBonus ||
-      (info.bucket === "CATCHER" && hasOwnHand && !isLateStreetHeavyBet && potOdds <= 0.35 && roll < 0.42 + heroAllInRate * 0.15 + styleMods.callBoost + posMod)
+      effStrength >= potOdds + 0.12 + multiwayPenalty - styleMods.callBoost - shortCallBonus ||
+      (info.bucket === "CATCHER" && hasOwnHand && !isLateStreetHeavyBet && potOdds <= (isMultiway ? 0.25 : 0.35) && roll < Math.max(0.05, 0.42 - lateRaisePenalty + heroAllInRate * 0.15 + styleMods.callBoost + posMod))
     ) {
       return { type: "call" };
     }
@@ -1090,14 +1137,21 @@
     const toCall = Math.max(0, G.currentBet - me.streetBet);
     syncSlider();
     const checkCallBtn = document.getElementById("btn-check-call");
+    document.getElementById("btn-fold").innerHTML = `폴드<span class="key-inline">A</span>`;
     document.getElementById("btn-fold").disabled = !canAct;
     checkCallBtn.disabled = !canAct;
-    checkCallBtn.innerHTML = `${toCall === 0 ? "체크" : `콜 ${Math.min(me.stack, toCall)}`}<span class="key-inline">s</span>`;
+    checkCallBtn.innerHTML = `${toCall === 0 ? "체크" : `콜 ${Math.min(me.stack, toCall)}`}<span class="key-inline">S</span>`;
     checkCallBtn.className = toCall === 0 ? "check-btn" : "call-btn";
     const betRaiseBtn = document.getElementById("btn-bet-raise");
     betRaiseBtn.disabled = !canAct || me.stack <= toCall;
-    betRaiseBtn.innerHTML = `${G.currentBet === 0 ? "베팅" : "레이즈"}<span class="key-inline">d</span>`;
-    document.getElementById("btn-all-in").disabled = !canAct || me.stack <= 0;
+    betRaiseBtn.innerHTML = `${G.currentBet === 0 ? "베팅" : "레이즈"}<span class="key-inline">D</span>`;
+    const allInBtn = document.getElementById("btn-all-in");
+    allInBtn.innerHTML = `올인<span class="key-inline">F</span>`;
+    allInBtn.disabled = !canAct || me.stack <= 0;
+    const decBtn = document.getElementById("btn-bet-dec");
+    const incBtn = document.getElementById("btn-bet-inc");
+    if (decBtn) decBtn.disabled = !canAct || me.stack <= toCall;
+    if (incBtn) incBtn.disabled = !canAct || me.stack <= toCall;
   }
 
   function applySavedState(saved) {
@@ -1208,11 +1262,37 @@
     betVal.textContent = target.toLocaleString();
   }
 
+  function ensureSliderStepButtons() {
+    const slider = document.getElementById("bet-slider");
+    if (!slider || !slider.parentElement) return;
+    if (!document.getElementById("btn-bet-dec")) {
+      const decBtn = document.createElement("button");
+      decBtn.type = "button";
+      decBtn.id = "btn-bet-dec";
+      decBtn.className = "preset-btn";
+      decBtn.title = "레이즈 감소 (E)";
+      decBtn.innerHTML = `-<span class="key-inline">E</span>`;
+      slider.parentElement.insertBefore(decBtn, slider);
+    }
+    if (!document.getElementById("btn-bet-inc")) {
+      const incBtn = document.createElement("button");
+      incBtn.type = "button";
+      incBtn.id = "btn-bet-inc";
+      incBtn.className = "preset-btn";
+      incBtn.title = "레이즈 증가 (R)";
+      incBtn.innerHTML = `+<span class="key-inline">R</span>`;
+      slider.parentElement.insertBefore(incBtn, slider.nextSibling);
+    }
+  }
+
   function bindHoldemEvents() {
     if (hub.pageType !== "holdem") return;
+    ensureSliderStepButtons();
     document.querySelectorAll("[data-preset]").forEach((btn) => {
       btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
     });
+    document.getElementById("btn-bet-dec")?.addEventListener("click", () => adjustSliderByStep(-1));
+    document.getElementById("btn-bet-inc")?.addEventListener("click", () => adjustSliderByStep(1));
     document.getElementById("bet-slider")?.addEventListener("input", (e) => {
       document.getElementById("bet-val").textContent = Number(e.target.value).toLocaleString();
     });
