@@ -846,8 +846,8 @@
       const raiseCnt = G.streetRaiseCount || 0;
       const bbCapTarget =
         raiseCnt === 0 ? G.bb * 4.5 :
-        raiseCnt === 1 ? G.bb * 12 :
-        G.bb * 26;
+        raiseCnt === 1 ? G.bb * 9 :
+        G.bb * 20;
       const capped = Math.min(rawTarget, bbCapTarget, maxStackTarget);
       return Math.max(minTarget, Math.round(capped));
     }
@@ -858,7 +858,7 @@
     const capped = Math.min(rawTarget, potCapTarget, bbCapTarget, maxStackTarget);
     return Math.max(minTarget, Math.round(capped));
   }
-
+  
   function decideGtoAction(p, info, toCall, pot, heroAllInRate) {
     const roll = Math.random();
     const styleMods = getAdaptiveBotStyleMods(p);
@@ -905,13 +905,14 @@
       }
 
       if (raiseCnt === 1 && toCall > 0 && toCall < p.stack * 0.8) {
+        const canLightThreeBet = info.bucket === "DRAW" && info.hasBlocker && !isEarlyLevel && bbLeft >= 12;
         const threeBetProb =
           info.bucket === "MONSTER" ? 0.72 + styleMods.aggro :
           info.bucket === "STRONG" ? 0.34 + styleMods.aggro + Math.max(0, posMod) :
-          (info.bucket === "DRAW" && info.hasBlocker && !isEarlyLevel) ? 0.14 + styleMods.bluffBoost : 0;
+          canLightThreeBet ? 0.12 + styleMods.bluffBoost : 0;
 
         if (threeBetProb > 0 && roll < Math.min(0.90, Math.max(0, threeBetProb))) {
-          const raw3Bet = Math.round(G.currentBet * (inPosition ? 3.0 : 3.6));
+          const raw3Bet = Math.round(G.currentBet * (inPosition ? 2.6 : 3.0));
           return { type: "raise", target: clampRaiseTarget(p, raw3Bet, pot) };
         }
         if (info.bucket === "AIR" && roll < 0.78) return { type: "fold" };
@@ -926,7 +927,7 @@
 
         if (fourBetProb > 0 && roll < Math.min(0.85, Math.max(0, fourBetProb))) {
           if (bbLeft <= 22 && info.bucket === "MONSTER") return { type: "raise", target: p.streetBet + p.stack };
-          const raw4Bet = Math.round(G.currentBet * 2.3);
+          const raw4Bet = Math.round(G.currentBet * 2.1);
           return { type: "raise", target: clampRaiseTarget(p, raw4Bet, pot) };
         }
         if (info.bucket === "MONSTER") return { type: "call" };
