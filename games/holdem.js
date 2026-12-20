@@ -39,6 +39,14 @@
 
   const seatCssClass = ["seat-0", "seat-1", "seat-2", "seat-3", "seat-4", "seat-5", "seat-6", "seat-7", "seat-8"];
   const BOT_STATS_CACHE = new Map();
+  let aiTimerId = null;
+
+  function clearAiTimer() {
+    if (aiTimerId !== null) {
+      clearTimeout(aiTimerId);
+      aiTimerId = null;
+    }
+  }
 
   const G = {
     matchId: "",
@@ -342,6 +350,7 @@
 
   async function settleMatch(forfeitHero = false) {
     if (G.matchSettled) return;
+    clearAiTimer();
     G.matchSettled = true;
     G.matchOver = true;
     G.handOver = true;
@@ -421,6 +430,7 @@
   }
 
   function resetMatch(shouldPersist = true) {
+    clearAiTimer();
     G.openingToken += 1;
     G.openingAnimating = false;
     G.matchId = `hm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -439,6 +449,7 @@
   }
 
   function runOpeningBlindsSequence(sbIdx, bbIdx, token, shouldPersist) {
+    clearAiTimer();
     G.openingAnimating = true;
     G.toAct = -1;
     const handsLeft = HANDS_PER_LEVEL - ((G.handNum - 1) % HANDS_PER_LEVEL);
@@ -584,6 +595,7 @@
   }
 
   function queueNextStreetWithGrace(isAllInRunout) {
+    clearAiTimer();
     G.transitioning = true; G.toAct = -1;
     G.status = `${G.street} 종료 · 다음 단계 이동 중`;
     render();
@@ -641,6 +653,7 @@
   }
 
   function finishByFold(winnerId) {
+    clearAiTimer();
     G.handOver = true; G.street = "SHOWDOWN"; G.updatedAt = Date.now();
     const w = G.players[winnerId];
     w.stack += G.pot; w.wonAmount = G.pot;
@@ -653,6 +666,7 @@
   }
 
   function doShowdown() {
+    clearAiTimer();
     G.handOver = true; G.street = "SHOWDOWN"; G.updatedAt = Date.now();
     const pots = computeSidePots();
     G.sidePots = pots;
@@ -904,28 +918,53 @@
         pos === "BTN" ? 0.35 : 0.38;
       const openFloor = isShortHanded ? minOpenStrength - 0.06 : minOpenStrength;
 
-      if (raiseCnt === 0 && toCall > 0) {
-        const stackRatio = toCall / Math.max(1, p.stack);
-        if (!isShortStack && stackRatio >= 0.35) {
-          if (info.bucket === "AIR") return { type: "fold" };
-          if (info.bucket === "DRAW" && effStrength < 0.56) return { type: "fold" };
-          if (info.bucket === "CATCHER" && effStrength < 0.62) return { type: "fold" };
-          if (stackRatio >= 0.75 && info.bucket !== "MONSTER" && effStrength < 0.68) {
-            return { type: "fold" };
+      if (raiseCnt === 0) {
+        if (toCall > 0) {
+          const stackRatio = toCall / Math.max(1, p.stack);
+          if (!isShortStack && stackRatio >= 0.35) {
+            if (info.bucket === "AIR") return { type: "fold" };
+            if (info.bucket === "DRAW" && effStrength < 0.56) return { type: "fold" };
+            if (info.bucket === "CATCHER" && effStrength < 0.62) return { type: "fold" };
+            if (stackRatio >= 0.75 && info.bucket !== "MONSTER" && effStrength < 0.68) {
+              return { type: "fold" };
+            }
+          }
+          if (toCall < p.stack * 0.8) {
+            const callBb = toCall / Math.max(1, G.bb);
+            const callFloor = callBb >= 12 ? 0.68 : (callBb >= 6 ? 0.52 : 0.34);
+            if (info.bucket === "AIR" && callBb >= 5 && roll < 0.65) return { type: "fold" };
+            if (effStrength < callFloor && roll < (callBb >= 6 ? 0.55 : 0.32)) return { type: "fold" };
           }
         }
-      }
-      
-      if (raiseCnt === 0) {
-        if (toCall === 0 && !isShortStack && info.bucket !== "MONSTER" && info.bucket !== "STRONG") {
-          const openFoldProb = (pos === "SB" || isHeadsUp) ? 0.20 : 0.48;
-          if (effStrength < openFloor && roll < openFoldProb) return { type: "fold" };
-        }
-        if (toCall > 0 && toCall < p.stack * 0.8) {
-          const callBb = toCall / Math.max(1, G.bb);
-          const callFloor = callBb >= 12 ? 0.68 : (callBb >= 6 ? 0.52 : 0.34);
-          if (info.bucket === "AIR" && callBb >= 5 && roll < 0.65) return { type: "fold" };
-          if (effStrength < callFloor && roll < (callBb >= 6 ? 0.55 : 0.32)) return { type: "fold" };
+
+        if (toCall === 0) {
+          if (isShortStack) {
+            const pushThreshold = isHeadsUp ? 0.44 : bbLeft <= 6 ? 0.42 : bbLeft <= 9 ? 0.50 : 0.56;
+            const pushProb = bbLeft <= 6 ? 1.0 : bbLeft <= 9 ? 0.75 : 0.45;
+            const canPush =
+              info.bucket === "MONSTER" ||
+              info.bucket === "STRONG" ||
+              (effStrength >= pushThreshold && (info.bucket === "CATCHER" || info.bucket === "DRAW"));
+            if (canPush && roll < pushProb) {
+              return { type: "raise", target: p.streetBet + p.stack };
+            }
+          }
+
+          if (info.bucket === "MONSTER" || info.bucket === "STRONG") {
+            return { type: "raise", target: clampRaiseTarget(p, getPreflopOpenTarget(p), pot) };
+          }
+
+          const baseOpenProb =
+            info.bucket === "CATCHER" ? (isShortHanded ? 0.78 : 0.62) :
+            info.bucket === "DRAW" ? (isShortHanded ? 0.65 : 0.46) :
+            0.0;
+          const posOpenProb = Math.min(0.92, Math.max(0, baseOpenProb + styleMods.aggro + posMod));
+          if (effStrength >= openFloor && roll < posOpenProb) {
+            return { type: "raise", target: clampRaiseTarget(p, getPreflopOpenTarget(p), pot) };
+          }
+
+          if (pos === "SB" && effStrength >= 0.36 && roll < 0.25) return { type: "call" };
+          return { type: "fold" };
         }
       }
 
@@ -973,39 +1012,6 @@
     }
 
     if (toCall === 0) {
-      if (isShortStack && G.street === "PREFLOP" && raiseCnt === 0) {
-        const pushThreshold =
-          isHeadsUp ? 0.44 :
-          bbLeft <= 6 ? 0.42 :
-          bbLeft <= 9 ? 0.50 : 0.56;
-        const pushProb =
-          bbLeft <= 6 ? 1.0 :
-          bbLeft <= 9 ? 0.75 : 0.45;
-        const canPush =
-          info.bucket === "MONSTER" ||
-          info.bucket === "STRONG" ||
-          (effStrength >= pushThreshold && (info.bucket === "CATCHER" || info.bucket === "DRAW"));
-        if (canPush && roll < pushProb) {
-          return { type: "raise", target: p.streetBet + p.stack };
-        }
-      }
-
-      if (G.street === "PREFLOP" && raiseCnt === 0) {
-        if (info.bucket === "MONSTER" || info.bucket === "STRONG") {
-          return { type: "raise", target: clampRaiseTarget(p, getPreflopOpenTarget(p), pot) };
-        }
-        const openChance =
-          info.bucket === "CATCHER" ? (isShortHanded ? 0.75 : 0.58) + Math.max(0, posMod) :
-          info.bucket === "DRAW" ? (isShortHanded ? 0.62 : 0.42) + styleMods.aggro + Math.max(0, posMod) :
-          0;
-        if (openChance > 0 && roll < Math.min(0.92, openChance)) {
-          return { type: "raise", target: clampRaiseTarget(p, getPreflopOpenTarget(p), pot) };
-        }
-        // SB만 제한적 림프 허용, 나머지는 폴드 위주
-        if (pos === "SB" && effStrength >= 0.36 && roll < 0.35) return { type: "call" };
-        return { type: "fold" };
-      }
-
       const checkMonsterProb = isShortHanded ? (isHeadsUp ? 0.14 : 0.22) : (isMegaStack ? 0.55 : 0.36);
       const checkStrongProb = isShortHanded ? (isHeadsUp ? 0.24 : 0.35) : (isMegaStack ? 0.70 : 0.52);
 
@@ -1112,6 +1118,7 @@
     const hero = G.players[0];
     if (!hero || hero.stack > 0) return;
 
+    clearAiTimer();
     G.openingToken += 1;
     G.openingAnimating = false;
     G.transitioning = false;
@@ -1264,12 +1271,16 @@
   }
 
   function scheduleAiIfNeeded() {
+    clearAiTimer();
     if (hub.pageType !== "holdem" || G.handOver || G.transitioning || G.openingAnimating || G.toAct <= 0) return;
     const token = G.openingToken;
-    setTimeout(() => {
-      if (hub.pageType !== "holdem" || G.handOver || G.transitioning || G.openingAnimating || G.toAct <= 0) return;
+    const actorId = G.toAct;
+    aiTimerId = setTimeout(() => {
+      aiTimerId = null;
+      if (hub.pageType !== "holdem" || G.handOver || G.transitioning || G.openingAnimating || G.toAct !== actorId) return;
       if (token !== G.openingToken) return;
       const p = G.players[G.toAct];
+      if (!p || p.folded || p.allIn) return;
       const toCall = Math.max(0, G.currentBet - p.streetBet);
       const heroAllInRate = G.handNum > 0 ? (G.heroAllInCount / G.handNum) : 0;
       const info = classifyHandBucket(p.hole, G.board);
@@ -1409,6 +1420,7 @@
 
   function applySavedState(saved) {
     if (saved && Array.isArray(saved.players) && saved.players.length === 9 && !saved.matchOver && saved.handNum > 0) {
+      clearAiTimer();
       G.openingToken += 1;
       G.openingAnimating = false;
       G.matchId = saved.matchId || "";
