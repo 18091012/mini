@@ -923,14 +923,12 @@
       const openFloor = isShortHanded ? minOpenStrength - 0.06 : minOpenStrength;
 
       if (raiseCnt === 0) {
-        const isUnopened = toCall > 0 && toCall <= G.bb; // 아직 아무도 레이즈 안 한 상태 (BB 20만 있음)
+        const isUnopened = toCall > 0 && toCall <= G.bb;
 
-        // 1) BB의 공짜 체크
         if (toCall === 0) {
           return { type: "call" };
         }
 
-        // 2) 미오픈(림프/폴드/오픈 레이즈) 구간: 여기서 실제로 레이즈가 나와야 함
         if (isUnopened) {
           if (isShortStack) {
             const pushThreshold = isHeadsUp ? 0.30 : bbLeft <= 6 ? 0.42 : bbLeft <= 9 ? 0.50 : 0.56;
@@ -962,7 +960,6 @@
           return { type: "fold" };
         }
 
-        // 3) 이미 누군가 크게 낸 상태 (toCall > G.bb)
         const stackRatio = toCall / Math.max(1, p.stack);
         if (!isShortStack && stackRatio >= 0.35) {
           if (info.bucket === "AIR") return { type: "fold" };
@@ -1033,7 +1030,6 @@
     }
 
     if (toCall === 0) {
-      // 3웨이·헤즈업에서는 체크-레이즈 트랩용 체크 비중을 늘리고 무지성 스탭을 줄임
       const checkMonsterProb = isShortHanded ? (isHeadsUp ? 0.28 : 0.34) : (isMegaStack ? 0.55 : 0.36);
       const checkStrongProb = isShortHanded ? (isHeadsUp ? 0.36 : 0.42) : (isMegaStack ? 0.70 : 0.52);
 
@@ -1102,7 +1098,6 @@
       return { type: "raise", target: p.streetBet + p.stack };
     }
 
-    // 체크-레이즈 트랩: 포스트플랍에서 먼저 체크한 뒤 베팅을 맞았을 때 되받아 레이즈
     const isCheckRaiseSpot = G.street !== "PREFLOP" && p.acted && p.actionType === "check" && raiseCnt < 3 && p.stack > toCall * 1.8;
     if (isCheckRaiseSpot && hasOwnHand) {
       const checkRaiseProb =
@@ -1597,9 +1592,205 @@
     }
   }
 
+  function ensureHandRankingsUi() {
+    if (hub.pageType !== "holdem") return;
+
+    if (!document.getElementById("holdem-rankings-style")) {
+      const style = document.createElement("style");
+      style.id = "holdem-rankings-style";
+      style.textContent = `
+        #btn-hand-rankings {
+          position: fixed;
+          top: 12px;
+          right: 12px;
+          z-index: 40;
+          padding: 6px 10px;
+          border-radius: 8px;
+          border: 1px solid rgba(250, 204, 21, 0.45);
+          background: rgba(17, 24, 39, 0.88);
+          color: #fde047;
+          font-size: 12px;
+          font-weight: 800;
+          cursor: pointer;
+          backdrop-filter: blur(4px);
+        }
+        #btn-hand-rankings:hover {
+          background: rgba(31, 41, 55, 0.96);
+        }
+        #modal-hand-rankings {
+          position: fixed;
+          inset: 0;
+          z-index: 60;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: rgba(0, 0, 0, 0.65);
+          padding: 16px;
+        }
+        #modal-hand-rankings.hidden {
+          display: none;
+        }
+        .hr-card {
+          width: 100%;
+          max-width: 380px;
+          max-height: 85vh;
+          overflow-y: auto;
+          background: #111827;
+          border: 1px solid #374151;
+          border-radius: 14px;
+          padding: 16px;
+          color: #f3f4f6;
+          box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+        }
+        .hr-head {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 12px;
+        }
+        .hr-title {
+          font-size: 15px;
+          font-weight: 900;
+          color: #facc15;
+        }
+        .hr-close {
+          background: #1f2937;
+          color: #e5e7eb;
+          border: 1px solid #374151;
+          border-radius: 6px;
+          padding: 3px 8px;
+          font-size: 12px;
+          cursor: pointer;
+        }
+        .hr-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 8px;
+          padding: 7px 0;
+          border-bottom: 1px solid #1f2937;
+          font-size: 12px;
+        }
+        .hr-row:last-child {
+          border-bottom: none;
+        }
+        .hr-name {
+          font-weight: 800;
+          color: #fff;
+          white-space: nowrap;
+        }
+        .hr-rank {
+          color: #9ca3af;
+          font-size: 11px;
+          margin-right: 4px;
+        }
+        .hr-desc {
+          color: #d1d5db;
+          font-size: 11px;
+          text-align: right;
+        }
+        .hr-ex {
+          color: #fde047;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 11px;
+          margin-top: 2px;
+          text-align: right;
+        }
+        .hr-red { color: #f87171; }
+      `;
+      document.head.appendChild(style);
+    }
+
+    if (!document.getElementById("btn-hand-rankings")) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "btn-hand-rankings";
+      btn.title = "족보 보기 (H)";
+      btn.innerHTML = `족보<span class="key-inline">H</span>`;
+      document.body.appendChild(btn);
+    }
+
+    if (!document.getElementById("modal-hand-rankings")) {
+      const modal = document.createElement("div");
+      modal.id = "modal-hand-rankings";
+      modal.className = "hidden";
+      modal.innerHTML = `
+        <div class="hr-card" role="dialog" aria-modal="true" aria-label="포커 족보">
+          <div class="hr-head">
+            <div class="hr-title">텍사스홀덤 족보 (높은 순)</div>
+            <button type="button" class="hr-close" id="btn-close-hand-rankings">닫기</button>
+          </div>
+          <div class="hr-list">
+            <div class="hr-row">
+              <div class="hr-name"><span class="hr-rank">1.</span>로티플</div>
+              <div><div class="hr-desc">같은 무늬 A·K·Q·J·10</div><div class="hr-ex">A♠ K♠ Q♠ J♠ 10♠</div></div>
+            </div>
+            <div class="hr-row">
+              <div class="hr-name"><span class="hr-rank">2.</span>스티플</div>
+              <div><div class="hr-desc">같은 무늬 연속 5장</div><div class="hr-ex"><span class="hr-red">9♥ 8♥ 7♥ 6♥ 5♥</span></div></div>
+            </div>
+            <div class="hr-row">
+              <div class="hr-name"><span class="hr-rank">3.</span>포카드</div>
+              <div><div class="hr-desc">같은 숫자 4장</div><div class="hr-ex">Q♠ <span class="hr-red">Q♥ Q♦</span> Q♣ 7♠</div></div>
+            </div>
+            <div class="hr-row">
+              <div class="hr-name"><span class="hr-rank">4.</span>풀하우스</div>
+              <div><div class="hr-desc">트리플 + 원페어</div><div class="hr-ex">J♠ <span class="hr-red">J♥</span> J♣ <span class="hr-red">4♦</span> 4♠</div></div>
+            </div>
+            <div class="hr-row">
+              <div class="hr-name"><span class="hr-rank">5.</span>플러시</div>
+              <div><div class="hr-desc">무늬가 같은 5장</div><div class="hr-ex"><span class="hr-red">K♦ J♦ 9♦ 6♦ 2♦</span></div></div>
+            </div>
+            <div class="hr-row">
+              <div class="hr-name"><span class="hr-rank">6.</span>스트레이트</div>
+              <div><div class="hr-desc">연속된 숫자 5장 (A~5 가능)</div><div class="hr-ex">10♠ <span class="hr-red">9♥</span> 8♣ <span class="hr-red">7♦</span> 6♠</div></div>
+            </div>
+            <div class="hr-row">
+              <div class="hr-name"><span class="hr-rank">7.</span>트리플</div>
+              <div><div class="hr-desc">같은 숫자 3장</div><div class="hr-ex">8♠ <span class="hr-red">8♥</span> 8♣ K♠ <span class="hr-red">3♦</span></div></div>
+            </div>
+            <div class="hr-row">
+              <div class="hr-name"><span class="hr-rank">8.</span>투페어</div>
+              <div><div class="hr-desc">같은 숫자 2장 × 2쌍</div><div class="hr-ex">A♠ <span class="hr-red">A♦</span> 5♣ <span class="hr-red">5♥</span> 9♠</div></div>
+            </div>
+            <div class="hr-row">
+              <div class="hr-name"><span class="hr-rank">9.</span>원페어</div>
+              <div><div class="hr-desc">같은 숫자 2장</div><div class="hr-ex">10♠ <span class="hr-red">10♥</span> K♣ <span class="hr-red">7♦</span> 2♠</div></div>
+            </div>
+            <div class="hr-row">
+              <div class="hr-name"><span class="hr-rank">10.</span>하이카드</div>
+              <div><div class="hr-desc">위 족보에 해당 없을 때 (높은 카드 순)</div><div class="hr-ex">A♣ <span class="hr-red">Q♦</span> 9♠ <span class="hr-red">6♥</span> 3♣</div></div>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+    }
+
+    const modalEl = document.getElementById("modal-hand-rankings");
+    const openBtn = document.getElementById("btn-hand-rankings");
+    const closeBtn = document.getElementById("btn-close-hand-rankings");
+
+    if (openBtn && !openBtn.dataset.bound) {
+      openBtn.dataset.bound = "1";
+      openBtn.addEventListener("click", () => modalEl?.classList.remove("hidden"));
+    }
+    if (closeBtn && !closeBtn.dataset.bound) {
+      closeBtn.dataset.bound = "1";
+      closeBtn.addEventListener("click", () => modalEl?.classList.add("hidden"));
+    }
+    if (modalEl && !modalEl.dataset.bound) {
+      modalEl.dataset.bound = "1";
+      modalEl.addEventListener("click", (e) => {
+        if (e.target === modalEl) modalEl.classList.add("hidden");
+      });
+    }
+  }
+
   function bindHoldemEvents() {
     if (hub.pageType !== "holdem") return;
     ensureSliderStepButtons();
+    ensureHandRankingsUi();
     document.querySelectorAll("[data-preset]").forEach((btn) => {
       btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
     });
@@ -1621,12 +1812,22 @@
       const tag = document.activeElement?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
-      const modalOpen = ["modal-forfeit", "modal-help", "modal-stats", "modal-result"].some(
+      const key = e.key.toLowerCase();
+      if (key === "h") {
+        e.preventDefault();
+        document.getElementById("modal-hand-rankings")?.classList.toggle("hidden");
+        return;
+      }
+      if (key === "escape") {
+        document.getElementById("modal-hand-rankings")?.classList.add("hidden");
+        return;
+      }
+
+      const modalOpen = ["modal-forfeit", "modal-help", "modal-stats", "modal-result", "modal-hand-rankings"].some(
         (id) => !document.getElementById(id)?.classList.contains("hidden")
       );
       if (modalOpen) return;
 
-      const key = e.key.toLowerCase();
       const canAct = !G.handOver && !G.transitioning && !G.openingAnimating && G.toAct === 0;
       const nextBtn = document.getElementById("btn-next-hand");
       const canNext = G.handOver && nextBtn && nextBtn.style.display !== "none";
@@ -1773,7 +1974,7 @@
         html: `
           <p><strong>9인 텍사스홀덤:</strong> 최후의 1인이 남을 때까지 진행하며, <strong>10핸드마다 블라인드 업</strong>이 적용됩니다.</p>
           <p><strong>포인트 배점(참가비 -3 · 상금 지급):</strong> 1위 <strong>+11</strong> · 2위 +5 · 3위 +2 · 4~9위 -3</p>
-          <p><strong>단축키:</strong> 1~5 프리셋 · A 폴드 · S 체크/콜 · D 레이즈 · F 올인 · E/↓/- 감소 · R/↑/+ 증가 · N/Space 다음 핸드</p>
+          <p><strong>단축키:</strong> 1~5 프리셋 · A 폴드 · S 체크/콜 · D 레이즈 · F 올인 · E/↓/- 감소 · R/↑/+ 증가 · H 족보 · N/Space 다음 핸드</p>
           <p><strong>전체 랭킹 연동:</strong> 1위 우승만 전체 승수에 합산되며, 승률에는 포함되지 않습니다.</p>
         `
       };
