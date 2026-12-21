@@ -54,10 +54,10 @@
   function createDeck() {
     const deck = [];
     for (let m = 1; m <= 10; m++) {
-      const g = m === 1 || m === 3 || m === 8;
-      deck.push({ month: m, slot: "a", kind: g ? "광" : "열" });
-      const g10 = m === 10;
-      deck.push({ month: m, slot: "b", kind: g10 ? "광" : (m === 8 ? "피" : "띠") });
+      const aKind = (m === 1 || m === 3 || m === 8) ? "광" : "열";
+      const bKind = (m === 8) ? "피" : "띠";
+      deck.push({ month: m, slot: "a", kind: aKind });
+      deck.push({ month: m, slot: "b", kind: bKind });
     }
     for (let i = deck.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
