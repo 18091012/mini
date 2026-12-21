@@ -810,7 +810,7 @@
       if (!badge) return;
       const isPlaying = Boolean(saved && !saved.matchSettled && (saved.hasActed || (saved.handNum || 0) > 1));
       if (isPlaying) {
-        badge.textContent = `진행 중 (HAND ${saved.handNum})`;
+        badge.textContent = `진행 중 (핸드#${saved.handNum})`;
         badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-lime-500/25 text-lime-300 font-bold mb-1.5";
       } else {
         badge.textContent = "4인 · +3 / -1pt";
