@@ -1033,34 +1033,35 @@
     }
 
     if (toCall === 0) {
-      const checkMonsterProb = isShortHanded ? (isHeadsUp ? 0.14 : 0.22) : (isMegaStack ? 0.55 : 0.36);
-      const checkStrongProb = isShortHanded ? (isHeadsUp ? 0.24 : 0.35) : (isMegaStack ? 0.70 : 0.52);
+      // 3웨이·헤즈업에서는 체크-레이즈 트랩용 체크 비중을 늘리고 무지성 스탭을 줄임
+      const checkMonsterProb = isShortHanded ? (isHeadsUp ? 0.28 : 0.34) : (isMegaStack ? 0.55 : 0.36);
+      const checkStrongProb = isShortHanded ? (isHeadsUp ? 0.36 : 0.42) : (isMegaStack ? 0.70 : 0.52);
 
       if (info.bucket === "MONSTER" && roll < checkMonsterProb) return { type: "call" };
       if (info.bucket === "STRONG" && roll < checkStrongProb - styleMods.aggro - posMod) return { type: "call" };
 
-      if (info.bucket === "DRAW" && !isEarlyLevel && roll < Math.max(0.10, (isShortHanded ? 0.34 : 0.22) + styleMods.aggro + posMod)) {
-        const sizeMult = isShortHanded ? 0.60 : 0.50;
+      if (info.bucket === "DRAW" && !isEarlyLevel && roll < Math.max(0.08, (isShortHanded ? 0.24 : 0.20) + styleMods.aggro + posMod)) {
+        const sizeMult = 0.50;
         const rawTarget = p.streetBet + Math.max(G.bb, Math.round(pot * sizeMult));
         return { type: "raise", target: clampRaiseTarget(p, rawTarget, pot) };
       }
-      if (!isMultiway && hasOwnHand && roll < Math.max(0.04, (isShortHanded ? 0.18 : 0.08) + styleMods.bluffBoost + Math.max(0, posMod)) && (info.hasBlocker || isShortHanded)) {
-        const sizeMult = isShortHanded ? 0.65 : 0.55;
+      if (!isMultiway && hasOwnHand && roll < Math.max(0.04, (isShortHanded ? 0.14 : 0.08) + styleMods.bluffBoost + Math.max(0, posMod)) && (info.hasBlocker || isShortHanded)) {
+        const sizeMult = 0.55;
         const rawTarget = p.streetBet + Math.max(G.bb, Math.round(pot * sizeMult));
         return { type: "raise", target: clampRaiseTarget(p, rawTarget, pot) };
       }
       if ((info.bucket === "MONSTER" || info.bucket === "STRONG") && hasOwnHand) {
         const mult = isShortHanded
-          ? (roll < 0.5 ? 0.55 : 0.75)
+          ? (roll < 0.5 ? 0.45 : 0.65)
           : (isMegaStack ? 0.38 : (isBigStack ? 0.48 : (roll < 0.5 ? 0.45 : 0.68)));
-        const capRatio = isShortHanded ? 0.45 : (isMegaStack ? 0.22 : 0.35);
+        const capRatio = isShortHanded ? 0.40 : (isMegaStack ? 0.22 : 0.35);
         const capTarget = (isBigStack && !isShortHanded)
           ? Math.min(p.streetBet + p.stack, p.streetBet + Math.round(p.stack * capRatio))
           : p.streetBet + Math.max(G.bb, Math.round(pot * mult));
         return { type: "raise", target: clampRaiseTarget(p, capTarget, pot) };
       }
-      if (isShortHanded && roll < (isHeadsUp ? 0.38 : 0.22)) {
-        const rawTarget = p.streetBet + Math.max(G.bb * 2, Math.round(pot * 0.5));
+      if (isShortHanded && info.bucket !== "AIR" && roll < (isHeadsUp ? 0.18 : 0.12)) {
+        const rawTarget = p.streetBet + Math.max(G.bb * 2, Math.round(pot * 0.45));
         return { type: "raise", target: clampRaiseTarget(p, rawTarget, pot) };
       }
       return { type: "call" };
@@ -1101,6 +1102,22 @@
       return { type: "raise", target: p.streetBet + p.stack };
     }
 
+    // 체크-레이즈 트랩: 포스트플랍에서 먼저 체크한 뒤 베팅을 맞았을 때 되받아 레이즈
+    const isCheckRaiseSpot = G.street !== "PREFLOP" && p.acted && p.actionType === "check" && raiseCnt < 3 && p.stack > toCall * 1.8;
+    if (isCheckRaiseSpot && hasOwnHand) {
+      const checkRaiseProb =
+        info.bucket === "MONSTER" ? (isShortHanded ? 0.58 : 0.42) :
+        info.bucket === "STRONG" ? (isShortHanded ? 0.34 : 0.22) :
+        (info.bucket === "DRAW" && G.street !== "RIVER" && !isEarlyLevel) ? (isShortHanded ? 0.22 : 0.14) :
+        0;
+      if (checkRaiseProb > 0 && roll < Math.min(0.80, checkRaiseProb + Math.max(0, styleMods.aggro))) {
+        const xrSizeMult = isShortHanded ? 0.78 : 0.68;
+        const desiredXr = G.currentBet + Math.max(G.minRaise, Math.round(pot * xrSizeMult));
+        const xrTarget = clampRaiseTarget(p, desiredXr, pot);
+        if (xrTarget > G.currentBet) return { type: "raise", target: xrTarget };
+      }
+    }
+
     if ((info.bucket === "MONSTER" || (info.bucket === "DRAW" && info.hasBlocker && !isEarlyLevel)) && hasOwnHand && p.stack > toCall * 2.5 && raiseCnt < 3 && roll < Math.max(0.08, (isShortHanded ? 0.26 : 0.18) + styleMods.aggro + posMod)) {
       const desired = G.currentBet + Math.max(G.minRaise, Math.round(pot * (isShortHanded ? 0.72 : (isMegaStack ? 0.42 : (isBigStack ? 0.55 : 0.65)))));
       const bigCap = p.streetBet + Math.round(p.stack * (isShortHanded ? 0.60 : (isMegaStack ? 0.28 : 0.40)));
@@ -1122,12 +1139,14 @@
     }
 
     const isLateStreet = G.street === "TURN" || G.street === "RIVER";
-    const multiwayPenalty = isMultiway ? 0.08 : 0;
-    const lateRaisePenalty = isLateStreet && toCall < pot * 0.25 && info.bucket === "CATCHER" ? 0.22 : 0;
+    const multiwayPenalty = isMultiway ? (isShortHanded ? 0.02 : 0.08) : 0;
+    const shortHandedCallRelief = isShortHanded ? 0.08 : 0;
+    const lateRaisePenalty = isLateStreet && toCall < pot * 0.25 && info.bucket === "CATCHER" ? 0.14 : 0;
 
     if (
-      effStrength >= potOdds + 0.12 + multiwayPenalty - styleMods.callBoost - shortCallBonus ||
-      (info.bucket === "CATCHER" && hasOwnHand && !isLateStreetHeavyBet && potOdds <= (isMultiway ? 0.25 : 0.35) && roll < Math.max(0.05, 0.42 - lateRaisePenalty + heroAllInRate * 0.15 + styleMods.callBoost + posMod))
+      effStrength >= potOdds + 0.08 + multiwayPenalty - styleMods.callBoost - shortCallBonus - shortHandedCallRelief ||
+      (info.bucket === "DRAW" && isShortHanded && !isLateStreetHeavyBet && potOdds <= 0.36 && roll < 0.45) ||
+      (info.bucket === "CATCHER" && hasOwnHand && !isLateStreetHeavyBet && potOdds <= (isMultiway ? 0.34 : 0.42) && roll < Math.max(0.12, 0.56 - lateRaisePenalty + heroAllInRate * 0.15 + styleMods.callBoost + posMod))
     ) {
       return { type: "call" };
     }
