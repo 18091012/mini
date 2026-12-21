@@ -9,7 +9,7 @@
   const PAGE_TYPE = document.body?.dataset?.page || "lobby";
   const gameModules = {};
 
-  const POINT_GAME_TYPES = new Set(["holdem", "seotda"]);
+  const POINT_GAME_TYPES = new Set(["holdem", "seotda", "roulette"]);
   const HOLDEM_POINTS_MAP = { 1: 11, 2: 5, 3: 2, 4: -3, 5: -3, 6: -3, 7: -3, 8: -3, 9: -3 };
   const SEOTDA_POINTS_MAP = { 1: 3, 2: -1, 3: -1, 4: -1 };
   const HOLDEM_HAND_FALLBACK_RANK = {
@@ -143,10 +143,19 @@
         { id: "winrate", label: "우승률 순" }
       ],
       matchFilter: () => true
+    },
+    roulette: {
+      title: "룰렛",
+      filters: [{ id: "all", label: "유러피언" }],
+      sorts: [
+        { id: "points", label: "포인트 순" },
+        { id: "high_odds", label: "고배당 순" }
+      ],
+      matchFilter: () => true
     }
   };
 
-  const BUNDLE_KEYS = ["word", "sudoku", "baseball", "nonogram", "crowns", "numberlink", "holdem", "seotda"];
+  const BUNDLE_KEYS = ["word", "sudoku", "baseball", "nonogram", "crowns", "numberlink", "holdem", "seotda", "roulette"];
 
   const hubState = {
     currentUser: null,
@@ -162,7 +171,8 @@
       crowns: null,
       numberlink: null,
       holdem: null,
-      seotda: null
+      seotda: null,
+      roulette: null
     },
     selectedStatsGame: PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE,
     activeStatsSubTab: "my",
@@ -173,6 +183,26 @@
   function setText(id, val) {
     const el = document.getElementById(id);
     if (el) el.textContent = val;
+  }
+
+  function parseRouletteMeta(raw) {
+    const out = { delta: 0, maxOdds: 0, num: null };
+    if (!raw || typeof raw !== "string") return out;
+    for (const part of raw.split("|")) {
+      const [k, v] = part.split(":");
+      if (k === "delta") out.delta = Number(v) || 0;
+      else if (k === "maxOdds") out.maxOdds = Number(v) || 0;
+      else if (k === "num") out.num = Number.isNaN(Number(v)) ? null : Number(v);
+    }
+    return out;
+  }
+
+  function getRecordPoints(r) {
+    const gTypeRow = r.game_type || "word";
+    if (gTypeRow === "holdem") return HOLDEM_POINTS_MAP[Number(r.placement)] ?? 0;
+    if (gTypeRow === "seotda") return SEOTDA_POINTS_MAP[Number(r.placement)] ?? -1;
+    if (gTypeRow === "roulette") return parseRouletteMeta(r.target_word).delta;
+    return 0;
   }
 
   function getStorageKey(prefix, userId) {
@@ -330,7 +360,8 @@
       crowns: gameModules.crowns?.getSnapshot ? gameModules.crowns.getSnapshot() : hubState.activeBundle.crowns,
       numberlink: gameModules.numberlink?.getSnapshot ? gameModules.numberlink.getSnapshot() : hubState.activeBundle.numberlink,
       holdem: gameModules.holdem?.getSnapshot ? gameModules.holdem.getSnapshot() : hubState.activeBundle.holdem,
-      seotda: gameModules.seotda?.getSnapshot ? gameModules.seotda.getSnapshot() : hubState.activeBundle.seotda
+      seotda: gameModules.seotda?.getSnapshot ? gameModules.seotda.getSnapshot() : hubState.activeBundle.seotda,
+      roulette: gameModules.roulette?.getSnapshot ? gameModules.roulette.getSnapshot() : hubState.activeBundle.roulette
     };
 
     BUNDLE_KEYS.forEach((k) => {
@@ -461,7 +492,8 @@
       crowns: chosen?.crowns || null,
       numberlink: chosen?.numberlink || null,
       holdem: chosen?.holdem || null,
-      seotda: chosen?.seotda || null
+      seotda: chosen?.seotda || null,
+      roulette: chosen?.roulette || null
     };
 
     Object.entries(gameModules).forEach(([gType, mod]) => {
@@ -528,7 +560,8 @@
       { id: "crowns", label: "크라운즈" },
       { id: "numberlink", label: "넘버링크" },
       { id: "holdem", label: "텍사스홀덤" },
-      { id: "seotda", label: "섯다" }
+      { id: "seotda", label: "섯다" },
+      { id: "roulette", label: "룰렛" }
     ];
 
     tabsWrap.className = "grid grid-cols-3 sm:grid-cols-5 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[10px] sm:text-xs font-extrabold";
@@ -555,6 +588,7 @@
         <p><strong>넘버링크:</strong> 같은 번호/색 양끝을 선으로 잇고 보드의 모든 칸을 빈칸 없이 채우는 퍼즐입니다.</p>
         <p><strong>텍사스홀덤:</strong> 9-Max GTO 봇 대전이며, 0점 시작 포인트 합산과 봇 글로벌 랭킹을 지원합니다.</p>
         <p><strong>섯다:</strong> 4인 봇 대전이며, 세션 종료 시 +3 / -1 포인트가 정산됩니다.</p>
+        <p><strong>룰렛:</strong> 1일 1스핀(KST) 유러피언 룰렛이며, 구역당 1pt 정산이 전체 포인트에 합산됩니다.</p>
         <p>홈으로 이동하면 진행 중인 판이 자동 저장되며, 새 게임이나 난이도/모드 변경 시에는 패배 경고 모달이 표시됩니다.</p>
       `;
     } else if (typeof gameModules[gameKey]?.getHelpContent === "function") {
@@ -676,6 +710,41 @@
 
     distWrap.classList.add("hidden");
     const records = getUserRecordsByType(gType);
+
+    if (gType === "roulette") {
+      const played = records.length;
+      const hits = records.filter((r) => Boolean(r.is_win)).length;
+      const hitRate = getWinRate(hits, played);
+      let points = 0;
+      let maxOdds = 0;
+      for (const r of records) {
+        const meta = parseRouletteMeta(r.target_word);
+        points += meta.delta;
+        if (meta.maxOdds > maxOdds) maxOdds = meta.maxOdds;
+      }
+
+      setText("stats-modal-title", "룰렛 전적 및 랭킹");
+      setText("stats-user-label", `${nickname} · 총 ${played}스핀 ${hits}적중`);
+      setText("st-wins", `${hits}회`);
+      setText("st-winrate", `${points >= 0 ? "+" : ""}${points}pt`);
+      setText("st-metric3-lbl", "최고배당");
+      setText("st-metric3", `${maxOdds}:1`);
+      setText("st-metric4-lbl", "총 스핀");
+      setText("st-metric4", `${played}회`);
+
+      subCards.className = "grid grid-cols-2 gap-2 mb-3 text-xs";
+      subCards.innerHTML = `
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+          <div class="font-black text-emerald-400 mb-1">적중률</div>
+          <div class="text-white font-bold">${hitRate}%</div>
+        </div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+          <div class="font-black text-amber-300 mb-1">누적 포인트</div>
+          <div class="text-white font-bold">${points >= 0 ? "+" : ""}${points}pt</div>
+        </div>
+      `;
+      return;
+    }
 
     if (gType === "seotda") {
       const played = records.length;
@@ -976,6 +1045,7 @@
     const nlRecs = records.filter((r) => r.game_type === "numberlink");
     const hRecs = records.filter((r) => r.game_type === "holdem");
     const sdRecs = records.filter((r) => r.game_type === "seotda");
+    const rlRecs = records.filter((r) => r.game_type === "roulette");
 
     const wWins = wRecs.filter((r) => Boolean(r.is_win)).length;
     const sWins = sRecs.filter((r) => Boolean(r.is_win)).length;
@@ -987,6 +1057,8 @@
     const hPts = hRecs.reduce((acc, r) => acc + (HOLDEM_POINTS_MAP[Number(r.placement)] ?? 0), 0);
     const sdWins = sdRecs.filter((r) => Boolean(r.is_win)).length;
     const sdPts = sdRecs.reduce((acc, r) => acc + (SEOTDA_POINTS_MAP[Number(r.placement)] ?? -1), 0);
+    const rlHits = rlRecs.filter((r) => Boolean(r.is_win)).length;
+    const rlPts = rlRecs.reduce((acc, r) => acc + parseRouletteMeta(r.target_word).delta, 0);
 
     setText("stats-modal-title", "전체 게임 전적 및 랭킹");
     setText("stats-user-label", `${nickname} · 전체 ${totalPlayed}전 ${totalWins}승`);
@@ -1034,9 +1106,15 @@
         <div class="text-white font-bold">${hWins}우승 / ${hRecs.length}전</div>
         <div class="text-[11px] text-zinc-400 mt-0.5">${hPts >= 0 ? "+" : ""}${hPts}pt</div>
       </button>
-      <button type="button" data-jump-game="seotda" class="jump-stat-card col-span-2 bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-lime-500/50 rounded-xl p-2 text-center transition">
-        <div class="font-black text-lime-300 mb-1">섯다 (승률 제외 · 1위 우승만 승수 합산)</div>
-        <div class="text-white font-bold">${sdWins}우승 / ${sdRecs.length}전 · ${sdPts >= 0 ? "+" : ""}${sdPts}pt</div>
+      <button type="button" data-jump-game="seotda" class="jump-stat-card bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-lime-500/50 rounded-xl p-2 text-center transition">
+        <div class="font-black text-lime-300 mb-1">섯다</div>
+        <div class="text-white font-bold">${sdWins}우승 / ${sdRecs.length}전</div>
+        <div class="text-[11px] text-zinc-400 mt-0.5">${sdPts >= 0 ? "+" : ""}${sdPts}pt</div>
+      </button>
+      <button type="button" data-jump-game="roulette" class="jump-stat-card bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-rose-500/50 rounded-xl p-2 text-center transition">
+        <div class="font-black text-rose-300 mb-1">룰렛</div>
+        <div class="text-white font-bold">${rlHits}적중 / ${rlRecs.length}회</div>
+        <div class="text-[11px] text-zinc-400 mt-0.5">${rlPts >= 0 ? "+" : ""}${rlPts}pt</div>
       </button>
     `;
     subCards.querySelectorAll(".jump-stat-card").forEach((btn) => {
@@ -1138,6 +1216,87 @@
       if (rType !== gType) return false;
       return matchesGameRankingFilter(r, gType, hubState.rankFilter);
     });
+
+    if (gType === "roulette") {
+      const uMap = new Map();
+      for (const r of filtered) {
+        const uid = r.user_id || "unknown";
+        if (!uMap.has(uid)) {
+          uMap.set(uid, {
+            userId: uid,
+            name: r.player_name || (uid === hubState.currentUser?.id ? getUserDisplayName(hubState.currentUser) : `플레이어 ${uid.slice(0, 5)}`),
+            played: 0,
+            hits: 0,
+            points: 0,
+            maxOdds: 0
+          });
+        }
+        const e = uMap.get(uid);
+        if (r.player_name) e.name = r.player_name;
+        const meta = parseRouletteMeta(r.target_word);
+        e.played += 1;
+        if (r.is_win) e.hits += 1;
+        e.points += meta.delta;
+        if (meta.maxOdds > e.maxOdds) e.maxOdds = meta.maxOdds;
+      }
+
+      const items = Array.from(uMap.values()).map((it) => ({
+        ...it,
+        hitRate: getWinRate(it.hits, it.played)
+      }));
+
+      items.sort((a, b) => {
+        if (hubState.rankSort === "high_odds") {
+          if (b.maxOdds !== a.maxOdds) return b.maxOdds - a.maxOdds;
+          if (b.points !== a.points) return b.points - a.points;
+          return b.hits - a.hits;
+        }
+        if (b.points !== a.points) return b.points - a.points;
+        if (b.maxOdds !== a.maxOdds) return b.maxOdds - a.maxOdds;
+        return b.hits - a.hits;
+      });
+
+      if (items.length === 0) {
+        listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">기록된 랭킹 데이터가 없습니다.</div>';
+        return;
+      }
+
+      listEl.innerHTML = "";
+      items.forEach((p, idx) => {
+        const isMe = p.userId === hubState.currentUser?.id;
+        const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
+        const ptStr = `${p.points >= 0 ? "+" : ""}${p.points}pt`;
+        const oddsStr = `${p.maxOdds}:1`;
+        const mainText = hubState.rankSort === "high_odds" ? oddsStr : ptStr;
+        const mainColor = hubState.rankSort === "high_odds"
+          ? "text-amber-300"
+          : (p.points >= 0 ? "text-yellow-300" : "text-rose-400");
+        const subText = hubState.rankSort === "high_odds" ? ptStr : `최고 ${oddsStr}`;
+
+        const row = document.createElement("div");
+        row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border ${
+          isMe ? "bg-emerald-950/35 border-emerald-600/50" : "bg-zinc-950 border-zinc-800"
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="font-black text-sm w-7 text-center shrink-0">${medal}</span>
+            <div class="min-w-0">
+              <div class="font-extrabold text-white truncate flex items-center gap-1.5">
+                <span>${p.name}</span>
+                ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ""}
+              </div>
+              <div class="text-[11px] text-zinc-400">${p.played}스핀 ${p.hits}적중 · 적중률 ${p.hitRate}%</div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-black ${mainColor} text-sm">${mainText}</div>
+            <div class="text-[11px] text-zinc-400">${subText}</div>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+      return;
+    }
 
     if (gType === "seotda") {
       const uMap = new Map();
@@ -1410,11 +1569,7 @@
       const isPointGame = POINT_GAME_TYPES.has(gTypeRow);
       entry.played += 1;
       if (!isPointGame) entry.nonPointPlayed += 1;
-      if (gTypeRow === "holdem") {
-        entry.points += (HOLDEM_POINTS_MAP[Number(r.placement)] ?? 0);
-      } else if (gTypeRow === "seotda") {
-        entry.points += (SEOTDA_POINTS_MAP[Number(r.placement)] ?? -1);
-      }
+      entry.points += getRecordPoints(r);
       const att = Number(r.attempts) || 6;
       entry.totalAttempts += att;
       if (r.is_win) {
@@ -1580,7 +1735,7 @@
       if (listEl) listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">랭킹 불러오는 중...</div>';
       const { data } = await sb
         .from("game_records")
-        .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, knockouts");
+        .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, knockouts, created_at");
       hubState.cachedAllRecords = data || [];
     }
     if (gType === "holdem" || gType === "seotda") {
@@ -1610,7 +1765,8 @@
       { id: "crowns", label: "크라운즈" },
       { id: "numberlink", label: "넘버링크" },
       { id: "holdem", label: "텍사스홀덤" },
-      { id: "seotda", label: "섯다" }
+      { id: "seotda", label: "섯다" },
+      { id: "roulette", label: "룰렛" }
     ];
     wrap.className = "grid grid-cols-3 sm:grid-cols-5 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[10px] sm:text-xs font-extrabold";
     wrap.innerHTML = "";
@@ -1648,7 +1804,7 @@
     renderStatsGameTabs();
     const detected = preferredFilter || detectCurrentPlayingFilter(gType);
     hubState.rankFilter = detected;
-    hubState.rankSort = (gType === "holdem" || gType === "seotda") ? "points" : "wins";
+    hubState.rankSort = (gType === "holdem" || gType === "seotda" || gType === "roulette") ? "points" : "wins";
     document.getElementById("stats-sub-tabs")?.classList.remove("hidden");
     renderMyStatsPanel(gType);
     syncStatsSubTabButtons();
@@ -1710,6 +1866,7 @@
     document.getElementById("card-select-numberlink")?.addEventListener("click", () => { location.href = `${gamePrefix}/numberlink.html`; });
     document.getElementById("card-select-holdem")?.addEventListener("click", () => { location.href = `${gamePrefix}/holdem.html`; });
     document.getElementById("card-select-seotda")?.addEventListener("click", () => { location.href = `${gamePrefix}/seotda.html`; });
+    document.getElementById("card-select-roulette")?.addEventListener("click", () => { location.href = `${gamePrefix}/roulette.html`; });
 
     document.getElementById("btn-new-game")?.addEventListener("click", () => {
       const mod = gameModules[PAGE_TYPE];
