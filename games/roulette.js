@@ -15,22 +15,8 @@
     ballAngle: 0,
     lastNumber: null,
     lastDelta: 0,
-    lastMaxOdds: 0,
-    spunToday: false
+    lastMaxOdds: 0
   };
-
-  function getKstDateKey(dateLike = Date.now()) {
-    const kst = new Date(new Date(dateLike).getTime() + 9 * 3600 * 1000);
-    return kst.toISOString().slice(0, 10);
-  }
-
-  function hasSpunToday(recordsOverride = null) {
-    const today = getKstDateKey();
-    const recs = Array.isArray(recordsOverride)
-      ? recordsOverride
-      : (typeof hub.getUserRecordsByType === "function" ? hub.getUserRecordsByType("roulette") : []);
-    return recs.some((r) => getKstDateKey(r.created_at) === today);
-  }
 
   function betOdds(betKey) {
     if (betKey.startsWith("num:")) return 35;
@@ -136,17 +122,19 @@
   function updateLobbyBadge(records = null) {
     const el = document.getElementById("badge-roulette");
     if (!el) return;
-    const done = hasSpunToday(records);
-    el.textContent = done ? "오늘 완료" : "오늘 가능";
-    el.className = done
-      ? "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 mb-1.5"
-      : "inline-block text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold mb-1.5";
+    const recs = Array.isArray(records)
+      ? records
+      : (typeof hub.getUserRecordsByType === "function" ? hub.getUserRecordsByType("roulette") : []);
+    const played = recs.length;
+    el.textContent = played > 0 ? `${played}스핀` : "대기 중";
+    el.className = played > 0
+      ? "inline-block text-[10px] px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30 font-bold mb-1.5"
+      : "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 mb-1.5";
   }
 
   function render() {
     updateLobbyBadge();
     if (hub.pageType !== "roulette") return;
-    S.spunToday = hasSpunToday();
 
     document.querySelectorAll("[data-bet]").forEach((el) => {
       const key = el.dataset.bet;
@@ -173,18 +161,19 @@
     const statusEl = document.getElementById("rl-daily-status");
     const spinBtn = document.getElementById("rl-spin");
     if (statusEl) {
-      statusEl.textContent = S.spunToday ? "오늘 스핀 완료 (내일 00:00 KST 초기화)" : "오늘 스핀 가능 (1일 1회)";
-      statusEl.className = S.spunToday
-        ? "px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-400 font-bold"
-        : "px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 font-bold";
+      statusEl.textContent = "무제한 스핀 · 구역당 1pt";
+      statusEl.className = "px-2.5 py-1 rounded-full bg-orange-500/15 text-orange-300 font-bold";
     }
-    if (spinBtn) spinBtn.disabled = S.spinning || S.spunToday || count === 0;
+    if (spinBtn) {
+      spinBtn.textContent = "SPIN";
+      spinBtn.disabled = S.spinning || count === 0;
+    }
 
     drawWheel();
   }
 
   async function spinOnce() {
-    if (S.spinning || S.spunToday || S.selected.size === 0) return;
+    if (S.spinning || S.selected.size === 0) return;
     S.spinning = true;
     render();
 
@@ -261,7 +250,7 @@
     buildNumberGrid();
     document.querySelectorAll("[data-bet]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        if (S.spinning || S.spunToday) return;
+        if (S.spinning) return;
         const key = btn.dataset.bet;
         if (S.selected.has(key)) S.selected.delete(key);
         else S.selected.add(key);
@@ -292,9 +281,9 @@
       return {
         title: "유러피언 룰렛 규칙",
         html: `
-          <p><strong>1일 1스핀 (KST):</strong> 하루 한 번만 돌릴 수 있습니다.</p>
           <p><strong>베팅:</strong> 구역당 <strong>1pt</strong> 고정이며 여러 구역에 동시 선택 가능합니다.</p>
-          <p><strong>정산:</strong> (원금+배당 합계) − (선택 구역 수)가 포인트에 합산됩니다. 회수배율은 <strong>총 회수 ÷ 총 베팅</strong>입니다.</p>
+          <p><strong>정산:</strong> (원금+배당 합계) − (선택 구역 수)가 포인트에 합산되며, 전체 포인트 랭킹에도 반영됩니다.</p>
+          <p><strong>회수배율:</strong> 총 회수 ÷ 총 베팅으로 계산됩니다.</p>
         `
       };
     }
