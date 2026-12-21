@@ -24,9 +24,11 @@
     return kst.toISOString().slice(0, 10);
   }
 
-  function hasSpunToday() {
+  function hasSpunToday(recordsOverride = null) {
     const today = getKstDateKey();
-    const recs = typeof hub.getUserRecordsByType === "function" ? hub.getUserRecordsByType("roulette") : [];
+    const recs = Array.isArray(recordsOverride)
+      ? recordsOverride
+      : (typeof hub.getUserRecordsByType === "function" ? hub.getUserRecordsByType("roulette") : []);
     return recs.some((r) => getKstDateKey(r.created_at) === today);
   }
 
@@ -62,7 +64,6 @@
   function buildNumberGrid() {
     const grid = document.getElementById("rl-grid");
     if (!grid || grid.childElementCount > 0) return;
-    // 표준 테이블 배치: 3행 × 12열 (3,6,9... / 2,5,8... / 1,4,7...)
     const rows = [3, 2, 1];
     for (const r of rows) {
       for (let c = 0; c < 12; c++) {
@@ -121,7 +122,6 @@
     ctx.fill();
     ctx.restore();
 
-    // 볼
     const bx = cx + Math.cos(S.ballAngle) * (r * 0.8);
     const by = cy + Math.sin(S.ballAngle) * (r * 0.8);
     ctx.beginPath();
@@ -133,7 +133,18 @@
     ctx.stroke();
   }
 
+  function updateLobbyBadge(records = null) {
+    const el = document.getElementById("badge-roulette");
+    if (!el) return;
+    const done = hasSpunToday(records);
+    el.textContent = done ? "오늘 완료" : "오늘 가능";
+    el.className = done
+      ? "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 mb-1.5"
+      : "inline-block text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold mb-1.5";
+  }
+
   function render() {
+    updateLobbyBadge();
     if (hub.pageType !== "roulette") return;
     S.spunToday = hasSpunToday();
 
@@ -210,7 +221,7 @@
     for (const k of bets) {
       if (isBetHit(k, targetNum)) {
         const odds = betOdds(k);
-        returnSum += odds + 1; // 원금(1) + 배당
+        returnSum += odds + 1;
         hitCount += 1;
         if (odds > maxOdds) maxOdds = odds;
       }
@@ -267,9 +278,14 @@
   bindEvents();
 
   hub.registerGame("roulette", {
-    onUserDataLoaded() {
+    onUserDataLoaded(ctx) {
+      const recs = Array.isArray(ctx?.records)
+        ? ctx.records.filter((r) => r.game_type === "roulette")
+        : null;
+      updateLobbyBadge(recs);
       render();
     },
+    updateLobbyBadge,
     renderAll: render,
     getHelpContent() {
       return {
