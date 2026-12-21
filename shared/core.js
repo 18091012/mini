@@ -170,6 +170,11 @@
     rankSort: "wins"
   };
 
+  function setText(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  }
+
   function getStorageKey(prefix, userId) {
     return `hub_${prefix}_v2_${userId || "guest"}`;
   }
@@ -560,6 +565,7 @@
   }
 
   function openHelpModal() {
+    closeAllModals();
     renderHelpModalContent(PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE);
     document.getElementById("modal-help")?.classList.remove("hidden");
   }
@@ -666,8 +672,6 @@
     const nickname = getUserDisplayName(hubState.currentUser);
     const subCards = document.getElementById("stats-sub-cards");
     const distWrap = document.getElementById("word-dist-wrap");
-    const userLabelEl = document.getElementById("stats-user-label");
-    const titleEl = document.getElementById("stats-modal-title");
     if (!subCards || !distWrap) return;
 
     distWrap.classList.add("hidden");
@@ -686,14 +690,14 @@
         if (counts[pl] !== undefined) counts[pl] += 1;
       }
 
-      if (titleEl) titleEl.textContent = "섯다 전적 및 랭킹";
-      if (userLabelEl) userLabelEl.textContent = `${nickname} · 총 ${played}전 ${wins}우승`;
-      document.getElementById("st-wins").textContent = `${wins}회`;
-      document.getElementById("st-winrate").textContent = `${points >= 0 ? "+" : ""}${points}pt`;
-      document.getElementById("st-metric3-lbl").textContent = "우승률";
-      document.getElementById("st-metric3").textContent = `${winRate}%`;
-      document.getElementById("st-metric4-lbl").textContent = "총 판수";
-      document.getElementById("st-metric4").textContent = `${played}전`;
+      setText("stats-modal-title", "섯다 전적 및 랭킹");
+      setText("stats-user-label", `${nickname} · 총 ${played}전 ${wins}우승`);
+      setText("st-wins", `${wins}회`);
+      setText("st-winrate", `${points >= 0 ? "+" : ""}${points}pt`);
+      setText("st-metric3-lbl", "우승률");
+      setText("st-metric3", `${winRate}%`);
+      setText("st-metric4-lbl", "총 판수");
+      setText("st-metric4", `${played}전`);
 
       subCards.className = "space-y-2 mb-3 text-xs";
       subCards.innerHTML = `
@@ -732,14 +736,14 @@
         }
       }
 
-      if (titleEl) titleEl.textContent = "텍사스홀덤 전적 및 랭킹";
-      if (userLabelEl) userLabelEl.textContent = `${nickname} · 총 ${played}전 ${wins}우승`;
-      document.getElementById("st-wins").textContent = `${wins}회`;
-      document.getElementById("st-winrate").textContent = `${points >= 0 ? "+" : ""}${points}pt`;
-      document.getElementById("st-metric3-lbl").textContent = "우승률";
-      document.getElementById("st-metric3").textContent = `${winRate}%`;
-      document.getElementById("st-metric4-lbl").textContent = "총 판수";
-      document.getElementById("st-metric4").textContent = `${played}전`;
+      setText("stats-modal-title", "텍사스홀덤 전적 및 랭킹");
+      setText("stats-user-label", `${nickname} · 총 ${played}전 ${wins}우승`);
+      setText("st-wins", `${wins}회`);
+      setText("st-winrate", `${points >= 0 ? "+" : ""}${points}pt`);
+      setText("st-metric3-lbl", "우승률");
+      setText("st-metric3", `${winRate}%`);
+      setText("st-metric4-lbl", "총 판수");
+      setText("st-metric4", `${played}전`);
 
       const bestHandHtml = renderHandCardsBadge(bestHandRaw);
       subCards.className = "space-y-2 mb-3 text-xs";
@@ -773,14 +777,14 @@
 
     if (gType === "word") {
       const s = summarizeRecords(records);
-      if (titleEl) titleEl.textContent = "단어추리 전적 및 랭킹";
-      if (userLabelEl) userLabelEl.textContent = `${nickname} · 총 ${s.played}전 ${s.wins}승`;
-      document.getElementById("st-wins").textContent = `${s.wins}승`;
-      document.getElementById("st-winrate").textContent = `${s.winRate}%`;
-      document.getElementById("st-metric3-lbl").textContent = "평균 시도";
-      document.getElementById("st-metric3").textContent = `${s.avgAttempts}회`;
-      document.getElementById("st-metric4-lbl").textContent = "최대 연승";
-      document.getElementById("st-metric4").textContent = `${s.maxStreak}연승`;
+      setText("stats-modal-title", "단어추리 전적 및 랭킹");
+      setText("stats-user-label", `${nickname} · 총 ${s.played}전 ${s.wins}승`);
+      setText("st-wins", `${s.wins}승`);
+      setText("st-winrate", `${s.winRate}%`);
+      setText("st-metric3-lbl", "평균 시도");
+      setText("st-metric3", `${s.avgAttempts}회`);
+      setText("st-metric4-lbl", "최대 연승");
+      setText("st-metric4", `${s.maxStreak}연승`);
 
       subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
       subCards.innerHTML = "";
@@ -804,14 +808,14 @@
 
     if (gType === "sudoku") {
       const s = summarizeRecords(records);
-      if (titleEl) titleEl.textContent = "스도쿠 전적 및 랭킹";
-      if (userLabelEl) userLabelEl.textContent = `${nickname} · 총 ${s.played}전 ${s.wins}승`;
-      document.getElementById("st-wins").textContent = `${s.wins}승`;
-      document.getElementById("st-winrate").textContent = `${s.winRate}%`;
-      document.getElementById("st-metric3-lbl").textContent = "최단 시간";
-      document.getElementById("st-metric3").textContent = formatSec(s.bestSec);
-      document.getElementById("st-metric4-lbl").textContent = "평균 시간";
-      document.getElementById("st-metric4").textContent = formatSec(s.avgSec);
+      setText("stats-modal-title", "스도쿠 전적 및 랭킹");
+      setText("stats-user-label", `${nickname} · 총 ${s.played}전 ${s.wins}승`);
+      setText("st-wins", `${s.wins}승`);
+      setText("st-winrate", `${s.winRate}%`);
+      setText("st-metric3-lbl", "최단 시간");
+      setText("st-metric3", formatSec(s.bestSec));
+      setText("st-metric4-lbl", "평균 시간");
+      setText("st-metric4", formatSec(s.avgSec));
 
       subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
       subCards.innerHTML = "";
@@ -835,14 +839,14 @@
 
     if (gType === "baseball") {
       const s = summarizeRecords(records);
-      if (titleEl) titleEl.textContent = "숫자야구 전적 및 랭킹";
-      if (userLabelEl) userLabelEl.textContent = `${nickname} · 총 ${s.played}전 ${s.wins}승`;
-      document.getElementById("st-wins").textContent = `${s.wins}승`;
-      document.getElementById("st-winrate").textContent = `${s.winRate}%`;
-      document.getElementById("st-metric3-lbl").textContent = "승리 평균";
-      document.getElementById("st-metric3").textContent = s.wins > 0 ? `${s.avgWinAttempts}회` : "-회";
-      document.getElementById("st-metric4-lbl").textContent = "총 판수";
-      document.getElementById("st-metric4").textContent = `${s.played}전`;
+      setText("stats-modal-title", "숫자야구 전적 및 랭킹");
+      setText("stats-user-label", `${nickname} · 총 ${s.played}전 ${s.wins}승`);
+      setText("st-wins", `${s.wins}승`);
+      setText("st-winrate", `${s.winRate}%`);
+      setText("st-metric3-lbl", "승리 평균");
+      setText("st-metric3", s.wins > 0 ? `${s.avgWinAttempts}회` : "-회");
+      setText("st-metric4-lbl", "총 판수");
+      setText("st-metric4", `${s.played}전`);
 
       subCards.className = "grid grid-cols-2 gap-2 mb-3 text-xs";
       subCards.innerHTML = "";
@@ -868,14 +872,14 @@
 
     if (gType === "nonogram") {
       const s = summarizeRecords(records);
-      if (titleEl) titleEl.textContent = "노노그램 전적 및 랭킹";
-      if (userLabelEl) userLabelEl.textContent = `${nickname} · 총 ${s.played}전 ${s.wins}승`;
-      document.getElementById("st-wins").textContent = `${s.wins}승`;
-      document.getElementById("st-winrate").textContent = `${s.winRate}%`;
-      document.getElementById("st-metric3-lbl").textContent = "최단 시간";
-      document.getElementById("st-metric3").textContent = formatSec(s.bestSec);
-      document.getElementById("st-metric4-lbl").textContent = "평균 시간";
-      document.getElementById("st-metric4").textContent = formatSec(s.avgSec);
+      setText("stats-modal-title", "노노그램 전적 및 랭킹");
+      setText("stats-user-label", `${nickname} · 총 ${s.played}전 ${s.wins}승`);
+      setText("st-wins", `${s.wins}승`);
+      setText("st-winrate", `${s.winRate}%`);
+      setText("st-metric3-lbl", "최단 시간");
+      setText("st-metric3", formatSec(s.bestSec));
+      setText("st-metric4-lbl", "평균 시간");
+      setText("st-metric4", formatSec(s.avgSec));
 
       subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
       subCards.innerHTML = "";
@@ -899,14 +903,14 @@
 
     if (gType === "crowns") {
       const s = summarizeRecords(records);
-      if (titleEl) titleEl.textContent = "크라운즈 전적 및 랭킹";
-      if (userLabelEl) userLabelEl.textContent = `${nickname} · 총 ${s.played}전 ${s.wins}승`;
-      document.getElementById("st-wins").textContent = `${s.wins}승`;
-      document.getElementById("st-winrate").textContent = `${s.winRate}%`;
-      document.getElementById("st-metric3-lbl").textContent = "최단 시간";
-      document.getElementById("st-metric3").textContent = formatSec(s.bestSec);
-      document.getElementById("st-metric4-lbl").textContent = "평균 시간";
-      document.getElementById("st-metric4").textContent = formatSec(s.avgSec);
+      setText("stats-modal-title", "크라운즈 전적 및 랭킹");
+      setText("stats-user-label", `${nickname} · 총 ${s.played}전 ${s.wins}승`);
+      setText("st-wins", `${s.wins}승`);
+      setText("st-winrate", `${s.winRate}%`);
+      setText("st-metric3-lbl", "최단 시간");
+      setText("st-metric3", formatSec(s.bestSec));
+      setText("st-metric4-lbl", "평균 시간");
+      setText("st-metric4", formatSec(s.avgSec));
 
       subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
       subCards.innerHTML = "";
@@ -930,14 +934,14 @@
 
     if (gType === "numberlink") {
       const s = summarizeRecords(records);
-      if (titleEl) titleEl.textContent = "넘버링크 전적 및 랭킹";
-      if (userLabelEl) userLabelEl.textContent = `${nickname} · 총 ${s.played}전 ${s.wins}승`;
-      document.getElementById("st-wins").textContent = `${s.wins}승`;
-      document.getElementById("st-winrate").textContent = `${s.winRate}%`;
-      document.getElementById("st-metric3-lbl").textContent = "최단 시간";
-      document.getElementById("st-metric3").textContent = formatSec(s.bestSec);
-      document.getElementById("st-metric4-lbl").textContent = "평균 시간";
-      document.getElementById("st-metric4").textContent = formatSec(s.avgSec);
+      setText("stats-modal-title", "넘버링크 전적 및 랭킹");
+      setText("stats-user-label", `${nickname} · 총 ${s.played}전 ${s.wins}승`);
+      setText("st-wins", `${s.wins}승`);
+      setText("st-winrate", `${s.winRate}%`);
+      setText("st-metric3-lbl", "최단 시간");
+      setText("st-metric3", formatSec(s.bestSec));
+      setText("st-metric4-lbl", "평균 시간");
+      setText("st-metric4", formatSec(s.avgSec));
 
       subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
       subCards.innerHTML = "";
@@ -984,14 +988,14 @@
     const sdWins = sdRecs.filter((r) => Boolean(r.is_win)).length;
     const sdPts = sdRecs.reduce((acc, r) => acc + (SEOTDA_POINTS_MAP[Number(r.placement)] ?? -1), 0);
 
-    if (titleEl) titleEl.textContent = "전체 게임 전적 및 랭킹";
-    if (userLabelEl) userLabelEl.textContent = `${nickname} · 전체 ${totalPlayed}전 ${totalWins}승`;
-    document.getElementById("st-wins").textContent = `${totalWins}승`;
-    document.getElementById("st-winrate").textContent = `${getWinRate(npWins, nonPointGames.length)}%`;
-    document.getElementById("st-metric3-lbl").textContent = "총 판수";
-    document.getElementById("st-metric3").textContent = `${totalPlayed}전`;
-    document.getElementById("st-metric4-lbl").textContent = "승률대상";
-    document.getElementById("st-metric4").textContent = `${nonPointGames.length}전`;
+    setText("stats-modal-title", "전체 게임 전적 및 랭킹");
+    setText("stats-user-label", `${nickname} · 전체 ${totalPlayed}전 ${totalWins}승`);
+    setText("st-wins", `${totalWins}승`);
+    setText("st-winrate", `${getWinRate(npWins, nonPointGames.length)}%`);
+    setText("st-metric3-lbl", "총 판수");
+    setText("st-metric3", `${totalPlayed}전`);
+    setText("st-metric4-lbl", "승률대상");
+    setText("st-metric4", `${nonPointGames.length}전`);
 
     subCards.className = "grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3 text-xs";
     subCards.innerHTML = `
@@ -1654,6 +1658,7 @@
   }
 
   async function openStatsModal() {
+    closeAllModals();
     const initialGame = PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE;
     hubState.activeStatsSubTab = "ranking";
     await selectStatsGameTab(initialGame);
