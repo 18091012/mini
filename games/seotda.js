@@ -563,19 +563,28 @@
   function buildJokboModal() {
     const rows = [
       { name: "38광땡", sub: "3월·8월 광", cards: [{ month: 3, slot: "a", kind: "광" }, { month: 8, slot: "a", kind: "광" }] },
-      { name: "13광땡 / 18광땡", sub: "1월·3월 또는 1월·8월 광", cards: [{ month: 1, slot: "a", kind: "광" }, { month: 3, slot: "a", kind: "광" }] },
-      { name: "장땡", sub: "10월 쌍패", cards: [{ month: 10, slot: "a", kind: "광" }, { month: 10, slot: "b", kind: "열" }] },
+      {
+        name: "13광땡 / 18광땡",
+        sub: "1월·3월 또는 1월·8월 광",
+        cards: [
+          { month: 1, slot: "a", kind: "광" },
+          { month: 3, slot: "a", kind: "광" },
+          { month: 1, slot: "a", kind: "광" },
+          { month: 8, slot: "a", kind: "광" }
+        ]
+      },
+      { name: "장땡", sub: "10월 쌍패", cards: [{ month: 10, slot: "a", kind: "열" }, { month: 10, slot: "b", kind: "띠" }] },
       { name: "1~9땡", sub: "동월 쌍패", cards: [{ month: 9, slot: "a", kind: "열" }, { month: 9, slot: "b", kind: "띠" }] },
       { name: "47암행어사", sub: "4월·7월 (13/18광땡 격파)", cards: [{ month: 4, slot: "b", kind: "띠" }, { month: 7, slot: "b", kind: "띠" }] },
       { name: "37땡잡이", sub: "3월·7월 (1~9땡 격파)", cards: [{ month: 3, slot: "a", kind: "광" }, { month: 7, slot: "b", kind: "띠" }] },
       { name: "알리", sub: "1월 + 2월", cards: [{ month: 1, slot: "a", kind: "광" }, { month: 2, slot: "b", kind: "띠" }] },
       { name: "독사", sub: "1월 + 4월", cards: [{ month: 1, slot: "a", kind: "광" }, { month: 4, slot: "b", kind: "띠" }] },
-      { name: "구삥", sub: "1월 + 9월", cards: [{ month: 1, slot: "a", kind: "광" }, { month: 9, slot: "b", kind: "띠" }] },
-      { name: "장삥", sub: "1월 + 10월", cards: [{ month: 1, slot: "a", kind: "광" }, { month: 10, slot: "a", kind: "광" }] },
-      { name: "장사", sub: "4월 + 10월", cards: [{ month: 4, slot: "b", kind: "띠" }, { month: 10, slot: "a", kind: "광" }] },
+      { name: "구삥", sub: "9월 + 1월", cards: [{ month: 9, slot: "b", kind: "띠" }, { month: 1, slot: "a", kind: "광" }] },
+      { name: "장삥", sub: "10월 + 1월", cards: [{ month: 10, slot: "a", kind: "열" }, { month: 1, slot: "a", kind: "광" }] },
+      { name: "장사", sub: "10월 + 4월", cards: [{ month: 10, slot: "a", kind: "열" }, { month: 4, slot: "b", kind: "띠" }] },
       { name: "세륙", sub: "4월 + 6월", cards: [{ month: 4, slot: "b", kind: "띠" }, { month: 6, slot: "b", kind: "띠" }] },
-      { name: "멍텅구리구사", sub: "4월 + 9월 (광 포함 · 재경기)", cards: [{ month: 4, slot: "a", kind: "열" }, { month: 9, slot: "b", kind: "띠" }] },
-      { name: "구사", sub: "4월 + 9월 (알리 미만 시 · 재경기)", cards: [{ month: 4, slot: "b", kind: "띠" }, { month: 9, slot: "b", kind: "띠" }] },
+      { name: "멍텅구리구사", sub: "9월 + 4월 (광 포함 · 재경기)", cards: [{ month: 9, slot: "b", kind: "띠" }, { month: 4, slot: "a", kind: "열" }] },
+      { name: "구사", sub: "9월 + 4월 (알리 미만 시 · 재경기)", cards: [{ month: 9, slot: "b", kind: "띠" }, { month: 4, slot: "b", kind: "띠" }] },
       { name: "갑오 / 끗 / 망통", sub: "합의 끝자리 9 → 1 → 0", cards: [{ month: 5, slot: "b", kind: "띠" }, { month: 4, slot: "b", kind: "띠" }] }
     ];
     const host = document.getElementById("jokbo-list");
