@@ -40,6 +40,7 @@
   const seatCssClass = ["seat-0", "seat-1", "seat-2", "seat-3", "seat-4", "seat-5", "seat-6", "seat-7", "seat-8"];
   const BOT_STATS_CACHE = new Map();
   let aiTimerId = null;
+  let settlingInProgress = false;
 
   function clearAiTimer() {
     if (aiTimerId !== null) {
@@ -349,7 +350,8 @@
   }
 
   async function settleMatch(forfeitHero = false) {
-    if (G.matchSettled) return;
+    if (G.matchSettled || settlingInProgress) return;
+    settlingInProgress = true;
     clearAiTimer();
     G.matchSettled = true;
     G.matchOver = true;
@@ -359,47 +361,52 @@
     G.hasActed = false;
     G.updatedAt = Date.now();
 
-    const placements = computeFinalPlacements(forfeitHero);
-    const heroEntry = placements.find((x) => x.id === 0);
-    const heroPlacement = heroEntry ? heroEntry.placement : 9;
-    const elapsedSec = G.matchStartedAt > 0 ? Math.max(1, Math.round((Date.now() - G.matchStartedAt) / 1000)) : 0;
+    try {
+      const placements = computeFinalPlacements(forfeitHero);
+      const heroEntry = placements.find((x) => x.id === 0);
+      const heroPlacement = heroEntry ? heroEntry.placement : 9;
+      const elapsedSec = G.matchStartedAt > 0 ? Math.max(1, Math.round((Date.now() - G.matchStartedAt) / 1000)) : 0;
 
-    const hero = G.players[0];
-    const heroBestRecord = hero?.bestHandRecord || G.bestHeroHandRecord || "";
+      const hero = G.players[0];
+      const heroBestRecord = hero?.bestHandRecord || G.bestHeroHandRecord || "";
 
-    await hub.insertRecordToSupabase({
-      game_type: "holdem",
-      mode: "9max",
-      target_word: heroBestRecord,
-      attempts: G.handNum,
-      placement: heroPlacement,
-      is_win: heroPlacement === 1,
-      clear_seconds: elapsedSec,
-      knockouts: Number(hero?.knockouts) || 0
-    });
+      await hub.insertRecordToSupabase({
+        game_type: "holdem",
+        mode: "9max",
+        target_word: heroBestRecord,
+        attempts: G.handNum,
+        placement: heroPlacement,
+        is_win: heroPlacement === 1,
+        clear_seconds: elapsedSec,
+        knockouts: Number(hero?.knockouts) || 0
+      });
 
-    const botResults = placements
-      .filter((x) => x.id !== 0)
-      .map((x) => ({
-        bot_id: x.name,
-        placement: x.placement,
-        is_win: x.placement === 1,
-        points: POINTS_MAP[x.placement] ?? 0,
-        best_hand: G.players[x.id]?.bestHandRecord || "",
-        knockouts: Number(G.players[x.id]?.knockouts) || 0
-      }));
+      const botResults = placements
+        .filter((x) => x.id !== 0)
+        .map((x) => ({
+          bot_id: x.name,
+          placement: x.placement,
+          is_win: x.placement === 1,
+          points: POINTS_MAP[x.placement] ?? 0,
+          best_hand: G.players[x.id]?.bestHandRecord || "",
+          knockouts: Number(G.players[x.id]?.knockouts) || 0
+        }));
 
-    if (typeof hub.recordBotResults === "function") {
-      await hub.recordBotResults("holdem", botResults);
-    }
-    refreshBotStatsCache();
+      if (typeof hub.recordBotResults === "function") {
+        await hub.recordBotResults("holdem", botResults);
+      }
+      refreshBotStatsCache();
 
-    const pt = POINTS_MAP[heroPlacement] ?? 0;
-    hub.showToast(`매치 종료! ${heroPlacement}위 (${pt >= 0 ? "+" : ""}${pt}pt)`, 3000);
-    await hub.persistActiveBundle();
-    render();
-    if (!forfeitHero) {
-      setTimeout(() => openResultModal(heroPlacement), 250);
+      const pt = POINTS_MAP[heroPlacement] ?? 0;
+      G.status = `매치 종료 · YOU ${heroPlacement}위 (${pt >= 0 ? "+" : ""}${pt}pt)`;
+      hub.showToast(`매치 종료! ${heroPlacement}위 (${pt >= 0 ? "+" : ""}${pt}pt)`, 3000);
+      await hub.persistActiveBundle();
+      render();
+      if (!forfeitHero) {
+        setTimeout(() => openResultModal(heroPlacement), 250);
+      }
+    } finally {
+      settlingInProgress = false;
     }
   }
 
@@ -431,6 +438,7 @@
 
   function resetMatch(shouldPersist = true) {
     clearAiTimer();
+    settlingInProgress = false;
     G.openingToken += 1;
     G.openingAnimating = false;
     G.matchId = `hm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -489,7 +497,7 @@
   function startHand(shouldPersist = true) {
     recordBustedPlayers();
     const alive = G.players.filter((p) => p.stack > 0);
-    if (alive.length <= 1) {
+    if (G.players[0].stack <= 0 || alive.length <= 1) {
       const champ = alive[0] || G.players[0];
       G.handOver = true; G.matchOver = true;
       G.status = `매치 종료 — ${champ.name} 우승`;
@@ -663,6 +671,10 @@
     G.pot = 0; G.status = `${w.name} 폴드 승리`;
     recordBustedPlayers([winnerId]);
     render();
+    if (G.players[0].stack <= 0 || G.players.filter((p) => p.stack > 0).length <= 1) {
+      settleMatch(false);
+      return;
+    }
     hub.persistActiveBundle();
   }
 
@@ -719,7 +731,7 @@
     recordBustedPlayers(G.winnerIds);
     render();
     const alive = G.players.filter((p) => p.stack > 0);
-    if (alive.length <= 1) settleMatch(false);
+    if (G.players[0].stack <= 0 || alive.length <= 1) settleMatch(false);
     else hub.persistActiveBundle();
   }
 
@@ -1148,163 +1160,6 @@
     return { type: "fold" };
   }
 
-  async function simulateRemainingMatch() {
-    if (G.matchSettled || G.matchOver) return;
-    const hero = G.players[0];
-    if (!hero || hero.stack > 0) return;
-
-    clearAiTimer();
-    G.openingToken += 1;
-    G.openingAnimating = false;
-    G.transitioning = false;
-    G.toAct = -1;
-
-    let guard = 0;
-    while (guard < 500) {
-      guard += 1;
-      recordBustedPlayers();
-      const alive = G.players.filter((p) => p.stack > 0);
-      if (alive.length <= 1) break;
-
-      if (G.handNum > 0) G.heroAllInStreak = G.heroAllInThisHand ? G.heroAllInStreak + 1 : Math.max(0, G.heroAllInStreak - 1);
-      G.heroAllInThisHand = false;
-      G.handNum += 1;
-      updateBlindsForHand(G.handNum);
-      if (G.handNum > 1) G.dealerIdx = nextSeat(G.dealerIdx, (p) => p.stack > 0);
-
-      G.deck = createDeck(); G.board = []; G.pot = 0; G.sidePots = [];
-      G.currentBet = 0; G.minRaise = G.bb; G.street = "PREFLOP"; G.handOver = false;
-      G.streetRaiseCount = 0; G.lastRaiserId = -1;
-      G.winnerIds = []; G.mainWinnerIds = []; G.sideWinnerIds = [];
-      G.winnerHandText = ""; G.highlightKeys.clear();
-
-      G.players.forEach((p) => {
-        p.hole = p.stack > 0 ? [G.deck.pop(), G.deck.pop()] : [];
-        p.streetBet = 0; p.handBet = 0; p.folded = p.stack <= 0; p.allIn = false; p.acted = false;
-        p.actionType = p.folded ? "fold" : ""; p.lastAction = p.folded ? "OUT" : ""; p.wonAmount = 0;
-      });
-
-      const sbIdx = nextSeat(G.dealerIdx, (p) => !p.folded);
-      const bbIdx = nextSeat(sbIdx, (p) => !p.folded);
-      const sbPaid = postBlind(sbIdx, G.sb);
-      const bbPaid = postBlind(bbIdx, G.bb);
-      G.currentBet = Math.max(sbPaid, bbPaid);
-
-      let turnGuard = 0;
-      while (turnGuard < 400) {
-        turnGuard += 1;
-        const contenders = activeContenders();
-        if (contenders.length <= 1) {
-          const w = contenders[0];
-          if (w) {
-            w.stack += G.pot; w.wonAmount = G.pot;
-            G.winnerIds = [w.id]; G.mainWinnerIds = [w.id]; G.sideWinnerIds = [];
-            G.winnerHandText = `폴드 승리 (+${G.pot})`;
-          }
-          G.pot = 0; G.handOver = true; G.street = "SHOWDOWN";
-          recordBustedPlayers(w ? [w.id] : []);
-          break;
-        }
-        const canAct = canActPlayers();
-        if (canAct.length <= 1 || canAct.every((p) => p.acted && p.streetBet === G.currentBet)) {
-          if (G.street === "PREFLOP") { G.street = "FLOP"; G.board.push(G.deck.pop(), G.deck.pop(), G.deck.pop()); }
-          else if (G.street === "FLOP") { G.street = "TURN"; G.board.push(G.deck.pop()); }
-          else if (G.street === "TURN") { G.street = "RIVER"; G.board.push(G.deck.pop()); }
-          else {
-            const pots = computeSidePots();
-            G.sidePots = pots;
-            const evalMap = new Map();
-            for (const p of G.players) {
-              if (!p.folded && p.hole.length === 2) {
-                const ev = evalBest([...p.hole, ...G.board]);
-                evalMap.set(p.id, ev);
-                recordBestHandForPlayer(p, ev);
-              }
-            }
-            const summaries = [];
-            const potWinnerIds = new Set();
-            const mainWinnerSet = new Set();
-            const sideWinnerSet = new Set();
-            pots.forEach((pot, potIdx) => {
-              let bestEv = null; let winners = [];
-              for (const id of pot.eligible) {
-                const ev = evalMap.get(id); if (!ev) continue;
-                if (!bestEv || cmpHand(ev, bestEv) > 0) { bestEv = ev; winners = [id]; }
-                else if (cmpHand(ev, bestEv) === 0) winners.push(id);
-              }
-              if (!winners.length) return;
-              winners.forEach((id) => {
-                potWinnerIds.add(id);
-                if (potIdx === 0) mainWinnerSet.add(id);
-                else sideWinnerSet.add(id);
-              });
-              const share = Math.floor(pot.amount / winners.length);
-              let rem = pot.amount - share * winners.length;
-              for (const wid of winners) {
-                const gain = share + (rem > 0 ? 1 : 0);
-                if (rem > 0) rem--;
-                G.players[wid].stack += gain; G.players[wid].wonAmount += gain;
-              }
-              if (bestEv) {
-                bestEv.cards.forEach((c) => G.highlightKeys.add(c.key));
-                const tag = potIdx === 0 ? "메인" : `사이드${potIdx}`;
-                summaries.push(`${tag} ${winners.map((id) => G.players[id].name).join(",")} (${bestEv.name}·${pot.amount})`);
-              }
-            });
-            G.mainWinnerIds = [...mainWinnerSet];
-            G.sideWinnerIds = [...sideWinnerSet].filter((id) => !mainWinnerSet.has(id));
-            G.winnerIds = [...potWinnerIds];
-            G.winnerHandText = summaries.join(" / ");
-            G.pot = 0; G.handOver = true; G.street = "SHOWDOWN";
-            recordBustedPlayers(G.winnerIds);
-            break;
-          }
-          G.players.forEach((p) => { p.streetBet = 0; p.acted = false; });
-          G.currentBet = 0; G.minRaise = G.bb;
-          G.streetRaiseCount = 0; G.lastRaiserId = -1;
-          continue;
-        }
-        const actorIdx = nextSeat(G.dealerIdx, (p) => !p.folded && !p.allIn && (!p.acted || p.streetBet < G.currentBet));
-        if (actorIdx === -1) break;
-        const actor = G.players[actorIdx];
-        const toCall = Math.max(0, G.currentBet - actor.streetBet);
-        const heroAllInRate = G.handNum > 0 ? (G.heroAllInCount / G.handNum) : 0;
-        const info = classifyHandBucket(actor.hole, G.board);
-        const act = decideGtoAction(actor, info, toCall, Math.max(G.bb, G.pot), heroAllInRate);
-        if (act.type === "fold") { actor.folded = true; actor.acted = true; }
-        else if (act.type === "raise") {
-          const minTarget = G.currentBet + G.minRaise;
-          const maxTarget = actor.streetBet + actor.stack;
-          const finalBet = Math.min(maxTarget, Math.max(G.currentBet + 1, act.target || minTarget));
-          const diff = Math.max(0, finalBet - actor.streetBet);
-          const delta = finalBet - G.currentBet;
-          actor.stack -= diff; actor.streetBet = finalBet; actor.handBet += diff; G.pot += diff;
-          if (actor.stack === 0) actor.allIn = true;
-          if (delta > 0) {
-            if (delta >= G.minRaise) G.minRaise = delta;
-            G.currentBet = finalBet;
-            G.streetRaiseCount += 1;
-            G.lastRaiserId = actorIdx;
-            G.players.forEach((other) => { if (other.id !== actorIdx && !other.folded && !other.allIn) other.acted = false; });
-          }
-          actor.acted = true;
-        } else {
-          const pay = Math.min(actor.stack, toCall);
-          actor.stack -= pay; actor.streetBet += pay; actor.handBet += pay; G.pot += pay;
-          if (actor.stack === 0) actor.allIn = true;
-          actor.acted = true;
-        }
-      }
-      recordBustedPlayers();
-    }
-
-    const champ = G.players.slice().sort((a, b) => b.stack - a.stack)[0] || G.players[0];
-    G.handOver = true; G.matchOver = true; G.street = "SHOWDOWN";
-    G.status = `스킵 완료 — 최종 우승 ${champ.name}`;
-    render();
-    await settleMatch(false);
-  }
-
   function scheduleAiIfNeeded() {
     clearAiTimer();
     if (hub.pageType !== "holdem" || G.handOver || G.transitioning || G.openingAnimating || G.toAct <= 0) return;
@@ -1385,9 +1240,9 @@
     const alive = G.players.filter((p) => p.stack > 0).length;
     const heroEliminated = me.stack <= 0;
     const skipBtn = document.getElementById("btn-skip-match");
+    if (skipBtn) skipBtn.remove();
     document.getElementById("btn-next-hand").style.display = (alive > 1 && !G.matchOver && !heroEliminated) ? "inline-block" : "none";
-    if (skipBtn) skipBtn.style.display = (heroEliminated && alive > 1 && !G.matchSettled) ? "inline-block" : "none";
-    nextWrap.classList.toggle("visible", G.handOver || (heroEliminated && alive > 1 && !G.matchSettled));
+    nextWrap.classList.toggle("visible", G.handOver && !heroEliminated && alive > 1);
 
     const seatsLayer = document.getElementById("seats-layer");
     seatsLayer.innerHTML = "";
@@ -1452,11 +1307,16 @@
     if (decBtn) decBtn.disabled = !canAct || me.stack <= toCall;
     if (incBtn) incBtn.disabled = !canAct || me.stack <= toCall;
     ensureHandRankingsUi();
+
+    if (G.handOver && heroEliminated && !G.matchSettled && !settlingInProgress) {
+      settleMatch(false);
+    }
   }
 
   function applySavedState(saved) {
     if (saved && Array.isArray(saved.players) && saved.players.length === 9 && !saved.matchOver && saved.handNum > 0) {
       clearAiTimer();
+      settlingInProgress = false;
       G.openingToken += 1;
       G.openingAnimating = false;
       G.matchId = saved.matchId || "";
@@ -1815,7 +1675,6 @@
     document.getElementById("btn-bet-raise")?.addEventListener("click", () => applyAction(0, "raise", Number(document.getElementById("bet-slider").value)));
     document.getElementById("btn-all-in")?.addEventListener("click", () => { const me = G.players[0]; applyAction(0, "raise", me.streetBet + me.stack); });
     document.getElementById("btn-next-hand")?.addEventListener("click", () => startHand(true));
-    document.getElementById("btn-skip-match")?.addEventListener("click", () => simulateRemainingMatch());
 
     window.addEventListener("keydown", (e) => {
       if (hub.pageType !== "holdem") return;
