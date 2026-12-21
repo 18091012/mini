@@ -127,9 +127,7 @@
       : (typeof hub.getUserRecordsByType === "function" ? hub.getUserRecordsByType("roulette") : []);
     const played = recs.length;
     el.textContent = played > 0 ? `${played}스핀` : "대기 중";
-    el.className = played > 0
-      ? "inline-block text-[10px] px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30 font-bold mb-1.5"
-      : "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 mb-1.5";
+    el.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 mb-1.5";
   }
 
   function render() {
@@ -162,7 +160,7 @@
     const spinBtn = document.getElementById("rl-spin");
     if (statusEl) {
       statusEl.textContent = "무제한 스핀 · 구역당 1pt";
-      statusEl.className = "px-2.5 py-1 rounded-full bg-orange-500/15 text-orange-300 font-bold";
+      statusEl.className = "px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-400 font-bold";
     }
     if (spinBtn) {
       spinBtn.textContent = "SPIN";
@@ -240,7 +238,6 @@
       knockouts: 0
     });
 
-    S.selected.clear();
     render();
     hub.showToast(`룰렛 정산: ${delta >= 0 ? "+" : ""}${delta}pt (${returnRatio.toFixed(1)}배)`, 2800);
   }
