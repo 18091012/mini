@@ -228,6 +228,7 @@
     }
     const delta = returnSum - stakeTotal;
     const isWin = hitCount > 0;
+    const returnRatio = stakeTotal > 0 ? Number((returnSum / stakeTotal).toFixed(1)) : 0;
 
     S.lastNumber = targetNum;
     S.lastDelta = delta;
@@ -236,13 +237,13 @@
 
     const banner = document.getElementById("rl-result-banner");
     if (banner) {
-      banner.textContent = `결과 ${targetNum} · 적중 ${hitCount}/${stakeTotal}곳 · ${delta >= 0 ? "+" : ""}${delta}pt (최고 ${maxOdds}:1)`;
+      banner.textContent = `결과 ${targetNum} · 적중 ${hitCount}/${stakeTotal}곳 · ${delta >= 0 ? "+" : ""}${delta}pt (${returnRatio.toFixed(1)}배)`;
     }
 
     await hub.insertRecordToSupabase({
       game_type: "roulette",
       mode: "euro_0",
-      target_word: `delta:${delta}|maxOdds:${maxOdds}|num:${targetNum}`,
+      target_word: `delta:${delta}|maxOdds:${maxOdds}|ratio:${returnRatio}|hits:${hitCount}|bets:${stakeTotal}|num:${targetNum}`,
       attempts: stakeTotal,
       placement: isWin ? 1 : 2,
       is_win: isWin,
@@ -252,7 +253,7 @@
 
     S.selected.clear();
     render();
-    hub.showToast(`룰렛 정산: ${delta >= 0 ? "+" : ""}${delta}pt`, 2800);
+    hub.showToast(`룰렛 정산: ${delta >= 0 ? "+" : ""}${delta}pt (${returnRatio.toFixed(1)}배)`, 2800);
   }
 
   function bindEvents() {
@@ -293,7 +294,7 @@
         html: `
           <p><strong>1일 1스핀 (KST):</strong> 하루 한 번만 돌릴 수 있습니다.</p>
           <p><strong>베팅:</strong> 구역당 <strong>1pt</strong> 고정이며 여러 구역에 동시 선택 가능합니다.</p>
-          <p><strong>정산:</strong> (원금+배당 합계) − (선택 구역 수)가 포인트에 합산됩니다. 0은 색상/홀짝/구간 미적중입니다.</p>
+          <p><strong>정산:</strong> (원금+배당 합계) − (선택 구역 수)가 포인트에 합산됩니다. 회수배율은 <strong>총 회수 ÷ 총 베팅</strong>입니다.</p>
         `
       };
     }
