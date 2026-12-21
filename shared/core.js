@@ -346,6 +346,13 @@
         hooks.renderAll();
       }
     }
+    if (PAGE_TYPE === "lobby" && typeof hooks.updateLobbyBadge === "function") {
+      const uid = hubState.currentUser?.id;
+      const arg = gameType === "roulette"
+        ? (uid ? hubState.cachedAllRecords.filter((r) => r.user_id === uid && r.game_type === "roulette") : [])
+        : hubState.activeBundle[gameType];
+      hooks.updateLobbyBadge(arg);
+    }
   }
 
   async function persistActiveBundle() {
@@ -405,6 +412,7 @@
     if (Array.isArray(recData)) {
       hubState.cachedAllRecords = recData;
     }
+    refreshLobbyBadges();
   }
 
   async function recordBotResults(gameType, results) {
@@ -429,9 +437,14 @@
 
   function refreshLobbyBadges() {
     if (PAGE_TYPE !== "lobby") return;
+    const uid = hubState.currentUser?.id;
+    const rouletteRecords = uid
+      ? hubState.cachedAllRecords.filter((r) => r.user_id === uid && r.game_type === "roulette")
+      : [];
     Object.entries(gameModules).forEach(([gType, mod]) => {
       if (typeof mod.updateLobbyBadge === "function") {
-        mod.updateLobbyBadge(hubState.activeBundle[gType]);
+        const arg = gType === "roulette" ? rouletteRecords : hubState.activeBundle[gType];
+        mod.updateLobbyBadge(arg);
       }
     });
   }
