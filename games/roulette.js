@@ -140,7 +140,7 @@
     el.textContent = done ? "오늘 완료" : "오늘 가능";
     el.className = done
       ? "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 mb-1.5"
-      : "inline-block text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold mb-1.5";
+      : "inline-block text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold mb-1.5";
   }
 
   function render() {
@@ -176,7 +176,7 @@
       statusEl.textContent = S.spunToday ? "오늘 스핀 완료 (내일 00:00 KST 초기화)" : "오늘 스핀 가능 (1일 1회)";
       statusEl.className = S.spunToday
         ? "px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-400 font-bold"
-        : "px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 font-bold";
+        : "px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 font-bold";
     }
     if (spinBtn) spinBtn.disabled = S.spinning || S.spunToday || count === 0;
 
