@@ -1451,6 +1451,7 @@
     const incBtn = document.getElementById("btn-bet-inc");
     if (decBtn) decBtn.disabled = !canAct || me.stack <= toCall;
     if (incBtn) incBtn.disabled = !canAct || me.stack <= toCall;
+    ensureHandRankingsUi();
   }
 
   function applySavedState(saved) {
@@ -1595,27 +1596,34 @@
   function ensureHandRankingsUi() {
     if (hub.pageType !== "holdem") return;
 
+    const seatsLayer = document.getElementById("seats-layer");
+    const tableHost = seatsLayer?.parentElement || document.body;
+    if (tableHost !== document.body && getComputedStyle(tableHost).position === "static") {
+      tableHost.style.position = "relative";
+    }
+
     if (!document.getElementById("holdem-rankings-style")) {
       const style = document.createElement("style");
       style.id = "holdem-rankings-style";
       style.textContent = `
         #btn-hand-rankings {
-          position: fixed;
-          right: 24px;
-          bottom: 120px;
+          position: absolute;
+          right: 6px;
+          bottom: 6px;
           z-index: 40;
-          padding: 6px 10px;
-          border-radius: 8px;
+          padding: 5px 8px;
+          border-radius: 7px;
           border: 1px solid rgba(250, 204, 21, 0.45);
-          background: rgba(17, 24, 39, 0.88);
+          background: rgba(17, 24, 39, 0.92);
           color: #fde047;
-          font-size: 12px;
+          font-size: 11px;
           font-weight: 800;
+          line-height: 1.1;
           cursor: pointer;
           backdrop-filter: blur(4px);
         }
         #btn-hand-rankings:hover {
-          background: rgba(31, 41, 55, 0.96);
+          background: rgba(31, 41, 55, 0.98);
         }
         #modal-hand-rankings {
           position: fixed;
@@ -1701,13 +1709,16 @@
       document.head.appendChild(style);
     }
 
-    if (!document.getElementById("btn-hand-rankings")) {
-      const btn = document.createElement("button");
+    let btn = document.getElementById("btn-hand-rankings");
+    if (!btn) {
+      btn = document.createElement("button");
       btn.type = "button";
       btn.id = "btn-hand-rankings";
       btn.title = "족보 보기 (H)";
       btn.innerHTML = `족보<span class="key-inline">H</span>`;
-      document.body.appendChild(btn);
+    }
+    if (btn.parentElement !== tableHost) {
+      tableHost.appendChild(btn);
     }
 
     if (!document.getElementById("modal-hand-rankings")) {
