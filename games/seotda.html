@@ -171,18 +171,19 @@
     #btn-next-hand { padding: 10px 24px; font-size: 15.5px; font-weight: 900; border-radius: 12px; background: linear-gradient(180deg, #eab308, #ca8a04); color: #111827; border: 1px solid #fde047; white-space: nowrap; }
     #btn-open-result { padding: 8px 14px; font-size: 13.5px; font-weight: 800; border-radius: 10px; background: #1b2622; color: #f3f4f6; border: 1px solid #31453d; white-space: nowrap; }
 
-    .tiles { display: flex; gap: 7px; justify-content: center; align-items: center; height: 76px; }
+    .tiles { display: flex; gap: 7px; justify-content: center; align-items: center; height: 82px; }
     .hwatu {
-      width: 52px; height: 76px; border-radius: 7px;
+      width: 54px; height: 82px; border-radius: 7px;
       background: linear-gradient(180deg, #fffdf8 0%, #f3ead8 100%);
       border: 1.5px solid #18181b; box-shadow: 0 5px 10px rgba(0, 0, 0, 0.45);
       overflow: hidden; display: flex; align-items: center; justify-content: center;
+      aspect-ratio: 154 / 239;
     }
-    .hwatu img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .hwatu img { width: 100%; height: 100%; object-fit: contain; display: block; }
     .hwatu.deal { animation: dealIn 0.24s cubic-bezier(0.2, 0.85, 0.3, 1) both; }
     .hwatu.reveal { animation: flipReveal 0.28s ease-out both; }
     .hwatu.card-bet-pop { animation: cardBetBlink 0.55s ease-out; }
-    .hwatu.mini { width: 32px; height: 48px; border-radius: 4px; }
+    .hwatu.mini { width: 32px; height: 50px; border-radius: 4px; aspect-ratio: 154 / 239; }
     .hwatu.back {
       background: radial-gradient(circle at 50% 50%, rgba(250, 204, 21, 0.24), transparent 62%), repeating-linear-gradient(135deg, #6b1414 0 5px, #8f1d1d 5px 10px);
       border-color: #fca5a5;
@@ -235,7 +236,7 @@
       .status-msg { font-size: 14.5px; }
       .bet-chip { font-size: 14px; padding: 3px 9px; }
       .seat-left-pos .bet-chip, .seat-right-pos .bet-chip { top: 58px; left: auto; right: auto; }
-      .hwatu { width: 44px; height: 66px; }
+      .hwatu { width: 44px; height: 68px; aspect-ratio: 154 / 239; }
       #btn-rankings { right: 12px; bottom: 10px; }
     }
   </style>
