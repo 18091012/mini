@@ -1601,8 +1601,8 @@
       style.textContent = `
         #btn-hand-rankings {
           position: fixed;
-          top: 12px;
-          right: 12px;
+          right: 24px;
+          bottom: 120px;
           z-index: 40;
           padding: 6px 10px;
           border-radius: 8px;
