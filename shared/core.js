@@ -1448,7 +1448,7 @@
 
         let mainText = ptStr;
         let mainColor = p.points >= 0 ? "text-yellow-300" : "text-rose-400";
-        let subText = `최고 ${bestStr}`;
+        let subText = bestStr;
         if (isBestRankTab) {
           mainText = bestStr;
           mainColor = p.bestRank <= 5 ? "text-indigo-300" : "text-zinc-500";
@@ -1460,8 +1460,6 @@
         }
 
         const ballsHtml = isBestRankTab ? renderLottoRankBallsCompact(p.bestMeta) : "";
-        const leftSubText = `${p.played}회 추첨`;
-
         const rightHtml = isBestRankTab
           ? `
             <div class="flex items-center gap-1.5 flex-nowrap shrink-0" title="${ptStr}">
@@ -1486,12 +1484,10 @@
                 <span>${p.name}</span>
                 ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ""}
               </div>
-              <div class="text-[11px] text-zinc-400 whitespace-nowrap">${leftSubText}</div>
+              <div class="text-[11px] text-zinc-400 whitespace-nowrap">${p.played}회 추첨</div>
             </div>
           </div>
-          <div class="text-right shrink-0">
-            ${rightHtml}
-          </div>
+          <div class="text-right shrink-0">${rightHtml}</div>
         `;
         listEl.appendChild(row);
       });
@@ -1509,9 +1505,7 @@
             played: 0,
             hits: 0,
             points: 0,
-            maxGain: -Infinity,
-            totalBets: 0,
-            totalHits: 0
+            maxGain: -Infinity
           });
         }
         const e = uMap.get(uid);
@@ -1521,15 +1515,12 @@
         if (r.is_win) e.hits += 1;
         e.points += meta.delta;
         if (meta.delta > e.maxGain) e.maxGain = meta.delta;
-        e.totalBets += meta.bets;
-        e.totalHits += meta.hits;
       }
 
       const items = Array.from(uMap.values()).map((it) => ({
         ...it,
         avgGain: it.played > 0 ? it.points / it.played : 0,
-        maxGain: it.played > 0 && Number.isFinite(it.maxGain) ? it.maxGain : 0,
-        areaRate: it.totalBets > 0 ? getWinRate(it.totalHits, it.totalBets) : 0
+        maxGain: it.played > 0 && Number.isFinite(it.maxGain) ? it.maxGain : 0
       }));
 
       items.sort((a, b) => {
@@ -1563,7 +1554,7 @@
 
         let mainText = ptStr;
         let mainColor = p.points >= 0 ? "text-yellow-300" : "text-rose-400";
-        let subText = `최대 ${maxStr}`;
+        let subText = maxStr;
 
         if (hubState.rankSort === "max_gain") {
           mainText = maxStr;
@@ -1574,8 +1565,6 @@
           mainColor = p.avgGain >= 0 ? "text-emerald-400" : "text-rose-400";
           subText = ptStr;
         }
-
-        const areaInfo = p.totalBets > 0 ? `구역 ${p.totalHits}/${p.totalBets} (${p.areaRate}%)` : `${p.hits}판 적중`;
 
         const row = document.createElement("div");
         row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border ${
@@ -1589,7 +1578,7 @@
                 <span>${p.name}</span>
                 ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ""}
               </div>
-              <div class="text-[11px] text-zinc-400">${p.played}스핀 · ${areaInfo} · 평균 ${avgStr}</div>
+              <div class="text-[11px] text-zinc-400">${p.played}스핀</div>
             </div>
           </div>
           <div class="text-right shrink-0">
@@ -1613,9 +1602,7 @@
             isBot: false,
             played: 0,
             wins: 0,
-            rankSum: 0,
-            points: 0,
-            knockouts: 0
+            points: 0
           });
         }
         const e = uMap.get(uid);
@@ -1623,9 +1610,7 @@
         const pl = Number(r.placement) || 4;
         e.played += 1;
         if (r.is_win || pl === 1) e.wins += 1;
-        e.rankSum += pl;
         e.points += (SEOTDA_POINTS_MAP[pl] ?? -1);
-        e.knockouts += Number(r.knockouts) || 0;
       }
 
       const botRows = (hubState.cachedBotStats.seotda || []).map((b) => ({
@@ -1634,31 +1619,25 @@
         isBot: true,
         played: Number(b.played) || 0,
         wins: Number(b.wins) || 0,
-        rankSum: Number(b.rank_sum) || 0,
-        points: Number(b.points) || 0,
-        knockouts: Number(b.knockouts) || 0
+        points: Number(b.points) || 0
       }));
 
       const merged = [...Array.from(uMap.values()), ...botRows].map((it) => ({
         ...it,
-        winRate: getWinRate(it.wins, it.played),
-        avgRank: it.played > 0 ? it.rankSum / it.played : 4
+        winRate: getWinRate(it.wins, it.played)
       }));
 
       merged.sort((a, b) => {
         if (hubState.rankSort === "wins") {
           if (b.wins !== a.wins) return b.wins - a.wins;
-          if (b.points !== a.points) return b.points - a.points;
-          return b.knockouts - a.knockouts;
+          return b.points - a.points;
         }
         if (hubState.rankSort === "winrate") {
           if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-          if (b.wins !== a.wins) return b.wins - a.wins;
           return b.points - a.points;
         }
         if (b.points !== a.points) return b.points - a.points;
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        return b.knockouts - a.knockouts;
+        return b.wins - a.wins;
       });
 
       if (merged.length === 0) {
@@ -1671,13 +1650,12 @@
         const isMe = !p.isBot && p.userId === hubState.currentUser?.id;
         const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
         const ptStr = formatSignedPt(p.points);
-        const avgStr = p.played > 0 ? `${p.avgRank.toFixed(2)}위` : "-";
 
         let mainText = ptStr;
         let mainColor = p.points >= 0 ? "text-yellow-300" : "text-rose-400";
-        let subText = `${p.winRate}%`;
+        let subText = `${p.wins}우승`;
         if (hubState.rankSort === "wins") {
-          mainText = `${p.wins}승`;
+          mainText = `${p.wins}우승`;
           mainColor = p.wins > 0 ? "text-emerald-400" : "text-zinc-300";
           subText = ptStr;
         } else if (hubState.rankSort === "winrate") {
@@ -1699,7 +1677,7 @@
                 ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ""}
                 ${p.isBot ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 font-bold">BOT</span>' : ""}
               </div>
-              <div class="text-[11px] text-zinc-400">${p.played}전 ${p.wins}우승 · 평균 ${avgStr} · KO(처치) ${p.knockouts}</div>
+              <div class="text-[11px] text-zinc-400">${p.played}전</div>
             </div>
           </div>
           <div class="text-right shrink-0">
@@ -1723,9 +1701,7 @@
             isBot: false,
             played: 0,
             wins: 0,
-            rankSum: 0,
             points: 0,
-            knockouts: 0,
             bestHand: ""
           });
         }
@@ -1734,9 +1710,7 @@
         const pl = Number(r.placement) || 9;
         e.played += 1;
         if (r.is_win || pl === 1) e.wins += 1;
-        e.rankSum += pl;
         e.points += (HOLDEM_POINTS_MAP[pl] ?? 0);
-        e.knockouts += Number(r.knockouts) || 0;
         if (r.target_word && cmpHandRecord(r.target_word, e.bestHand) > 0) {
           e.bestHand = r.target_word;
         }
@@ -1748,38 +1722,31 @@
         isBot: true,
         played: Number(b.played) || 0,
         wins: Number(b.wins) || 0,
-        rankSum: Number(b.rank_sum) || 0,
         points: Number(b.points) || 0,
-        knockouts: Number(b.knockouts) || 0,
         bestHand: b.best_hand || ""
       }));
 
       const merged = [...Array.from(uMap.values()), ...botRows].map((it) => ({
         ...it,
-        winRate: getWinRate(it.wins, it.played),
-        avgRank: it.played > 0 ? it.rankSum / it.played : 99
+        winRate: getWinRate(it.wins, it.played)
       }));
 
       merged.sort((a, b) => {
         if (hubState.rankSort === "wins") {
           if (b.wins !== a.wins) return b.wins - a.wins;
-          if (b.points !== a.points) return b.points - a.points;
-          return b.knockouts - a.knockouts;
+          return b.points - a.points;
         }
         if (hubState.rankSort === "winrate") {
           if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-          if (b.wins !== a.wins) return b.wins - a.wins;
           return b.points - a.points;
         }
         if (hubState.rankSort === "best_hand") {
           const cmp = cmpHandRecord(b.bestHand, a.bestHand);
           if (cmp !== 0) return cmp;
-          if (b.points !== a.points) return b.points - a.points;
-          return b.knockouts - a.knockouts;
+          return b.points - a.points;
         }
         if (b.points !== a.points) return b.points - a.points;
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        return b.knockouts - a.knockouts;
+        return b.wins - a.wins;
       });
 
       if (merged.length === 0) {
@@ -1793,17 +1760,16 @@
         const isMe = !p.isBot && p.userId === hubState.currentUser?.id;
         const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
         const ptStr = formatSignedPt(p.points);
-        const avgStr = p.played > 0 ? `${p.avgRank.toFixed(2)}위` : "-";
         const parsedHand = parseHandRecord(p.bestHand);
 
         let mainText = ptStr;
         let mainColor = p.points >= 0 ? "text-yellow-300" : "text-rose-400";
-        let subText = `${p.winRate}%`;
+        let subText = `${p.wins}우승`;
 
         if (hubState.rankSort === "wins") {
-          mainText = `${p.wins}승`;
+          mainText = `${p.wins}우승`;
           mainColor = p.wins > 0 ? "text-emerald-400" : "text-zinc-300";
-          subText = `${p.winRate}%`;
+          subText = ptStr;
         } else if (hubState.rankSort === "winrate") {
           mainText = `${p.winRate}%`;
           mainColor = "text-sky-400";
@@ -1811,8 +1777,8 @@
         }
 
         const leftSubHtml = isBestHandTab
-          ? `<div class="text-[11px] font-bold text-amber-300 mt-0.5">${parsedHand?.name || "-"}</div>`
-          : `<div class="text-[11px] text-zinc-400">${p.played}전 ${p.wins}우승 · 평균 ${avgStr} · KO(처치) ${p.knockouts}</div>`;
+          ? `<div class="text-[11px] font-bold text-amber-300">${parsedHand?.name || "-"}</div>`
+          : `<div class="text-[11px] text-zinc-400">${p.played}전</div>`;
 
         const rightHtml = isBestHandTab
           ? (parsedHand?.cards?.length
@@ -1839,9 +1805,7 @@
               ${leftSubHtml}
             </div>
           </div>
-          <div class="text-right shrink-0">
-            ${rightHtml}
-          </div>
+          <div class="text-right shrink-0">${rightHtml}</div>
         `;
         listEl.appendChild(row);
       });
@@ -1905,57 +1869,26 @@
       if (gType === "lobby") {
         if (hubState.rankSort === "points") {
           if (b.points !== a.points) return b.points - a.points;
-          if (b.wins !== a.wins) return b.wins - a.wins;
-          return b.winRate - a.winRate;
+          return b.wins - a.wins;
         }
         if (hubState.rankSort === "winrate") {
           if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-          if (b.wins !== a.wins) return b.wins - a.wins;
-          return b.points - a.points;
+          return b.wins - a.wins;
         }
         if (b.wins !== a.wins) return b.wins - a.wins;
-        if (b.winRate !== a.winRate) return b.winRate - a.winRate;
         return b.points - a.points;
       }
 
       if (gType === "sudoku" || gType === "nonogram" || gType === "crowns" || gType === "numberlink") {
-        if (hubState.rankSort === "fastest") {
-          const aSec = a.bestSec ?? 999999;
-          const bSec = b.bestSec ?? 999999;
-          if (aSec !== bSec) return aSec - bSec;
-          if (b.wins !== a.wins) return b.wins - a.wins;
-          return b.winRate - a.winRate;
-        }
-        if (hubState.rankSort === "avg_time") {
-          const aAvg = a.avgSec ?? 999999;
-          const bAvg = b.avgSec ?? 999999;
-          if (aAvg !== bAvg) return aAvg - bAvg;
-          if (b.wins !== a.wins) return b.wins - a.wins;
-          return b.winRate - a.winRate;
-        }
-        if (hubState.rankSort === "winrate") {
-          if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-          if (b.wins !== a.wins) return b.wins - a.wins;
-          return (a.bestSec ?? 999999) - (b.bestSec ?? 999999);
-        }
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-        return (a.bestSec ?? 999999) - (b.bestSec ?? 999999);
+        if (hubState.rankSort === "fastest") return (a.bestSec ?? 999999) - (b.bestSec ?? 999999);
+        if (hubState.rankSort === "avg_time") return (a.avgSec ?? 999999) - (b.avgSec ?? 999999);
+        if (hubState.rankSort === "winrate") return b.winRate - a.winRate;
+        return b.wins - a.wins;
       }
 
-      if (hubState.rankSort === "winrate") {
-        if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        return a.avgAttempts - b.avgAttempts;
-      }
-      if (hubState.rankSort === "avg") {
-        if (a.avgAttempts !== b.avgAttempts) return a.avgAttempts - b.avgAttempts;
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        return b.winRate - a.winRate;
-      }
-      if (b.wins !== a.wins) return b.wins - a.wins;
-      if (b.winRate !== a.winRate) return b.winRate - a.winRate;
-      return a.avgAttempts - b.avgAttempts;
+      if (hubState.rankSort === "winrate") return b.winRate - a.winRate;
+      if (hubState.rankSort === "avg") return a.avgAttempts - b.avgAttempts;
+      return b.wins - a.wins;
     });
 
     if (items.length === 0) {
@@ -1967,22 +1900,27 @@
     items.forEach((p, idx) => {
       const isMe = p.userId === hubState.currentUser?.id;
       const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
+      const ptStr = formatSignedPt(p.points);
+
+      let subInfo = `${p.played}전`;
       let rightMain = `${p.wins}승`;
       let rightColor = "text-white";
-      let subInfo = `${p.played}전 ${p.wins}승 · 승률 ${p.winRate}%`;
+      let rightSub = `${p.winRate}%`;
 
       if (gType === "lobby") {
-        const ptStr = formatSignedPt(p.points);
-        subInfo = `${p.wins}승 · 승률 ${p.winRate}% · ${ptStr}`;
+        subInfo = `승률 ${p.winRate}% · ${ptStr}`;
         if (hubState.rankSort === "points") {
           rightMain = ptStr;
           rightColor = p.points >= 0 ? "text-yellow-300" : "text-rose-400";
+          rightSub = `${p.wins}승`;
         } else if (hubState.rankSort === "winrate") {
           rightMain = `${p.winRate}%`;
           rightColor = "text-emerald-400";
+          rightSub = `${p.wins}승`;
+        } else {
+          rightSub = ptStr;
         }
       } else if (gType === "sudoku" || gType === "nonogram" || gType === "crowns" || gType === "numberlink") {
-        subInfo += ` · 최단 ${formatSec(p.bestSec)} · 평균 ${formatSec(p.avgSec)}`;
         if (hubState.rankSort === "fastest") {
           rightMain = formatSec(p.bestSec);
           rightColor = "text-amber-400";
@@ -1993,9 +1931,9 @@
           rightMain = `${p.winRate}%`;
           rightColor = "text-emerald-400";
         }
+        rightSub = `${p.wins}승`;
       } else {
         const avgLabel = p.avgAttempts < 90 ? `${p.avgAttempts.toFixed(1)}회` : "-";
-        subInfo += ` · 평균 ${avgLabel}`;
         if (hubState.rankSort === "winrate") {
           rightMain = `${p.winRate}%`;
           rightColor = "text-emerald-400";
@@ -2003,6 +1941,7 @@
           rightMain = avgLabel;
           rightColor = "text-amber-400";
         }
+        rightSub = `${p.wins}승`;
       }
 
       const row = document.createElement("div");
@@ -2022,7 +1961,7 @@
         </div>
         <div class="text-right shrink-0">
           <div class="font-black ${rightColor} text-sm">${rightMain}</div>
-          <div class="text-[11px] text-zinc-400">${p.wins}승 / ${p.winRate}%</div>
+          <div class="text-[11px] text-zinc-400">${rightSub}</div>
         </div>
       `;
       listEl.appendChild(row);
