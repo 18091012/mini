@@ -220,7 +220,7 @@
   }
 
   function parseLottoMeta(raw, isWin = false) {
-    const out = { delta: 0, rank: 0, match: 0, bonus: 0 };
+    const out = { delta: 0, rank: 0, match: 0, bonus: 0, nums: [], win: [], bn: null };
     if (raw && typeof raw === "string") {
       for (const part of raw.split("|")) {
         const [k, v] = part.split(":");
@@ -228,10 +228,40 @@
         else if (k === "rank") out.rank = Number(v) || 0;
         else if (k === "match") out.match = Number(v) || 0;
         else if (k === "bonus") out.bonus = Number(v) || 0;
+        else if (k === "nums" && v) out.nums = v.split(",").map(Number).filter((n) => !Number.isNaN(n));
+        else if (k === "win" && v) out.win = v.split(",").map(Number).filter((n) => !Number.isNaN(n));
+        else if (k === "bn" && v !== "") out.bn = Number.isNaN(Number(v)) ? null : Number(v);
       }
     }
     if (!out.rank && isWin) out.rank = 5;
     return out;
+  }
+
+  function getLottoBallColorClass(n) {
+    if (n <= 10) return "bg-amber-400 text-zinc-950";
+    if (n <= 20) return "bg-sky-500 text-white";
+    if (n <= 30) return "bg-rose-500 text-white";
+    if (n <= 40) return "bg-zinc-500 text-white";
+    return "bg-emerald-500 text-white";
+  }
+
+  function renderLottoBestBadge(meta) {
+    if (!meta || !meta.win.length) return "";
+    const mySet = new Set(meta.nums);
+    const ballsHtml = meta.win.map((n) => {
+      const hit = mySet.has(n);
+      const ring = hit ? " ring-1 ring-white" : " opacity-75";
+      return `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-black shrink-0 ${getLottoBallColorClass(n)}${ring}">${n}</span>`;
+    }).join("");
+    const bonusHtml = meta.bn !== null
+      ? `<span class="text-zinc-500 font-black text-[10px]">+</span><span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-black shrink-0 ${getLottoBallColorClass(meta.bn)}${mySet.has(meta.bn) ? " ring-1 ring-white" : " opacity-75"}">${meta.bn}</span>`
+      : "";
+    return `
+      <div class="flex flex-col gap-1.5">
+        <div class="text-[10px] font-bold text-indigo-300">최고 ${meta.rank}등 당첨번호 (${meta.match}개 일치${meta.bonus ? " + 보너스" : ""})</div>
+        <div class="flex items-center gap-1 flex-wrap">${ballsHtml}${bonusHtml}</div>
+      </div>
+    `;
   }
 
   function getRecordPoints(r) {
@@ -783,6 +813,7 @@
       const wins = records.filter((r) => Boolean(r.is_win)).length;
       let points = 0;
       let bestRank = 0;
+      let bestMeta = null;
       const rankCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
       for (const r of records) {
         const meta = parseLottoMeta(r.target_word, r.is_win);
@@ -790,6 +821,9 @@
         if (meta.rank >= 1 && meta.rank <= 5) {
           rankCounts[meta.rank] += 1;
           if (bestRank === 0 || meta.rank < bestRank) bestRank = meta.rank;
+          if (meta.win.length > 0 && (!bestMeta || meta.rank < bestMeta.rank || (meta.rank === bestMeta.rank && meta.delta >= bestMeta.delta))) {
+            bestMeta = meta;
+          }
         }
       }
 
@@ -802,13 +836,21 @@
       setText("st-metric4-lbl", "총 추첨");
       setText("st-metric4", `${played}회`);
 
-      subCards.className = "grid grid-cols-5 gap-1.5 mb-3 text-xs";
-      subCards.innerHTML = [1, 2, 3, 4, 5].map((rk) => `
-        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
-          <div class="font-black text-indigo-300 mb-0.5">${rk}등</div>
-          <div class="text-white font-bold">${rankCounts[rk]}</div>
+      const bestBadgeHtml = renderLottoBestBadge(bestMeta);
+      subCards.className = "space-y-2 mb-3 text-xs";
+      subCards.innerHTML = `
+        <div class="grid grid-cols-5 gap-1.5">
+          ${[1, 2, 3, 4, 5].map((rk) => `
+            <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+              <div class="font-black text-indigo-300 mb-0.5">${rk}등</div>
+              <div class="text-white font-bold">${rankCounts[rk]}</div>
+            </div>
+          `).join("")}
         </div>
-      `).join("");
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 min-h-[46px] flex items-center">
+          ${bestBadgeHtml || '<span class="text-[11px] text-zinc-500">저장된 최고 당첨번호 기록 없음</span>'}
+        </div>
+      `;
       return;
     }
 
