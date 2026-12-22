@@ -8,11 +8,14 @@
   const S = {
     phase: "idle", // idle | waiting | ready | result | foul
     waitTimer: null,
-    readyAt: 0,
+    waitTargetAtMs: 0,
+    readyAtPerf: 0,
+    readyAtMs: 0,
     samples: [], // { ms: number, foul: boolean }
     lastEntry: null,
     bestSingleMs: null,
     bestGameAvgMs: null,
+    updatedAt: 0,
     saving: false
   };
 
@@ -48,11 +51,84 @@
     return { bestMs: bestMs ?? fallback, avgMs: avgMs ?? fallback, fouls };
   }
 
-  function updateLobbyBadge(records = null) {
+  function getSnapshot() {
+    return {
+      phase: S.phase,
+      waitTargetAtMs: S.phase === "waiting" ? S.waitTargetAtMs : 0,
+      readyAtMs: S.phase === "ready" ? S.readyAtMs : 0,
+      samples: S.samples.map((x) => ({ ms: Number(x.ms) || 0, foul: Boolean(x.foul) })),
+      lastEntry: S.lastEntry ? { ms: Number(S.lastEntry.ms) || 0, foul: Boolean(S.lastEntry.foul) } : null,
+      updatedAt: S.updatedAt || Date.now()
+    };
+  }
+
+  function scheduleWaitUntil(targetAtMs) {
+    clearWaitTimer();
+    const remain = Math.max(0, targetAtMs - Date.now());
+    S.waitTargetAtMs = targetAtMs;
+    S.waitTimer = setTimeout(() => {
+      S.waitTimer = null;
+      S.phase = "ready";
+      S.readyAtPerf = performance.now();
+      S.readyAtMs = Date.now();
+      S.updatedAt = Date.now();
+      render();
+      hub.persistActiveBundle();
+    }, remain);
+  }
+
+  function applySavedState(saved) {
+    clearWaitTimer();
+    if (!saved || typeof saved !== "object") return;
+
+    const samples = Array.isArray(saved.samples)
+      ? saved.samples
+          .slice(0, ROUNDS_PER_GAME)
+          .map((x) => ({ ms: Number(x?.ms) || 0, foul: Boolean(x?.foul) }))
+      : [];
+
+    S.samples = samples;
+    S.lastEntry = saved.lastEntry
+      ? { ms: Number(saved.lastEntry.ms) || 0, foul: Boolean(saved.lastEntry.foul) }
+      : (samples.length ? samples[samples.length - 1] : null);
+    S.updatedAt = hub.parseTs(saved.updatedAt) || Date.now();
+
+    const savedPhase = saved.phase || "idle";
+    if (savedPhase === "waiting") {
+      const targetAt = Number(saved.waitTargetAtMs) || 0;
+      if (targetAt > Date.now()) {
+        S.phase = "waiting";
+        scheduleWaitUntil(targetAt);
+      } else {
+        S.phase = "ready";
+        S.readyAtMs = targetAt || Date.now();
+        S.readyAtPerf = performance.now();
+      }
+    } else if (savedPhase === "ready") {
+      S.phase = "ready";
+      S.readyAtMs = Number(saved.readyAtMs) || Date.now();
+      S.readyAtPerf = performance.now();
+    } else {
+      S.phase = ["idle", "result", "foul"].includes(savedPhase) ? savedPhase : "idle";
+    }
+  }
+
+  function updateLobbyBadge(savedOrRecords = null) {
     const el = document.getElementById("badge-reaction");
     if (!el) return;
-    const recs = Array.isArray(records)
-      ? records
+
+    const saved = (savedOrRecords && !Array.isArray(savedOrRecords) && typeof savedOrRecords === "object")
+      ? savedOrRecords
+      : null;
+
+    if (saved && Array.isArray(saved.samples) && saved.samples.length > 0 && saved.samples.length < ROUNDS_PER_GAME) {
+      el.textContent = `진행 중 (${saved.samples.length}/${ROUNDS_PER_GAME})`;
+      el.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold mb-1.5";
+      return;
+    }
+
+    const recs = Array.isArray(savedOrRecords)
+      ? savedOrRecords
       : (typeof hub.getUserRecordsByType === "function" ? hub.getUserRecordsByType("reaction") : []);
     let bestSingle = null;
     for (const r of recs) {
@@ -66,7 +142,10 @@
   }
 
   function render() {
-    updateLobbyBadge();
+    if (hub.pageType === "lobby") {
+      updateLobbyBadge();
+      return;
+    }
     if (hub.pageType !== "reaction") return;
 
     const pad = document.getElementById("rx-pad");
@@ -139,14 +218,11 @@
       S.lastEntry = null;
     }
     S.phase = "waiting";
-    render();
-
+    S.updatedAt = Date.now();
     const delayMs = 1200 + Math.floor(Math.random() * 2300);
-    S.waitTimer = setTimeout(() => {
-      S.phase = "ready";
-      S.readyAt = performance.now();
-      render();
-    }, delayMs);
+    scheduleWaitUntil(Date.now() + delayMs);
+    render();
+    hub.persistActiveBundle();
   }
 
   async function finishGameIfReady() {
@@ -168,6 +244,8 @@
     });
 
     S.saving = false;
+    S.updatedAt = Date.now();
+    await hub.persistActiveBundle();
     const foulNote = fouls > 0 ? ` · 부정 ${fouls}회` : "";
     hub.showToast(`1판 저장 완료 · 1회 최고 ${best}ms / 1판 평균 ${avg}ms${foulNote}`, 2600);
   }
@@ -183,45 +261,65 @@
 
     if (S.phase === "waiting") {
       clearWaitTimer();
+      S.waitTargetAtMs = 0;
       const entry = { ms: FOUL_PENALTY_MS, foul: true };
       S.lastEntry = entry;
       S.samples.push(entry);
       S.phase = "foul";
+      S.updatedAt = Date.now();
       render();
       hub.showToast(`부정출발! ${FOUL_PENALTY_MS}ms 패널티가 기록됩니다.`, 1800);
       if (S.samples.length >= ROUNDS_PER_GAME) {
         await finishGameIfReady();
         render();
+      } else {
+        await hub.persistActiveBundle();
       }
       return;
     }
 
     if (S.phase === "ready") {
-      const elapsed = Math.max(1, Math.round(performance.now() - S.readyAt));
+      const elapsed = S.readyAtPerf > 0
+        ? Math.max(1, Math.round(performance.now() - S.readyAtPerf))
+        : Math.max(1, Math.round(Date.now() - (S.readyAtMs || Date.now())));
       const entry = { ms: elapsed, foul: false };
       S.lastEntry = entry;
       S.samples.push(entry);
       S.phase = "result";
+      S.updatedAt = Date.now();
       render();
       if (S.samples.length >= ROUNDS_PER_GAME) {
         await finishGameIfReady();
         render();
+      } else {
+        await hub.persistActiveBundle();
       }
     }
   }
 
-  function startNewGame() {
+  async function startNewGame() {
     clearWaitTimer();
+    S.waitTargetAtMs = 0;
+    S.readyAtPerf = 0;
+    S.readyAtMs = 0;
     S.samples = [];
     S.lastEntry = null;
     S.phase = "idle";
+    S.updatedAt = Date.now();
     render();
+    await hub.persistActiveBundle();
   }
 
   function bindEvents() {
     if (hub.pageType !== "reaction") return;
     document.getElementById("rx-pad")?.addEventListener("pointerdown", handlePadPointerDown);
-    document.getElementById("rx-reset")?.addEventListener("click", startNewGame);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && S.phase === "waiting") {
+        hub.persistActiveBundle();
+      } else if (!document.hidden && S.phase === "waiting" && S.waitTargetAtMs > 0) {
+        scheduleWaitUntil(S.waitTargetAtMs);
+      }
+    });
   }
 
   bindEvents();
@@ -242,17 +340,42 @@
         S.bestSingleMs = bSingle;
         S.bestGameAvgMs = bAvg;
       }
-      updateLobbyBadge(recs);
+      if (ctx?.savedGame) {
+        applySavedState(ctx.savedGame);
+      }
+      updateLobbyBadge(ctx?.savedGame || recs);
       render();
+    },
+    applySavedState,
+    getSnapshot,
+    onBeforeSignOut() {
+      clearWaitTimer();
     },
     updateLobbyBadge,
     renderAll: render,
     startNewGame,
     needsForfeit() {
-      return S.phase === "waiting" || S.phase === "ready" || (S.samples.length > 0 && S.samples.length < ROUNDS_PER_GAME);
+      return !S.saving && (S.phase === "waiting" || S.phase === "ready" || (S.samples.length > 0 && S.samples.length < ROUNDS_PER_GAME));
     },
-    getForfeitMessage() {
-      return "진행 중인 판이 있습니다. 새 게임을 시작하면 현재 판 기록은 <strong>저장되지 않습니다</strong>.";
+    getForfeitMessage(actionLabel = "새 게임") {
+      const remaining = Math.max(1, ROUNDS_PER_GAME - S.samples.length);
+      return `진행 중인 판(${S.samples.length}/${ROUNDS_PER_GAME}회)이 있습니다. ${actionLabel}하면 <strong>나머지 ${remaining}회가 모두 ${FOUL_PENALTY_MS}ms(부정출발)로 기록</strong>되고 저장됩니다.`;
+    },
+    async onForfeitConfirmed() {
+      if (S.saving) return;
+      clearWaitTimer();
+      S.waitTargetAtMs = 0;
+      S.readyAtPerf = 0;
+      S.readyAtMs = 0;
+      while (S.samples.length < ROUNDS_PER_GAME) {
+        const entry = { ms: FOUL_PENALTY_MS, foul: true };
+        S.samples.push(entry);
+        S.lastEntry = entry;
+      }
+      S.phase = "foul";
+      S.updatedAt = Date.now();
+      render();
+      await finishGameIfReady();
     },
     getHelpContent() {
       return {
@@ -260,7 +383,8 @@
         html: `
           <p><strong>방법:</strong> 빨간 대기 화면이 <strong>초록색</strong>으로 바뀌는 순간 터치/클릭합니다.</p>
           <p><strong>부정출발:</strong> 초록색이 되기 전에 누르면 <strong>${FOUL_PENALTY_MS}ms 패널티</strong>가 해당 회차 기록으로 들어갑니다.</p>
-          <p><strong>기록:</strong> 5회 완료 시 <strong>1회 최고</strong>(단발 최단), <strong>1판 최고</strong>(1판 평균 최단), <strong>평균속도</strong>(전체 평균)가 랭킹에 반영됩니다.</p>
+          <p><strong>새 게임:</strong> 진행 중 새 게임을 시작하면 <strong>나머지 회차가 모두 ${FOUL_PENALTY_MS}ms로 기록</strong>된 뒤 저장됩니다.</p>
+          <p><strong>진행 저장:</strong> 중간에 나가도 현재 판 진행상황이 자동 저장되며, 5회 완료 시 <strong>1회 최고</strong>·<strong>1판 최고</strong>·<strong>평균속도</strong>가 랭킹에 반영됩니다.</p>
         `
       };
     }
