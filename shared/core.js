@@ -270,12 +270,12 @@
     const ballsHtml = meta.win.map((n) => {
       const hit = mySet.has(n);
       const ring = hit ? " ring-1 ring-white" : " opacity-75";
-      return `<span class="inline-flex items-center justify-center w-[18px] h-[18px] rounded-full text-[8px] font-black shrink-0 ${getLottoBallColorClass(n)}${ring}">${n}</span>`;
+      return `<span class="inline-flex items-center justify-center w-4 h-4 rounded-full text-[8px] font-black leading-none shrink-0 ${getLottoBallColorClass(n)}${ring}">${n}</span>`;
     }).join("");
     const bonusHtml = meta.bn !== null
-      ? `<span class="text-zinc-500 font-black text-[8px] px-0.5">+</span><span class="inline-flex items-center justify-center w-[18px] h-[18px] rounded-full text-[8px] font-black shrink-0 ${getLottoBallColorClass(meta.bn)}${mySet.has(meta.bn) ? " ring-1 ring-white" : " opacity-75"}">${meta.bn}</span>`
+      ? `<span class="text-zinc-500 font-black text-[8px] px-0.5 shrink-0">+</span><span class="inline-flex items-center justify-center w-4 h-4 rounded-full text-[8px] font-black leading-none shrink-0 ${getLottoBallColorClass(meta.bn)}${mySet.has(meta.bn) ? " ring-1 ring-white" : " opacity-75"}">${meta.bn}</span>`
       : "";
-    return `<div class="inline-flex items-center gap-0.5 flex-nowrap">${ballsHtml}${bonusHtml}</div>`;
+    return `<div class="inline-flex items-center gap-[2px] flex-nowrap shrink-0">${ballsHtml}${bonusHtml}</div>`;
   }
 
   function getRecordPoints(r) {
@@ -1459,14 +1459,16 @@
         }
 
         const ballsHtml = isBestRankTab ? renderLottoRankBallsCompact(p.bestMeta) : "";
+        const leftSubText = isBestRankTab
+          ? `${p.played}회 · ${p.wins}당첨`
+          : `${p.played}회 추첨 · ${p.wins}회 당첨`;
+
         const rightHtml = isBestRankTab
           ? `
-            <div class="flex flex-col items-end gap-1">
-              <div class="flex items-center gap-1.5">
-                <span class="font-black ${mainColor} text-sm">${mainText}</span>
-                <span class="text-[11px] text-zinc-400">${subText}</span>
-              </div>
-              ${ballsHtml || '<span class="text-[10px] text-zinc-500">번호 기록 없음</span>'}
+            <div class="flex items-center gap-1.5 flex-nowrap shrink-0" title="${mainText} (${subText})">
+              ${ballsHtml || '<span class="text-[10px] text-zinc-500 whitespace-nowrap">번호 없음</span>'}
+              <span class="font-black ${mainColor} text-xs whitespace-nowrap">${mainText}</span>
+              <span class="text-[10px] text-zinc-400 whitespace-nowrap">${subText}</span>
             </div>
           `
           : `
@@ -1479,14 +1481,14 @@
           isMe ? "bg-emerald-950/35 border-emerald-600/50" : "bg-zinc-950 border-zinc-800"
         }`;
         row.innerHTML = `
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span class="font-black text-sm w-7 text-center shrink-0">${medal}</span>
+          <div class="flex items-center gap-2 min-w-0 shrink-0">
+            <span class="font-black text-sm w-6 text-center shrink-0">${medal}</span>
             <div class="min-w-0">
-              <div class="font-extrabold text-white truncate flex items-center gap-1.5">
+              <div class="font-extrabold text-white truncate flex items-center gap-1 whitespace-nowrap">
                 <span>${p.name}</span>
                 ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ""}
               </div>
-              <div class="text-[11px] text-zinc-400">${p.played}회 추첨 · ${p.wins}회 당첨</div>
+              <div class="text-[11px] text-zinc-400 whitespace-nowrap">${leftSubText}</div>
             </div>
           </div>
           <div class="text-right shrink-0">
