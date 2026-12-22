@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>로또 - 미니게임 허브</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="../mini.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-main: #121213;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-main);
+      color: #ffffff;
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+    .lt-ball {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 9999px;
+      font-weight: 900;
+      font-size: 0.875rem;
+      line-height: 1;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.25);
+    }
+    .lt-num-btn {
+      aspect-ratio: 1 / 1;
+      border-radius: 0.65rem;
+      border: 1px solid #27272a;
+      background: #18181b;
+      color: #e4e4e7;
+      font-weight: 800;
+      font-size: 0.875rem;
+      transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .lt-num-btn:active {
+      transform: scale(0.94);
+    }
+    .lt-num-btn.selected {
+      background: #4f46e5;
+      border-color: #818cf8;
+      color: #ffffff;
+      box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.45);
+    }
+  </style>
+</head>
+<body data-page="lotto">
+  <!-- 필수 카카오 로그인 게이트 -->
+  <div id="auth-gate" class="fixed inset-0 z-50 bg-[#121213] flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-xs font-bold mb-3">
+        로또 (6/45)
+      </div>
+      <h1 class="text-2xl font-black text-white mb-2">카카오 로그인이 필요합니다</h1>
+      <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed mb-5">
+        계정별 전적과 포인트 랭킹 저장을 위해 카카오 계정으로 로그인해 주세요.
+      </p>
+      <button id="btn-gate-kakao-login" type="button" class="w-full py-3 rounded-xl bg-[#FEE500] hover:bg-[#f5dc00] text-[#191919] font-extrabold text-sm transition">
+        카카오로 계속하기
+      </button>
+      <p id="auth-gate-status" class="mt-3 text-xs text-zinc-500">세션 확인 중...</p>
+    </div>
+  </div>
+
+  <!-- 메인 앱 쉘 -->
+  <div id="app-shell" class="hidden flex-1 flex flex-col">
+    <!-- 공통 상단 헤더 -->
+    <header class="w-full border-b border-zinc-800 bg-[#121213]/95 sticky top-0 z-30">
+      <div class="max-w-xl mx-auto px-2.5 sm:px-3 py-2 flex items-center justify-between gap-1.5">
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btn-lobby" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] sm:text-xs font-bold transition whitespace-nowrap shrink-0">
+            홈
+          </button>
+          <button id="btn-help" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-[11px] sm:text-xs font-semibold transition whitespace-nowrap shrink-0">
+            규칙
+          </button>
+          <button id="btn-stats" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-[11px] sm:text-xs font-semibold transition whitespace-nowrap shrink-0">
+            랭킹
+          </button>
+        </div>
+
+        <div class="text-center min-w-0 truncate">
+          <h1 class="text-base sm:text-xl font-black tracking-tight text-white truncate">로또</h1>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btn-kakao-logout" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] sm:text-xs font-bold transition whitespace-nowrap shrink-0">
+            로그아웃
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 토스트 영역 -->
+    <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-xs px-4"></div>
+
+    <!-- 게임 본문 -->
+    <main class="flex-1 w-full max-w-xl mx-auto px-3 sm:px-4 py-4 flex flex-col gap-3">
+      <!-- 상단 상태 바 -->
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <span class="px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-300 font-bold">1pt 고정 · 6/45</span>
+        <span id="lt-selected-count" class="px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-extrabold">선택 0 / 6</span>
+      </div>
+
+      <!-- 추첨 결과 박스 -->
+      <section class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 text-center">
+        <div class="text-[11px] text-zinc-400 font-bold mb-2">추첨 번호</div>
+        <div id="lt-draw-balls" class="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap min-h-[2.5rem]">
+          <span class="text-xs text-zinc-500">번호 6개를 선택하고 추첨을 눌러주세요</span>
+        </div>
+        <div id="lt-result-banner" class="mt-3 text-xs sm:text-sm font-black text-zinc-300 min-h-[1.25rem]"></div>
+      </section>
+
+      <!-- 내 선택 번호 미리보기 -->
+      <section class="bg-zinc-900/70 border border-zinc-800 rounded-2xl px-4 py-3">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-[11px] text-zinc-400 font-bold">내 선택 번호</span>
+          <div class="flex items-center gap-1.5">
+            <button id="lt-auto" type="button" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] font-bold transition">자동 선택</button>
+            <button id="lt-clear" type="button" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] font-bold transition">초기화</button>
+          </div>
+        </div>
+        <div id="lt-my-balls" class="flex items-center justify-center gap-1.5 min-h-[2.25rem]">
+          <span class="text-xs text-zinc-500">선택된 번호 없음</span>
+        </div>
+      </section>
+
+      <!-- 1~45 번호판 -->
+      <section class="bg-zinc-900 border border-zinc-800 rounded-2xl p-3">
+        <div id="lt-grid" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
+      </section>
+
+      <!-- 추첨 버튼 -->
+      <button id="lt-draw" type="button" disabled class="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-zinc-800 disabled:text-zinc-500 text-white font-black text-base transition shadow-lg">
+        추첨 (1pt)
+      </button>
+
+      <!-- 배당 안내 -->
+      <section class="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-3 text-[11px] text-zinc-400">
+        <div class="grid grid-cols-5 gap-1 text-center font-bold">
+          <div class="bg-zinc-950 rounded-lg py-1.5 px-1">
+            <div class="text-zinc-300">5등</div>
+            <div class="text-emerald-400">5pt</div>
+          </div>
+          <div class="bg-zinc-950 rounded-lg py-1.5 px-1">
+            <div class="text-zinc-300">4등</div>
+            <div class="text-sky-400">50pt</div>
+          </div>
+          <div class="bg-zinc-950 rounded-lg py-1.5 px-1">
+            <div class="text-zinc-300">3등</div>
+            <div class="text-purple-400">1,500</div>
+          </div>
+          <div class="bg-zinc-950 rounded-lg py-1.5 px-1">
+            <div class="text-zinc-300">2등</div>
+            <div class="text-amber-300">50,000</div>
+          </div>
+          <div class="bg-zinc-950 rounded-lg py-1.5 px-1">
+            <div class="text-zinc-300">1등</div>
+            <div class="text-rose-400">200만</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 패배 처리 경고 모달 -->
+  <div id="modal-forfeit" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-rose-500/50 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl">
+      <div class="text-3xl mb-2">⚠️</div>
+      <h2 class="text-lg font-black text-white mb-1.5">진행 중인 판이 패배 처리됩니다</h2>
+      <p id="forfeit-desc" class="text-xs sm:text-sm text-zinc-300 leading-relaxed mb-4"></p>
+      <div class="flex gap-2">
+        <button type="button" id="btn-cancel-forfeit" class="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-sm transition">계속 플레이</button>
+        <button type="button" id="btn-confirm-forfeit" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm transition">패배 인정 후 시작</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 규칙 모달 -->
+  <div id="modal-help" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[88dvh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="help-title" class="text-lg font-black text-white">게임 규칙</h2>
+        <button type="button" id="btn-close-help" class="text-zinc-400 hover:text-white p-1 text-lg font-bold">✕</button>
+      </div>
+      <div id="help-game-tabs" class="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[11px] sm:text-xs font-extrabold"></div>
+      <div id="help-body" class="space-y-2.5 text-xs sm:text-sm text-zinc-300 leading-relaxed"></div>
+      <button type="button" id="btn-confirm-help" class="mt-4 w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">확인</button>
+    </div>
+  </div>
+
+  <!-- 전적 및 사람들 랭킹 모달 -->
+  <div id="modal-stats" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 id="stats-modal-title" class="text-lg font-black text-white">전적 및 사람들 랭킹</h2>
+          <p id="stats-user-label" class="text-xs text-zinc-400"></p>
+        </div>
+        <button type="button" id="btn-close-stats" class="text-zinc-400 hover:text-white p-1 text-lg font-bold">✕</button>
+      </div>
+
+      <div id="stats-game-tabs" class="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[11px] sm:text-xs font-extrabold"></div>
+
+      <div id="stats-sub-tabs" class="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-4 text-xs font-extrabold">
+        <button type="button" id="tab-my-stats" class="py-2 rounded-lg bg-zinc-700 text-white transition">내 전적</button>
+        <button type="button" id="tab-ranking" class="py-2 rounded-lg text-zinc-400 hover:text-white transition">사람들 랭킹</button>
+      </div>
+
+      <div id="panel-my-stats">
+        <div class="grid grid-cols-4 gap-2 text-center mb-4">
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+            <div id="st-wins" class="text-lg font-black text-white">0회</div>
+            <div class="text-[11px] text-zinc-400">당첨</div>
+          </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+            <div id="st-winrate" class="text-lg font-black text-emerald-400">0pt</div>
+            <div class="text-[11px] text-zinc-400">누적</div>
+          </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+            <div id="st-metric3" class="text-lg font-black text-amber-400">-</div>
+            <div id="st-metric3-lbl" class="text-[11px] text-zinc-400">최고등수</div>
+          </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+            <div id="st-metric4" class="text-lg font-black text-sky-400">0회</div>
+            <div id="st-metric4-lbl" class="text-[11px] text-zinc-400">총 추첨</div>
+          </div>
+        </div>
+        <div id="stats-sub-cards" class="grid grid-cols-3 gap-2 mb-4 text-xs"></div>
+        <div id="word-dist-wrap" class="hidden">
+          <div id="guess-distribution" class="space-y-1.5 text-xs"></div>
+        </div>
+      </div>
+
+      <div id="panel-ranking" class="hidden">
+        <div id="rank-filter-bar" class="hidden"></div>
+        <div class="flex items-center justify-between gap-2 mb-3 text-xs">
+          <div id="rank-sort-bar" class="inline-flex bg-zinc-950 p-1 rounded-xl border border-zinc-800 font-extrabold"></div>
+          <button type="button" id="btn-refresh-ranking" class="text-emerald-400 hover:text-emerald-300 font-bold shrink-0">새로고침</button>
+        </div>
+        <div id="ranking-list" class="space-y-2 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared/core.js"></script>
+  <script src="./lotto.js"></script>
+</body>
+</html>
