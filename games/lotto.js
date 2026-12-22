@@ -178,7 +178,7 @@
     await hub.insertRecordToSupabase({
       game_type: "lotto",
       mode: "6_45",
-      target_word: `delta:${delta}|rank:${rank}|match:${match}|bonus:${bonusHit ? 1 : 0}`,
+      target_word: `delta:${delta}|rank:${rank}|match:${match}|bonus:${bonusHit ? 1 : 0}|nums:${myNums.join(",")}|win:${winNums.join(",")}|bn:${bonus}`,
       attempts: 1,
       placement: rank > 0 ? rank : 6,
       is_win: isWin,
