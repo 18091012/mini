@@ -117,9 +117,12 @@
     const el = document.getElementById("badge-reaction");
     if (!el) return;
 
-    const saved = (savedOrRecords && !Array.isArray(savedOrRecords) && typeof savedOrRecords === "object")
-      ? savedOrRecords
-      : null;
+    let saved = null;
+    if (savedOrRecords && !Array.isArray(savedOrRecords) && typeof savedOrRecords === "object") {
+      saved = savedOrRecords;
+    } else if (typeof hub.getSavedGameByType === "function") {
+      saved = hub.getSavedGameByType("reaction");
+    }
 
     if (saved && Array.isArray(saved.samples) && saved.samples.length > 0 && saved.samples.length < ROUNDS_PER_GAME) {
       el.textContent = `진행 중 (${saved.samples.length}/${ROUNDS_PER_GAME})`;
@@ -127,18 +130,14 @@
       return;
     }
 
-    const recs = Array.isArray(savedOrRecords)
-      ? savedOrRecords
-      : (typeof hub.getUserRecordsByType === "function" ? hub.getUserRecordsByType("reaction") : []);
-    let bestSingle = null;
-    for (const r of recs) {
-      const { bestMs } = parseReactionMeta(r.target_word, r.clear_seconds);
-      if (bestMs !== null && (bestSingle === null || bestMs < bestSingle)) {
-        bestSingle = bestMs;
-      }
+    if (S.samples.length > 0 && S.samples.length < ROUNDS_PER_GAME) {
+      el.textContent = `진행 중 (${S.samples.length}/${ROUNDS_PER_GAME})`;
+      el.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold mb-1.5";
+      return;
     }
-    el.textContent = bestSingle !== null ? `최고 ${bestSingle}ms` : "대기 중";
-    el.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 mb-1.5";
+
+    el.textContent = "새 판";
+    el.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5";
   }
 
   function render() {
