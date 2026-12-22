@@ -85,7 +85,7 @@
     if (listEl) {
       listEl.innerHTML = S.samples.length
         ? S.samples.map((ms, i) => `<span class="px-2 py-0.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-bold text-zinc-200">#${i + 1} ${ms}ms</span>`).join("")
-        : '<span class="text-[11px] text-zinc-500">5회 측정 시 1판 기록이 저장됩니다.</span>';
+        : '<span class="text-[11px] text-zinc-500">5회 연속 성공 시 1판 기록이 저장됩니다.</span>';
     }
 
     if (!pad || !statusEl || !subEl) return;
@@ -100,8 +100,8 @@
       subEl.textContent = "최대한 빠르게 누르세요";
     } else if (S.phase === "foul") {
       pad.className = "w-full h-64 sm:h-72 rounded-2xl border border-amber-500/50 bg-amber-950/50 flex flex-col items-center justify-center cursor-pointer select-none transition";
-      statusEl.textContent = "부정출발!";
-      subEl.textContent = "너무 빨랐어요. 눌러서 다시 대기";
+      statusEl.textContent = "부정출발 · 판 무효";
+      subEl.textContent = "기록이 초기화되었습니다. 눌러서 새 판 시작";
     } else if (S.phase === "result") {
       pad.className = "w-full h-64 sm:h-72 rounded-2xl border border-sky-500/40 bg-zinc-900 flex flex-col items-center justify-center cursor-pointer select-none transition";
       statusEl.textContent = S.lastMs !== null ? `${S.lastMs}ms` : "완료";
@@ -117,7 +117,7 @@
 
   function armWaitRound() {
     clearWaitTimer();
-    if (S.samples.length >= ROUNDS_PER_GAME) {
+    if (S.samples.length >= ROUNDS_PER_GAME || S.phase === "foul") {
       S.samples = [];
       S.lastMs = null;
     }
@@ -165,9 +165,11 @@
 
     if (S.phase === "waiting") {
       clearWaitTimer();
+      S.samples = [];
+      S.lastMs = null;
       S.phase = "foul";
       render();
-      hub.showToast("신호 전에 눌렀습니다.", 1400);
+      hub.showToast("부정출발! 이번 판은 무효 처리되었습니다.", 1800);
       return;
     }
 
@@ -223,7 +225,7 @@
     renderAll: render,
     startNewGame,
     needsForfeit() {
-      return S.phase === "waiting" || S.phase === "ready" || (S.samples.length > 0 && S.samples.length < ROUNDS_PER_GAME);
+      return false;
     },
     getForfeitMessage() {
       return "진행 중인 판이 있습니다. 새 게임을 시작하면 현재 판 기록은 <strong>저장되지 않습니다</strong>.";
@@ -233,8 +235,8 @@
         title: "반응속도 규칙",
         html: `
           <p><strong>방법:</strong> 빨간 대기 화면이 <strong>초록색</strong>으로 바뀌는 순간 터치/클릭합니다.</p>
-          <p><strong>부정출발:</strong> 초록색이 되기 전에 누르면 해당 시도는 무효 처리됩니다.</p>
-          <p><strong>기록:</strong> 5회 1판을 마치면 <strong>1회 최고</strong>(단발 최단), <strong>1판 최고</strong>(1판 평균 최단), <strong>평균속도</strong>(전체 평균)가 랭킹에 반영됩니다.</p>
+          <p><strong>부정출발:</strong> 초록색이 되기 전에 누르면 <strong>해당 판이 즉시 무효 처리</strong>되며, 기권·패배 기록은 남지 않습니다.</p>
+          <p><strong>기록:</strong> 5회 연속 성공 시 <strong>1회 최고</strong>(단발 최단), <strong>1판 최고</strong>(1판 평균 최단), <strong>평균속도</strong>(전체 평균)가 랭킹에 반영됩니다.</p>
         `
       };
     }
