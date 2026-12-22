@@ -270,12 +270,12 @@
     const ballsHtml = meta.win.map((n) => {
       const hit = mySet.has(n);
       const ring = hit ? " ring-1 ring-white" : " opacity-75";
-      return `<span class="inline-flex items-center justify-center w-4 h-4 rounded-full text-[8px] font-black leading-none shrink-0 ${getLottoBallColorClass(n)}${ring}">${n}</span>`;
+      return `<span class="inline-flex items-center justify-center w-[15px] h-[15px] rounded-full text-[7px] font-black leading-none shrink-0 ${getLottoBallColorClass(n)}${ring}">${n}</span>`;
     }).join("");
     const bonusHtml = meta.bn !== null
-      ? `<span class="text-zinc-500 font-black text-[8px] px-0.5 shrink-0">+</span><span class="inline-flex items-center justify-center w-4 h-4 rounded-full text-[8px] font-black leading-none shrink-0 ${getLottoBallColorClass(meta.bn)}${mySet.has(meta.bn) ? " ring-1 ring-white" : " opacity-75"}">${meta.bn}</span>`
+      ? `<span class="text-zinc-500 font-black text-[7px] px-[1px] shrink-0">+</span><span class="inline-flex items-center justify-center w-[15px] h-[15px] rounded-full text-[7px] font-black leading-none shrink-0 ${getLottoBallColorClass(meta.bn)}${mySet.has(meta.bn) ? " ring-1 ring-white" : " opacity-75"}">${meta.bn}</span>`
       : "";
-    return `<div class="inline-flex items-center gap-[2px] flex-nowrap shrink-0">${ballsHtml}${bonusHtml}</div>`;
+    return `<div class="inline-flex items-center gap-[1.5px] flex-nowrap shrink-0">${ballsHtml}${bonusHtml}</div>`;
   }
 
   function getRecordPoints(r) {
@@ -1438,6 +1438,7 @@
       }
 
       const isBestRankTab = hubState.rankSort === "best_rank";
+      const isWinsTab = hubState.rankSort === "wins";
       listEl.innerHTML = "";
       items.forEach((p, idx) => {
         const isMe = p.userId === hubState.currentUser?.id;
@@ -1451,29 +1452,26 @@
         if (isBestRankTab) {
           mainText = bestStr;
           mainColor = p.bestRank <= 5 ? "text-indigo-300" : "text-zinc-500";
-          subText = ptStr;
-        } else if (hubState.rankSort === "wins") {
+          subText = "";
+        } else if (isWinsTab) {
           mainText = `${p.wins}회`;
           mainColor = "text-emerald-400";
           subText = ptStr;
         }
 
         const ballsHtml = isBestRankTab ? renderLottoRankBallsCompact(p.bestMeta) : "";
-        const leftSubText = isBestRankTab
-          ? `${p.played}회 · ${p.wins}당첨`
-          : `${p.played}회 추첨 · ${p.wins}회 당첨`;
+        const leftSubText = `${p.played}회 추첨`;
 
         const rightHtml = isBestRankTab
           ? `
-            <div class="flex items-center gap-1.5 flex-nowrap shrink-0" title="${mainText} (${subText})">
-              ${ballsHtml || '<span class="text-[10px] text-zinc-500 whitespace-nowrap">번호 없음</span>'}
-              <span class="font-black ${mainColor} text-xs whitespace-nowrap">${mainText}</span>
-              <span class="text-[10px] text-zinc-400 whitespace-nowrap">${subText}</span>
+            <div class="flex items-center gap-1.5 flex-nowrap shrink-0" title="${ptStr}">
+              ${ballsHtml}
+              <span class="font-black ${mainColor} text-sm whitespace-nowrap">${mainText}</span>
             </div>
           `
           : `
-            <div class="font-black ${mainColor} text-sm">${mainText}</div>
-            <div class="text-[11px] text-zinc-400">${subText}</div>
+            <div class="font-black ${mainColor} text-sm whitespace-nowrap">${mainText}</div>
+            ${subText ? `<div class="text-[11px] text-zinc-400 whitespace-nowrap">${subText}</div>` : ""}
           `;
 
         const row = document.createElement("div");
