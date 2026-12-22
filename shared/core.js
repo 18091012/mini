@@ -149,8 +149,8 @@
       filters: [{ id: "all", label: "유러피언" }],
       sorts: [
         { id: "points", label: "포인트 순" },
-        { id: "avg_gain", label: "평균획득 순" },
-        { id: "max_gain", label: "최대획득 순" }
+        { id: "max_gain", label: "최대획득 순" },
+        { id: "avg_gain", label: "평균획득 순" }
       ],
       matchFilter: () => true
     }
@@ -765,10 +765,10 @@
       setText("stats-user-label", `${nickname} · 총 ${played}스핀 ${hits}판 적중`);
       setText("st-wins", `${hits}판`);
       setText("st-winrate", formatSignedPt(points));
-      setText("st-metric3-lbl", "평균획득");
-      setText("st-metric3", played > 0 ? formatSignedFixed1(avgGain) : "0.0pt");
-      setText("st-metric4-lbl", "최대획득");
-      setText("st-metric4", played > 0 ? formatSignedPt(maxGain) : "0pt");
+      setText("st-metric3-lbl", "최대획득");
+      setText("st-metric3", played > 0 ? formatSignedPt(maxGain) : "0pt");
+      setText("st-metric4-lbl", "평균획득");
+      setText("st-metric4", played > 0 ? formatSignedFixed1(avgGain) : "0.0pt");
 
       subCards.className = "grid grid-cols-2 gap-2 mb-3 text-xs";
       subCards.innerHTML = `
@@ -1278,7 +1278,6 @@
         if (r.is_win) e.hits += 1;
         e.points += meta.delta;
         if (meta.delta > e.maxGain) e.maxGain = meta.delta;
-        totalBets += meta.bets;
         e.totalBets += meta.bets;
         e.totalHits += meta.hits;
       }
@@ -1291,19 +1290,19 @@
       }));
 
       items.sort((a, b) => {
-        if (hubState.rankSort === "avg_gain") {
-          if (b.avgGain !== a.avgGain) return b.avgGain - a.avgGain;
-          if (b.points !== a.points) return b.points - a.points;
-          return b.maxGain - a.maxGain;
-        }
         if (hubState.rankSort === "max_gain") {
           if (b.maxGain !== a.maxGain) return b.maxGain - a.maxGain;
           if (b.points !== a.points) return b.points - a.points;
           return b.avgGain - a.avgGain;
         }
+        if (hubState.rankSort === "avg_gain") {
+          if (b.avgGain !== a.avgGain) return b.avgGain - a.avgGain;
+          if (b.points !== a.points) return b.points - a.points;
+          return b.maxGain - a.maxGain;
+        }
         if (b.points !== a.points) return b.points - a.points;
-        if (b.avgGain !== a.avgGain) return b.avgGain - a.avgGain;
-        return b.maxGain - a.maxGain;
+        if (b.maxGain !== a.maxGain) return b.maxGain - a.maxGain;
+        return b.avgGain - a.avgGain;
       });
 
       if (items.length === 0) {
@@ -1321,15 +1320,15 @@
 
         let mainText = ptStr;
         let mainColor = p.points >= 0 ? "text-yellow-300" : "text-rose-400";
-        let subText = `평균 ${avgStr}`;
+        let subText = `최대 ${maxStr}`;
 
-        if (hubState.rankSort === "avg_gain") {
-          mainText = avgStr;
-          mainColor = p.avgGain >= 0 ? "text-emerald-400" : "text-rose-400";
-          subText = ptStr;
-        } else if (hubState.rankSort === "max_gain") {
+        if (hubState.rankSort === "max_gain") {
           mainText = maxStr;
           mainColor = p.maxGain >= 0 ? "text-amber-300" : "text-rose-400";
+          subText = ptStr;
+        } else if (hubState.rankSort === "avg_gain") {
+          mainText = avgStr;
+          mainColor = p.avgGain >= 0 ? "text-emerald-400" : "text-rose-400";
           subText = ptStr;
         }
 
@@ -1347,7 +1346,7 @@
                 <span>${p.name}</span>
                 ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ""}
               </div>
-              <div class="text-[11px] text-zinc-400">${p.played}스핀 · ${areaInfo} · 최대 ${maxStr}</div>
+              <div class="text-[11px] text-zinc-400">${p.played}스핀 · ${areaInfo} · 평균 ${avgStr}</div>
             </div>
           </div>
           <div class="text-right shrink-0">
