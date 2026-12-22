@@ -1998,11 +1998,19 @@
     wrap.className = "grid grid-cols-3 sm:grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[10px] sm:text-xs font-extrabold";
     wrap.innerHTML = "";
     items.forEach((it) => {
+      const isLobby = it.id === "lobby";
+      const isActive = it.id === hubState.selectedStatsGame;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = it.id === hubState.selectedStatsGame
-        ? "py-1.5 rounded-lg bg-zinc-700 text-white transition whitespace-nowrap"
-        : "py-1.5 rounded-lg text-zinc-400 hover:text-white transition whitespace-nowrap";
+      if (isLobby) {
+        btn.className = isActive
+          ? "py-1.5 rounded-lg bg-emerald-600/30 text-emerald-200 border border-emerald-400/70 transition whitespace-nowrap"
+          : "py-1.5 rounded-lg bg-emerald-950/50 text-emerald-300 border border-emerald-500/35 hover:bg-emerald-900/50 transition whitespace-nowrap";
+      } else {
+        btn.className = isActive
+          ? "py-1.5 rounded-lg bg-zinc-700 text-white border border-transparent transition whitespace-nowrap"
+          : "py-1.5 rounded-lg text-zinc-400 hover:text-white border border-transparent transition whitespace-nowrap";
+      }
       btn.textContent = it.label;
       btn.addEventListener("click", () => selectStatsGameTab(it.id));
       wrap.appendChild(btn);
