@@ -245,18 +245,23 @@
     return "bg-emerald-500 text-white";
   }
 
-  function renderLottoBestBallsInline(meta) {
+  function renderLottoBestBadge(meta) {
     if (!meta || !meta.win.length) return "";
     const mySet = new Set(meta.nums);
     const ballsHtml = meta.win.map((n) => {
       const hit = mySet.has(n);
       const ring = hit ? " ring-1 ring-white" : " opacity-75";
-      return `<span class="inline-flex items-center justify-center w-4 h-4 rounded-full text-[9px] font-black shrink-0 ${getLottoBallColorClass(n)}${ring}">${n}</span>`;
+      return `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-black shrink-0 ${getLottoBallColorClass(n)}${ring}">${n}</span>`;
     }).join("");
     const bonusHtml = meta.bn !== null
-      ? `<span class="text-[9px] text-zinc-500 px-0.5">+</span><span class="inline-flex items-center justify-center w-4 h-4 rounded-full text-[9px] font-black shrink-0 ${getLottoBallColorClass(meta.bn)}${mySet.has(meta.bn) ? " ring-1 ring-white" : " opacity-75"}">${meta.bn}</span>`
+      ? `<span class="text-zinc-500 font-black text-[10px]">+</span><span class="inline-flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-black shrink-0 ${getLottoBallColorClass(meta.bn)}${mySet.has(meta.bn) ? " ring-1 ring-white" : " opacity-75"}">${meta.bn}</span>`
       : "";
-    return `<span class="inline-flex items-center gap-0.5 flex-nowrap overflow-x-auto align-middle">${ballsHtml}${bonusHtml}</span>`;
+    return `
+      <div class="flex flex-col gap-1.5">
+        <div class="text-[10px] font-bold text-indigo-300">최고 ${meta.rank}등 당첨번호 (${meta.match}개 일치${meta.bonus ? " + 보너스" : ""})</div>
+        <div class="flex items-center gap-1 flex-wrap">${ballsHtml}${bonusHtml}</div>
+      </div>
+    `;
   }
 
   function getRecordPoints(r) {
@@ -823,13 +828,7 @@
       }
 
       setText("stats-modal-title", "로또 전적 및 랭킹");
-      const statsUserEl = document.getElementById("stats-user-label");
-      if (statsUserEl) {
-        const bestBallsInline = renderLottoBestBallsInline(bestMeta);
-        statsUserEl.innerHTML = bestBallsInline
-          ? `${nickname} · ${played}회 ${wins}당첨 <span class="ml-1">${bestBallsInline}</span>`
-          : `${nickname} · 총 ${played}회 ${wins}당첨`;
-      }
+      setText("stats-user-label", `${nickname} · 총 ${played}회 ${wins}당첨`);
       setText("st-wins", `${wins}회`);
       setText("st-winrate", formatSignedPt(points));
       setText("st-metric3-lbl", "최고등수");
@@ -837,20 +836,21 @@
       setText("st-metric4-lbl", "총 추첨");
       setText("st-metric4", `${played}회`);
 
-      const metric3El = document.getElementById("st-metric3")?.parentElement;
-      if (metric3El) {
-        metric3El.title = bestMeta
-          ? `최고 ${bestMeta.rank}등 · 당첨 ${bestMeta.win.join(",")} + ${bestMeta.bn ?? "-"}`
-          : "최고 당첨번호 기록 없음";
-      }
-
-      subCards.className = "grid grid-cols-5 gap-1.5 mb-3 text-xs";
-      subCards.innerHTML = [1, 2, 3, 4, 5].map((rk) => `
-        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
-          <div class="font-black text-indigo-300 mb-0.5">${rk}등</div>
-          <div class="text-white font-bold">${rankCounts[rk]}</div>
+      const bestBadgeHtml = renderLottoBestBadge(bestMeta);
+      subCards.className = "space-y-2 mb-3 text-xs";
+      subCards.innerHTML = `
+        <div class="grid grid-cols-5 gap-1.5">
+          ${[1, 2, 3, 4, 5].map((rk) => `
+            <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+              <div class="font-black text-indigo-300 mb-0.5">${rk}등</div>
+              <div class="text-white font-bold">${rankCounts[rk]}</div>
+            </div>
+          `).join("")}
         </div>
-      `).join("");
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 min-h-[46px] flex items-center">
+          ${bestBadgeHtml || '<span class="text-[11px] text-zinc-500">저장된 최고 당첨번호 기록 없음</span>'}
+        </div>
+      `;
       return;
     }
 
