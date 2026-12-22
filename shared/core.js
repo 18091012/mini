@@ -10,6 +10,7 @@
   const gameModules = {};
 
   const POINT_GAME_TYPES = new Set(["holdem", "seotda", "roulette", "lotto"]);
+  const LUCK_GAME_TYPES = new Set(["roulette", "lotto"]);
   const HOLDEM_POINTS_MAP = { 1: 11, 2: 5, 3: 2, 4: -3, 5: -3, 6: -3, 7: -3, 8: -3, 9: -3 };
   const SEOTDA_POINTS_MAP = { 1: 3, 2: -1, 3: -1, 4: -1 };
   const HOLDEM_HAND_FALLBACK_RANK = {
@@ -1138,7 +1139,8 @@
     }
 
     const totalPlayed = records.length;
-    const totalWins = records.filter((r) => Boolean(r.is_win)).length;
+    const winCountGames = records.filter((r) => !LUCK_GAME_TYPES.has(r.game_type || "word"));
+    const totalWins = winCountGames.filter((r) => Boolean(r.is_win)).length;
     const nonPointGames = records.filter((r) => !POINT_GAME_TYPES.has(r.game_type || "word"));
     const npWins = nonPointGames.filter((r) => Boolean(r.is_win)).length;
 
@@ -1793,13 +1795,14 @@
       if (r.player_name) entry.name = r.player_name;
       const gTypeRow = r.game_type || "word";
       const isPointGame = POINT_GAME_TYPES.has(gTypeRow);
+      const isLuckGame = LUCK_GAME_TYPES.has(gTypeRow);
       entry.played += 1;
       if (!isPointGame) entry.nonPointPlayed += 1;
       entry.points += getRecordPoints(r);
       const att = Number(r.attempts) || 6;
       entry.totalAttempts += att;
       if (r.is_win) {
-        entry.wins += 1;
+        if (!isLuckGame) entry.wins += 1;
         if (!isPointGame) entry.nonPointWins += 1;
         entry.winAttempts += att;
         const sec = Number(r.clear_seconds);
