@@ -2004,8 +2004,8 @@
       btn.type = "button";
       if (isLobby) {
         btn.className = isActive
-          ? "py-1.5 rounded-lg bg-emerald-600/30 text-emerald-200 border border-emerald-400/70 transition whitespace-nowrap"
-          : "py-1.5 rounded-lg bg-emerald-950/50 text-emerald-300 border border-emerald-500/35 hover:bg-emerald-900/50 transition whitespace-nowrap";
+          ? "py-1.5 rounded-lg bg-zinc-700 text-white border border-transparent transition whitespace-nowrap"
+          : "py-1.5 rounded-lg text-zinc-200 border border-zinc-700/70 hover:text-white hover:bg-zinc-900 transition whitespace-nowrap";
       } else {
         btn.className = isActive
           ? "py-1.5 rounded-lg bg-zinc-700 text-white border border-transparent transition whitespace-nowrap"
