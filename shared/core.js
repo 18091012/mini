@@ -168,6 +168,7 @@
   };
 
   const BUNDLE_KEYS = ["word", "sudoku", "baseball", "nonogram", "crowns", "numberlink", "holdem", "seotda", "roulette", "lotto"];
+  const RECORD_SELECT_COLS = "user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, knockouts, created_at";
 
   const hubState = {
     currentUser: null,
@@ -190,7 +191,8 @@
     selectedStatsGame: PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE,
     activeStatsSubTab: "my",
     rankFilter: "all",
-    rankSort: "wins"
+    rankSort: "wins",
+    rankingFetchSeq: 0
   };
 
   function setText(id, val) {
@@ -493,6 +495,33 @@
     refreshLobbyBadges();
   }
 
+  async function fetchAllRecordsFromDb() {
+    if (!sb) return null;
+    const PAGE_SIZE = 1000;
+    let from = 0;
+    const all = [];
+
+    while (true) {
+      const { data, error } = await sb
+        .from("game_records")
+        .select(RECORD_SELECT_COLS)
+        .order("created_at", { ascending: true })
+        .range(from, from + PAGE_SIZE - 1);
+
+      if (error) {
+        console.warn("game_records 조회 실패:", error.message);
+        return null;
+      }
+      if (!Array.isArray(data) || data.length === 0) break;
+
+      all.push(...data);
+      if (data.length < PAGE_SIZE) break;
+      from += PAGE_SIZE;
+    }
+
+    return all;
+  }
+
   async function insertRecordToSupabase(payload) {
     if (!sb || !hubState.currentUser) return;
     const { error } = await sb.from("game_records").insert({
@@ -505,14 +534,18 @@
       showToast("DB 기록 저장에 실패했습니다.");
       return;
     }
-    const { data: recData } = await sb
-      .from("game_records")
-      .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, knockouts, created_at")
-      .order("created_at", { ascending: true });
-    if (Array.isArray(recData)) {
+    const recData = await fetchAllRecordsFromDb();
+    if (recData) {
       hubState.cachedAllRecords = recData;
     }
     refreshLobbyBadges();
+    const modalStats = document.getElementById("modal-stats");
+    if (modalStats && !modalStats.classList.contains("hidden")) {
+      renderMyStatsPanel(hubState.selectedStatsGame);
+      if (hubState.activeStatsSubTab === "ranking") {
+        drawRankingForType(hubState.selectedStatsGame);
+      }
+    }
   }
 
   async function recordBotResults(gameType, results) {
@@ -546,12 +579,8 @@
 
   async function loadCloudDataForUser(userId) {
     if (sb) {
-      const { data: recData } = await sb
-        .from("game_records")
-        .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, knockouts, created_at")
-        .order("created_at", { ascending: true });
-
-      if (Array.isArray(recData)) {
+      const recData = await fetchAllRecordsFromDb();
+      if (recData) {
         hubState.cachedAllRecords = recData;
       }
 
@@ -1448,15 +1477,12 @@
 
         let mainText = ptStr;
         let mainColor = p.points >= 0 ? "text-yellow-300" : "text-rose-400";
-        let subText = bestStr;
         if (isBestRankTab) {
           mainText = bestStr;
           mainColor = p.bestRank <= 5 ? "text-indigo-300" : "text-zinc-500";
-          subText = "";
         } else if (isWinsTab) {
           mainText = `${p.wins}회`;
           mainColor = "text-emerald-400";
-          subText = ptStr;
         }
 
         const ballsHtml = isBestRankTab ? renderLottoRankBallsCompact(p.bestMeta) : "";
@@ -1467,10 +1493,7 @@
               <span class="font-black ${mainColor} text-sm whitespace-nowrap">${mainText}</span>
             </div>
           `
-          : `
-            <div class="font-black ${mainColor} text-sm whitespace-nowrap">${mainText}</div>
-            ${subText ? `<div class="text-[11px] text-zinc-400 whitespace-nowrap">${subText}</div>` : ""}
-          `;
+          : `<div class="font-black ${mainColor} text-sm whitespace-nowrap">${mainText}</div>`;
 
         const row = document.createElement("div");
         row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border ${
@@ -1548,22 +1571,15 @@
       items.forEach((p, idx) => {
         const isMe = p.userId === hubState.currentUser?.id;
         const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
-        const ptStr = formatSignedPt(p.points);
-        const avgStr = formatSignedFixed1(p.avgGain);
-        const maxStr = formatSignedPt(p.maxGain);
-
-        let mainText = ptStr;
+        let mainText = formatSignedPt(p.points);
         let mainColor = p.points >= 0 ? "text-yellow-300" : "text-rose-400";
-        let subText = maxStr;
 
         if (hubState.rankSort === "max_gain") {
-          mainText = maxStr;
+          mainText = formatSignedPt(p.maxGain);
           mainColor = p.maxGain >= 0 ? "text-amber-300" : "text-rose-400";
-          subText = ptStr;
         } else if (hubState.rankSort === "avg_gain") {
-          mainText = avgStr;
+          mainText = formatSignedFixed1(p.avgGain);
           mainColor = p.avgGain >= 0 ? "text-emerald-400" : "text-rose-400";
-          subText = ptStr;
         }
 
         const row = document.createElement("div");
@@ -1573,7 +1589,7 @@
         row.innerHTML = `
           <div class="flex items-center gap-2.5 min-w-0">
             <span class="font-black text-sm w-7 text-center shrink-0">${medal}</span>
-            <div class="min-w-0">
+            <div class="truncate">
               <div class="font-extrabold text-white truncate flex items-center gap-1.5">
                 <span>${p.name}</span>
                 ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ""}
@@ -1583,7 +1599,6 @@
           </div>
           <div class="text-right shrink-0">
             <div class="font-black ${mainColor} text-sm">${mainText}</div>
-            <div class="text-[11px] text-zinc-400">${subText}</div>
           </div>
         `;
         listEl.appendChild(row);
@@ -1649,19 +1664,14 @@
       merged.forEach((p, idx) => {
         const isMe = !p.isBot && p.userId === hubState.currentUser?.id;
         const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
-        const ptStr = formatSignedPt(p.points);
-
-        let mainText = ptStr;
+        let mainText = formatSignedPt(p.points);
         let mainColor = p.points >= 0 ? "text-yellow-300" : "text-rose-400";
-        let subText = `${p.wins}우승`;
         if (hubState.rankSort === "wins") {
           mainText = `${p.wins}우승`;
           mainColor = p.wins > 0 ? "text-emerald-400" : "text-zinc-300";
-          subText = ptStr;
         } else if (hubState.rankSort === "winrate") {
           mainText = `${p.winRate}%`;
           mainColor = "text-sky-400";
-          subText = ptStr;
         }
 
         const row = document.createElement("div");
@@ -1682,7 +1692,6 @@
           </div>
           <div class="text-right shrink-0">
             <div class="font-black ${mainColor} text-sm">${mainText}</div>
-            <div class="text-[11px] text-zinc-400">${subText}</div>
           </div>
         `;
         listEl.appendChild(row);
@@ -1759,21 +1768,16 @@
       merged.forEach((p, idx) => {
         const isMe = !p.isBot && p.userId === hubState.currentUser?.id;
         const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
-        const ptStr = formatSignedPt(p.points);
         const parsedHand = parseHandRecord(p.bestHand);
 
-        let mainText = ptStr;
+        let mainText = formatSignedPt(p.points);
         let mainColor = p.points >= 0 ? "text-yellow-300" : "text-rose-400";
-        let subText = `${p.wins}우승`;
-
         if (hubState.rankSort === "wins") {
           mainText = `${p.wins}우승`;
           mainColor = p.wins > 0 ? "text-emerald-400" : "text-zinc-300";
-          subText = ptStr;
         } else if (hubState.rankSort === "winrate") {
           mainText = `${p.winRate}%`;
           mainColor = "text-sky-400";
-          subText = ptStr;
         }
 
         const leftSubHtml = isBestHandTab
@@ -1784,10 +1788,7 @@
           ? (parsedHand?.cards?.length
               ? renderHandCardsRow(p.bestHand, true)
               : `<div class="font-black text-zinc-500 text-sm">${parsedHand?.name || "-"}</div>`)
-          : `
-            <div class="font-black ${mainColor} text-sm">${mainText}</div>
-            <div class="text-[11px] text-zinc-400">${subText}</div>
-          `;
+          : `<div class="font-black ${mainColor} text-sm">${mainText}</div>`;
 
         const row = document.createElement("div");
         row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border ${
@@ -1905,20 +1906,15 @@
       let subInfo = `${p.played}전`;
       let rightMain = `${p.wins}승`;
       let rightColor = "text-white";
-      let rightSub = `${p.winRate}%`;
 
       if (gType === "lobby") {
         subInfo = `승률 ${p.winRate}% · ${ptStr}`;
         if (hubState.rankSort === "points") {
           rightMain = ptStr;
           rightColor = p.points >= 0 ? "text-yellow-300" : "text-rose-400";
-          rightSub = `${p.wins}승`;
         } else if (hubState.rankSort === "winrate") {
           rightMain = `${p.winRate}%`;
           rightColor = "text-emerald-400";
-          rightSub = `${p.wins}승`;
-        } else {
-          rightSub = ptStr;
         }
       } else if (gType === "sudoku" || gType === "nonogram" || gType === "crowns" || gType === "numberlink") {
         if (hubState.rankSort === "fastest") {
@@ -1931,7 +1927,6 @@
           rightMain = `${p.winRate}%`;
           rightColor = "text-emerald-400";
         }
-        rightSub = `${p.wins}승`;
       } else {
         const avgLabel = p.avgAttempts < 90 ? `${p.avgAttempts.toFixed(1)}회` : "-";
         if (hubState.rankSort === "winrate") {
@@ -1941,7 +1936,6 @@
           rightMain = avgLabel;
           rightColor = "text-amber-400";
         }
-        rightSub = `${p.wins}승`;
       }
 
       const row = document.createElement("div");
@@ -1961,7 +1955,6 @@
         </div>
         <div class="text-right shrink-0">
           <div class="font-black ${rightColor} text-sm">${rightMain}</div>
-          <div class="text-[11px] text-zinc-400">${rightSub}</div>
         </div>
       `;
       listEl.appendChild(row);
@@ -1975,26 +1968,37 @@
       if (listEl) listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">로그인 후 랭킹을 볼 수 있습니다.</div>';
       return;
     }
-    if (force || hubState.cachedAllRecords.length === 0) {
-      if (listEl) listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">랭킹 불러오는 중...</div>';
-      const { data } = await sb
-        .from("game_records")
-        .select("user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, knockouts, created_at");
-      hubState.cachedAllRecords = data || [];
-    }
-    if (gType === "holdem" || gType === "seotda") {
-      const { data: botData, error: botError } = await sb
-        .from("bot_stats")
-        .select("game_type, bot_id, played, wins, rank_sum, points, best_hand, knockouts")
-        .eq("game_type", gType);
-      if (botError) {
-        console.warn("bot_stats 조회 실패:", botError.message);
-        showToast(`봇 랭킹 조회 실패: ${botError.message}`, 3500);
-      } else {
-        hubState.cachedBotStats[gType] = botData || [];
+
+    const seq = ++hubState.rankingFetchSeq;
+    try {
+      if (force || hubState.cachedAllRecords.length === 0) {
+        if (listEl) listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">랭킹 불러오는 중...</div>';
+        const recData = await fetchAllRecordsFromDb();
+        if (seq !== hubState.rankingFetchSeq) return;
+        if (recData) {
+          hubState.cachedAllRecords = recData;
+        } else {
+          showToast("랭킹 조회에 실패했습니다. 잠시 후 다시 시도하세요.", 2500);
+        }
+      }
+      if (gType === "holdem" || gType === "seotda") {
+        const { data: botData, error: botError } = await sb
+          .from("bot_stats")
+          .select("game_type, bot_id, played, wins, rank_sum, points, best_hand, knockouts")
+          .eq("game_type", gType);
+        if (seq !== hubState.rankingFetchSeq) return;
+        if (botError) {
+          console.warn("bot_stats 조회 실패:", botError.message);
+          showToast(`봇 랭킹 조회 실패: ${botError.message}`, 3500);
+        } else {
+          hubState.cachedBotStats[gType] = botData || [];
+        }
+      }
+    } finally {
+      if (seq === hubState.rankingFetchSeq) {
+        drawRankingForType(gType);
       }
     }
-    drawRankingForType(gType);
   }
 
   function renderStatsGameTabs() {
