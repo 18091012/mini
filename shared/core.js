@@ -149,7 +149,8 @@
       filters: [{ id: "all", label: "유러피언" }],
       sorts: [
         { id: "points", label: "포인트 순" },
-        { id: "return_ratio", label: "회수배율 순" }
+        { id: "avg_gain", label: "평균획득 순" },
+        { id: "max_gain", label: "최대획득 순" }
       ],
       matchFilter: () => true
     }
@@ -212,6 +213,16 @@
     if (gTypeRow === "seotda") return SEOTDA_POINTS_MAP[Number(r.placement)] ?? -1;
     if (gTypeRow === "roulette") return parseRouletteMeta(r.target_word, r.attempts, r.is_win).delta;
     return 0;
+  }
+
+  function formatSignedPt(val) {
+    const n = Number(val) || 0;
+    return `${n >= 0 ? "+" : ""}${n}pt`;
+  }
+
+  function formatSignedFixed1(val) {
+    const n = Number(val) || 0;
+    return `${n >= 0 ? "+" : ""}${n.toFixed(1)}pt`;
   }
 
   function getStorageKey(prefix, userId) {
@@ -737,26 +748,27 @@
       const played = records.length;
       const hits = records.filter((r) => Boolean(r.is_win)).length;
       let points = 0;
-      let bestRatio = 0;
+      let maxGain = played > 0 ? -Infinity : 0;
       let totalBets = 0;
       let totalHits = 0;
       for (const r of records) {
         const meta = parseRouletteMeta(r.target_word, r.attempts, r.is_win);
         points += meta.delta;
-        if (meta.ratio > bestRatio) bestRatio = meta.ratio;
+        if (meta.delta > maxGain) maxGain = meta.delta;
         totalBets += meta.bets;
         totalHits += meta.hits;
       }
+      const avgGain = played > 0 ? points / played : 0;
       const areaRate = totalBets > 0 ? getWinRate(totalHits, totalBets) : 0;
 
       setText("stats-modal-title", "룰렛 전적 및 랭킹");
       setText("stats-user-label", `${nickname} · 총 ${played}스핀 ${hits}판 적중`);
       setText("st-wins", `${hits}판`);
-      setText("st-winrate", `${points >= 0 ? "+" : ""}${points}pt`);
-      setText("st-metric3-lbl", "최고배율");
-      setText("st-metric3", `${bestRatio.toFixed(1)}배`);
-      setText("st-metric4-lbl", "총 스핀");
-      setText("st-metric4", `${played}회`);
+      setText("st-winrate", formatSignedPt(points));
+      setText("st-metric3-lbl", "평균획득");
+      setText("st-metric3", played > 0 ? formatSignedFixed1(avgGain) : "0.0pt");
+      setText("st-metric4-lbl", "최대획득");
+      setText("st-metric4", played > 0 ? formatSignedPt(maxGain) : "0pt");
 
       subCards.className = "grid grid-cols-2 gap-2 mb-3 text-xs";
       subCards.innerHTML = `
@@ -765,8 +777,8 @@
           <div class="text-white font-bold">${totalHits} / ${totalBets || "-"} (${areaRate}%)</div>
         </div>
         <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
-          <div class="font-black text-amber-300 mb-1">누적 포인트</div>
-          <div class="text-white font-bold">${points >= 0 ? "+" : ""}${points}pt</div>
+          <div class="font-black text-amber-300 mb-1">총 스핀</div>
+          <div class="text-white font-bold">${played}회</div>
         </div>
       `;
       return;
@@ -1254,7 +1266,7 @@
             played: 0,
             hits: 0,
             points: 0,
-            bestRatio: 0,
+            maxGain: -Infinity,
             totalBets: 0,
             totalHits: 0
           });
@@ -1265,25 +1277,33 @@
         e.played += 1;
         if (r.is_win) e.hits += 1;
         e.points += meta.delta;
-        if (meta.ratio > e.bestRatio) e.bestRatio = meta.ratio;
+        if (meta.delta > e.maxGain) e.maxGain = meta.delta;
+        totalBets += meta.bets;
         e.totalBets += meta.bets;
         e.totalHits += meta.hits;
       }
 
       const items = Array.from(uMap.values()).map((it) => ({
         ...it,
+        avgGain: it.played > 0 ? it.points / it.played : 0,
+        maxGain: it.played > 0 && Number.isFinite(it.maxGain) ? it.maxGain : 0,
         areaRate: it.totalBets > 0 ? getWinRate(it.totalHits, it.totalBets) : 0
       }));
 
       items.sort((a, b) => {
-        if (hubState.rankSort === "return_ratio") {
-          if (b.bestRatio !== a.bestRatio) return b.bestRatio - a.bestRatio;
+        if (hubState.rankSort === "avg_gain") {
+          if (b.avgGain !== a.avgGain) return b.avgGain - a.avgGain;
           if (b.points !== a.points) return b.points - a.points;
-          return b.hits - a.hits;
+          return b.maxGain - a.maxGain;
+        }
+        if (hubState.rankSort === "max_gain") {
+          if (b.maxGain !== a.maxGain) return b.maxGain - a.maxGain;
+          if (b.points !== a.points) return b.points - a.points;
+          return b.avgGain - a.avgGain;
         }
         if (b.points !== a.points) return b.points - a.points;
-        if (b.bestRatio !== a.bestRatio) return b.bestRatio - a.bestRatio;
-        return b.hits - a.hits;
+        if (b.avgGain !== a.avgGain) return b.avgGain - a.avgGain;
+        return b.maxGain - a.maxGain;
       });
 
       if (items.length === 0) {
@@ -1295,13 +1315,24 @@
       items.forEach((p, idx) => {
         const isMe = p.userId === hubState.currentUser?.id;
         const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
-        const ptStr = `${p.points >= 0 ? "+" : ""}${p.points}pt`;
-        const ratioStr = `${p.bestRatio.toFixed(1)}배`;
-        const mainText = hubState.rankSort === "return_ratio" ? ratioStr : ptStr;
-        const mainColor = hubState.rankSort === "return_ratio"
-          ? "text-amber-300"
-          : (p.points >= 0 ? "text-yellow-300" : "text-rose-400");
-        const subText = hubState.rankSort === "return_ratio" ? ptStr : `최고 ${ratioStr}`;
+        const ptStr = formatSignedPt(p.points);
+        const avgStr = formatSignedFixed1(p.avgGain);
+        const maxStr = formatSignedPt(p.maxGain);
+
+        let mainText = ptStr;
+        let mainColor = p.points >= 0 ? "text-yellow-300" : "text-rose-400";
+        let subText = `평균 ${avgStr}`;
+
+        if (hubState.rankSort === "avg_gain") {
+          mainText = avgStr;
+          mainColor = p.avgGain >= 0 ? "text-emerald-400" : "text-rose-400";
+          subText = ptStr;
+        } else if (hubState.rankSort === "max_gain") {
+          mainText = maxStr;
+          mainColor = p.maxGain >= 0 ? "text-amber-300" : "text-rose-400";
+          subText = ptStr;
+        }
+
         const areaInfo = p.totalBets > 0 ? `구역 ${p.totalHits}/${p.totalBets} (${p.areaRate}%)` : `${p.hits}판 적중`;
 
         const row = document.createElement("div");
@@ -1316,7 +1347,7 @@
                 <span>${p.name}</span>
                 ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ""}
               </div>
-              <div class="text-[11px] text-zinc-400">${p.played}스핀 · ${areaInfo}</div>
+              <div class="text-[11px] text-zinc-400">${p.played}스핀 · ${areaInfo} · 최대 ${maxStr}</div>
             </div>
           </div>
           <div class="text-right shrink-0">
