@@ -264,6 +264,20 @@
     `;
   }
 
+  function renderLottoRankBallsCompact(meta) {
+    if (!meta || !meta.win.length) return "";
+    const mySet = new Set(meta.nums);
+    const ballsHtml = meta.win.map((n) => {
+      const hit = mySet.has(n);
+      const ring = hit ? " ring-1 ring-white" : " opacity-75";
+      return `<span class="inline-flex items-center justify-center w-[18px] h-[18px] rounded-full text-[8px] font-black shrink-0 ${getLottoBallColorClass(n)}${ring}">${n}</span>`;
+    }).join("");
+    const bonusHtml = meta.bn !== null
+      ? `<span class="text-zinc-500 font-black text-[8px] px-0.5">+</span><span class="inline-flex items-center justify-center w-[18px] h-[18px] rounded-full text-[8px] font-black shrink-0 ${getLottoBallColorClass(meta.bn)}${mySet.has(meta.bn) ? " ring-1 ring-white" : " opacity-75"}">${meta.bn}</span>`
+      : "";
+    return `<div class="inline-flex items-center gap-0.5 flex-nowrap">${ballsHtml}${bonusHtml}</div>`;
+  }
+
   function getRecordPoints(r) {
     const gTypeRow = r.game_type || "word";
     if (gTypeRow === "holdem") return HOLDEM_POINTS_MAP[Number(r.placement)] ?? 0;
@@ -1385,7 +1399,8 @@
             played: 0,
             wins: 0,
             points: 0,
-            bestRank: 99
+            bestRank: 99,
+            bestMeta: null
           });
         }
         const e = uMap.get(uid);
@@ -1394,8 +1409,11 @@
         e.played += 1;
         if (r.is_win) e.wins += 1;
         e.points += meta.delta;
-        if (meta.rank >= 1 && meta.rank <= 5 && meta.rank < e.bestRank) {
-          e.bestRank = meta.rank;
+        if (meta.rank >= 1 && meta.rank <= 5) {
+          if (meta.rank < e.bestRank) e.bestRank = meta.rank;
+          if (meta.win.length > 0 && (!e.bestMeta || meta.rank < e.bestMeta.rank || (meta.rank === e.bestMeta.rank && meta.delta >= e.bestMeta.delta))) {
+            e.bestMeta = meta;
+          }
         }
       }
 
@@ -1419,6 +1437,7 @@
         return;
       }
 
+      const isBestRankTab = hubState.rankSort === "best_rank";
       listEl.innerHTML = "";
       items.forEach((p, idx) => {
         const isMe = p.userId === hubState.currentUser?.id;
@@ -1429,7 +1448,7 @@
         let mainText = ptStr;
         let mainColor = p.points >= 0 ? "text-yellow-300" : "text-rose-400";
         let subText = `최고 ${bestStr}`;
-        if (hubState.rankSort === "best_rank") {
+        if (isBestRankTab) {
           mainText = bestStr;
           mainColor = p.bestRank <= 5 ? "text-indigo-300" : "text-zinc-500";
           subText = ptStr;
@@ -1438,6 +1457,22 @@
           mainColor = "text-emerald-400";
           subText = ptStr;
         }
+
+        const ballsHtml = isBestRankTab ? renderLottoRankBallsCompact(p.bestMeta) : "";
+        const rightHtml = isBestRankTab
+          ? `
+            <div class="flex flex-col items-end gap-1">
+              <div class="flex items-center gap-1.5">
+                <span class="font-black ${mainColor} text-sm">${mainText}</span>
+                <span class="text-[11px] text-zinc-400">${subText}</span>
+              </div>
+              ${ballsHtml || '<span class="text-[10px] text-zinc-500">번호 기록 없음</span>'}
+            </div>
+          `
+          : `
+            <div class="font-black ${mainColor} text-sm">${mainText}</div>
+            <div class="text-[11px] text-zinc-400">${subText}</div>
+          `;
 
         const row = document.createElement("div");
         row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border ${
@@ -1455,8 +1490,7 @@
             </div>
           </div>
           <div class="text-right shrink-0">
-            <div class="font-black ${mainColor} text-sm">${mainText}</div>
-            <div class="text-[11px] text-zinc-400">${subText}</div>
+            ${rightHtml}
           </div>
         `;
         listEl.appendChild(row);
