@@ -10,7 +10,7 @@
   const gameModules = {};
 
   const POINT_GAME_TYPES = new Set(["holdem", "seotda", "roulette", "lotto"]);
-  const LUCK_GAME_TYPES = new Set(["roulette", "lotto"]);
+  const LUCK_GAME_TYPES = new Set(["roulette", "lotto", "simon"]);
   const HOLDEM_POINTS_MAP = { 1: 11, 2: 5, 3: 2, 4: -3, 5: -3, 6: -3, 7: -3, 8: -3, 9: -3 };
   const SEOTDA_POINTS_MAP = { 1: 3, 2: -1, 3: -1, 4: -1 };
   const HOLDEM_HAND_FALLBACK_RANK = {
@@ -174,10 +174,19 @@
         { id: "avg_time", label: "평균속도" }
       ],
       matchFilter: () => true
+    },
+    simon: {
+      title: "사이먼",
+      filters: [{ id: "all", label: "패턴" }],
+      sorts: [
+        { id: "best_score", label: "최고기록 순" },
+        { id: "avg_score", label: "평균기록 순" }
+      ],
+      matchFilter: () => true
     }
   };
 
-  const BUNDLE_KEYS = ["word", "sudoku", "baseball", "nonogram", "crowns", "numberlink", "holdem", "seotda", "roulette", "lotto", "reaction"];
+  const BUNDLE_KEYS = ["word", "sudoku", "baseball", "nonogram", "crowns", "numberlink", "holdem", "seotda", "roulette", "lotto", "reaction", "simon"];
   const RECORD_SELECT_COLS = "user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, knockouts, created_at";
 
   const hubState = {
@@ -197,7 +206,8 @@
       seotda: null,
       roulette: null,
       lotto: null,
-      reaction: null
+      reaction: null,
+      simon: null
     },
     selectedStatsGame: PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE,
     activeStatsSubTab: "my",
@@ -262,6 +272,20 @@
     }
     const fallback = Number(clearSeconds) > 0 ? Math.round(Number(clearSeconds) * 1000) : null;
     return { bestMs: bestMs ?? fallback, avgMs: avgMs ?? fallback };
+  }
+
+  function parseSimonMeta(raw, attempts = 0) {
+    let cleared = null;
+    if (raw && typeof raw === "string") {
+      for (const part of raw.split("|")) {
+        const [k, v] = part.split(":");
+        if (k === "cleared") cleared = Number(v);
+      }
+    }
+    if (cleared === null || Number.isNaN(cleared)) {
+      cleared = Number(attempts) > 0 ? Number(attempts) : null;
+    }
+    return { cleared };
   }
 
   function getLottoBallColorClass(n) {
@@ -493,7 +517,8 @@
       seotda: gameModules.seotda?.getSnapshot ? gameModules.seotda.getSnapshot() : hubState.activeBundle.seotda,
       roulette: gameModules.roulette?.getSnapshot ? gameModules.roulette.getSnapshot() : hubState.activeBundle.roulette,
       lotto: gameModules.lotto?.getSnapshot ? gameModules.lotto.getSnapshot() : hubState.activeBundle.lotto,
-      reaction: gameModules.reaction?.getSnapshot ? gameModules.reaction.getSnapshot() : hubState.activeBundle.reaction
+      reaction: gameModules.reaction?.getSnapshot ? gameModules.reaction.getSnapshot() : hubState.activeBundle.reaction,
+      simon: gameModules.simon?.getSnapshot ? gameModules.simon.getSnapshot() : hubState.activeBundle.simon
     };
 
     BUNDLE_KEYS.forEach((k) => {
@@ -655,7 +680,8 @@
       seotda: chosen?.seotda || null,
       roulette: chosen?.roulette || null,
       lotto: chosen?.lotto || null,
-      reaction: chosen?.reaction || null
+      reaction: chosen?.reaction || null,
+      simon: chosen?.simon || null
     };
 
     Object.entries(gameModules).forEach(([gType, mod]) => {
@@ -725,7 +751,8 @@
       { id: "seotda", label: "섯다" },
       { id: "roulette", label: "룰렛" },
       { id: "lotto", label: "로또" },
-      { id: "reaction", label: "반응속도" }
+      { id: "reaction", label: "반응속도" },
+      { id: "simon", label: "사이먼" }
     ];
 
     tabsWrap.className = "grid grid-cols-3 sm:grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[10px] sm:text-xs font-extrabold";
@@ -755,6 +782,7 @@
         <p><strong>룰렛:</strong> 구역당 1pt로 스핀할 수 있는 유러피언 룰렛이며, 정산 결과가 전체 포인트 랭킹에 합산됩니다.</p>
         <p><strong>로또:</strong> 1~45 중 6개를 선택해 1pt로 추첨하며, 정산 결과가 전체 포인트 랭킹에 합산됩니다.</p>
         <p><strong>반응속도:</strong> 화면이 초록색으로 바뀌면 빠르게 터치해 5회 1판 기준으로 1회 최고·1판 최고·평균속도를 겨룹니다.</p>
+        <p><strong>사이먼:</strong> 4색 패드가 반짝이는 순서를 기억해 따라 누르며 최고기록·평균기록을 겨룹니다.</p>
       `;
     } else if (typeof gameModules[gameKey]?.getHelpContent === "function") {
       const helpData = gameModules[gameKey].getHelpContent();
@@ -875,6 +903,42 @@
 
     distWrap.classList.add("hidden");
     const records = getUserRecordsByType(gType);
+
+    if (gType === "simon") {
+      const scores = records
+        .map((r) => parseSimonMeta(r.target_word, r.attempts).cleared)
+        .filter((v) => v !== null && !Number.isNaN(v));
+      const played = scores.length;
+      const best = played > 0 ? Math.max(...scores) : null;
+      const avg = played > 0 ? Math.round((scores.reduce((a, b) => a + b, 0) / played) * 10) / 10 : null;
+      const last = played > 0 ? scores[scores.length - 1] : null;
+
+      setText("stats-modal-title", "사이먼 전적 및 랭킹");
+      setText("stats-user-label", `${nickname} · 총 ${played}판`);
+      setText("st-wins", best !== null ? `${best}R` : "-");
+      setText("st-winrate", avg !== null ? `${avg}R` : "-");
+      setText("st-metric3-lbl", "총 판수");
+      setText("st-metric3", `${played}판`);
+      setText("st-metric4-lbl", "최근 통과");
+      setText("st-metric4", last !== null ? `${last}R` : "-");
+
+      subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
+      subCards.innerHTML = `
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+          <div class="font-black text-emerald-400 mb-0.5">최고기록</div>
+          <div class="text-white font-bold">${best !== null ? `${best}R` : "-"}</div>
+        </div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+          <div class="font-black text-sky-400 mb-0.5">평균기록</div>
+          <div class="text-white font-bold">${avg !== null ? `${avg}R` : "-"}</div>
+        </div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+          <div class="font-black text-amber-300 mb-0.5">총 판수</div>
+          <div class="text-white font-bold">${played}판</div>
+        </div>
+      `;
+      return;
+    }
 
     if (gType === "reaction") {
       const played = records.length;
@@ -1295,7 +1359,7 @@
     const totalPlayed = records.length;
     const winCountGames = records.filter((r) => !LUCK_GAME_TYPES.has(r.game_type || "word") && r.game_type !== "reaction");
     const totalWins = winCountGames.filter((r) => Boolean(r.is_win)).length;
-    const nonPointGames = records.filter((r) => !POINT_GAME_TYPES.has(r.game_type || "word") && r.game_type !== "reaction");
+    const nonPointGames = records.filter((r) => !POINT_GAME_TYPES.has(r.game_type || "word") && !LUCK_GAME_TYPES.has(r.game_type || "word") && r.game_type !== "reaction");
     const npWins = nonPointGames.filter((r) => Boolean(r.is_win)).length;
 
     const wRecs = records.filter((r) => (r.game_type || "word") === "word");
@@ -1309,6 +1373,7 @@
     const rlRecs = records.filter((r) => r.game_type === "roulette");
     const ltRecs = records.filter((r) => r.game_type === "lotto");
     const rxRecs = records.filter((r) => r.game_type === "reaction");
+    const smRecs = records.filter((r) => r.game_type === "simon");
 
     const wWins = wRecs.filter((r) => Boolean(r.is_win)).length;
     const sWins = sRecs.filter((r) => Boolean(r.is_win)).length;
@@ -1330,6 +1395,11 @@
       const { bestMs } = parseReactionMeta(r.target_word, r.clear_seconds);
       if (bestMs !== null && (rxBest === null || bestMs < rxBest)) rxBest = bestMs;
     }
+
+    const smScores = smRecs
+      .map((r) => parseSimonMeta(r.target_word, r.attempts).cleared)
+      .filter((v) => v !== null && !Number.isNaN(v));
+    const smBest = smScores.length > 0 ? Math.max(...smScores) : null;
 
     setText("stats-modal-title", "전체 게임 전적 및 랭킹");
     setText("stats-user-label", `${nickname} · 전체 ${totalPlayed}전 ${totalWins}승`);
@@ -1396,6 +1466,11 @@
         <div class="font-black text-rose-300 mb-1">반응속도</div>
         <div class="text-white font-bold">${rxRecs.length}판</div>
         <div class="text-[11px] text-zinc-400 mt-0.5">${rxBest !== null ? `최고 ${rxBest}ms` : "-"}</div>
+      </button>
+      <button type="button" data-jump-game="simon" class="jump-stat-card bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-teal-400/50 rounded-xl p-2 text-center transition">
+        <div class="font-black text-teal-300 mb-1">사이먼</div>
+        <div class="text-white font-bold">${smRecs.length}판</div>
+        <div class="text-[11px] text-zinc-400 mt-0.5">${smBest !== null ? `최고 ${smBest}R` : "-"}</div>
       </button>
     `;
     subCards.querySelectorAll(".jump-stat-card").forEach((btn) => {
@@ -1497,6 +1572,84 @@
       if (rType !== gType) return false;
       return matchesGameRankingFilter(r, gType, hubState.rankFilter);
     });
+
+    if (gType === "simon") {
+      const uMap = new Map();
+      for (const r of filtered) {
+        const uid = r.user_id || "unknown";
+        if (!uMap.has(uid)) {
+          uMap.set(uid, {
+            userId: uid,
+            name: r.player_name || (uid === hubState.currentUser?.id ? getUserDisplayName(hubState.currentUser) : `플레이어 ${uid.slice(0, 5)}`),
+            played: 0,
+            bestScore: null,
+            scoreSum: 0
+          });
+        }
+        const e = uMap.get(uid);
+        if (r.player_name) e.name = r.player_name;
+        const { cleared } = parseSimonMeta(r.target_word, r.attempts);
+        if (cleared !== null && !Number.isNaN(cleared)) {
+          e.played += 1;
+          e.bestScore = e.bestScore === null ? cleared : Math.max(e.bestScore, cleared);
+          e.scoreSum += cleared;
+        }
+      }
+
+      const items = Array.from(uMap.values()).map((it) => ({
+        ...it,
+        avgScore: it.played > 0 ? Math.round((it.scoreSum / it.played) * 10) / 10 : null
+      }));
+
+      items.sort((a, b) => {
+        if (hubState.rankSort === "avg_score") {
+          const diff = (b.avgScore ?? -1) - (a.avgScore ?? -1);
+          if (diff !== 0) return diff;
+          return (b.bestScore ?? -1) - (a.bestScore ?? -1);
+        }
+        const diff = (b.bestScore ?? -1) - (a.bestScore ?? -1);
+        if (diff !== 0) return diff;
+        return (b.avgScore ?? -1) - (a.avgScore ?? -1);
+      });
+
+      if (items.length === 0) {
+        listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">기록된 랭킹 데이터가 없습니다.</div>';
+        return;
+      }
+
+      listEl.innerHTML = "";
+      items.forEach((p, idx) => {
+        const isMe = p.userId === hubState.currentUser?.id;
+        const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
+        const isAvg = hubState.rankSort === "avg_score";
+        const mainText = isAvg
+          ? (p.avgScore !== null ? `${p.avgScore}R` : "-")
+          : (p.bestScore !== null ? `${p.bestScore}R` : "-");
+        const mainColor = isAvg ? "text-sky-400" : "text-emerald-400";
+
+        const row = document.createElement("div");
+        row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border ${
+          isMe ? "bg-emerald-950/35 border-emerald-600/50" : "bg-zinc-950 border-zinc-800"
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="font-black text-sm w-7 text-center shrink-0">${medal}</span>
+            <div class="truncate">
+              <div class="font-extrabold text-white truncate flex items-center gap-1.5">
+                <span>${p.name}</span>
+                ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ""}
+              </div>
+              <div class="text-[11px] text-zinc-400">${p.played}판</div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-black ${mainColor} text-sm">${mainText}</div>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+      return;
+    }
 
     if (gType === "reaction") {
       const uMap = new Map();
@@ -2005,13 +2158,13 @@
       const isPointGame = POINT_GAME_TYPES.has(gTypeRow);
       const isLuckGame = LUCK_GAME_TYPES.has(gTypeRow) || gTypeRow === "reaction";
       entry.played += 1;
-      if (!isPointGame && gTypeRow !== "reaction") entry.nonPointPlayed += 1;
+      if (!isPointGame && !isLuckGame) entry.nonPointPlayed += 1;
       entry.points += getRecordPoints(r);
       const att = Number(r.attempts) || 6;
       entry.totalAttempts += att;
       if (r.is_win) {
         if (!isLuckGame) entry.wins += 1;
-        if (!isPointGame && gTypeRow !== "reaction") entry.nonPointWins += 1;
+        if (!isPointGame && !isLuckGame) entry.nonPointWins += 1;
         entry.winAttempts += att;
         const sec = Number(r.clear_seconds);
         if (!Number.isNaN(sec) && sec >= 0) {
@@ -2183,7 +2336,8 @@
       { id: "seotda", label: "섯다" },
       { id: "roulette", label: "룰렛" },
       { id: "lotto", label: "로또" },
-      { id: "reaction", label: "반응속도" }
+      { id: "reaction", label: "반응속도" },
+      { id: "simon", label: "사이먼" }
     ];
     wrap.className = "grid grid-cols-3 sm:grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[10px] sm:text-xs font-extrabold";
     wrap.innerHTML = "";
@@ -2233,6 +2387,8 @@
       hubState.rankSort = "points";
     } else if (gType === "reaction") {
       hubState.rankSort = "best_single";
+    } else if (gType === "simon") {
+      hubState.rankSort = "best_score";
     } else {
       hubState.rankSort = "wins";
     }
@@ -2300,6 +2456,7 @@
     document.getElementById("card-select-roulette")?.addEventListener("click", () => { location.href = `${gamePrefix}/roulette.html`; });
     document.getElementById("card-select-lotto")?.addEventListener("click", () => { location.href = `${gamePrefix}/lotto.html`; });
     document.getElementById("card-select-reaction")?.addEventListener("click", () => { location.href = `${gamePrefix}/reaction.html`; });
+    document.getElementById("card-select-simon")?.addEventListener("click", () => { location.href = `${gamePrefix}/simon.html`; });
 
     document.getElementById("btn-new-game")?.addEventListener("click", () => {
       const mod = gameModules[PAGE_TYPE];
