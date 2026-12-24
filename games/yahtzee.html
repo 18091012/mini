@@ -45,6 +45,7 @@
     }
 
     .yz-die {
+      position: relative;
       aspect-ratio: 1 / 1;
       border-radius: 1rem;
       border: 1.5px solid #3f3f46;
@@ -55,7 +56,6 @@
       align-items: center;
       justify-content: center;
       padding: 0.3rem 0.3rem 0.15rem;
-      position: relative;
       transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
     }
     .yz-die:hover:not(:disabled) {
@@ -113,18 +113,14 @@
       border-color: #52525b;
       background: #27272a;
     }
-    .yz-cat-btn.best-pick:not(:disabled) {
-      border-color: rgba(251, 191, 36, 0.65);
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(24, 24, 27, 0.95));
-    }
     .yz-cat-btn:disabled:not(.used) {
       opacity: 0.55;
       cursor: not-allowed;
     }
     .yz-cat-btn.used {
-      background: #111113;
-      border-color: #27272a;
-      color: #71717a;
+      background: #14120e;
+      border-color: rgba(251, 191, 36, 0.72);
+      color: #a1a1aa;
       cursor: default;
     }
     .yz-hint {
@@ -138,9 +134,9 @@
       font-weight: 700;
       margin-top: 0.2rem;
     }
-    .yz-cat-btn.best-pick:not(:disabled) .yz-hint {
-      background: rgba(251, 191, 36, 0.2);
-      color: #fde68a;
+    .yz-cat-btn.used .yz-hint {
+      background: rgba(251, 191, 36, 0.14);
+      color: #fcd34d;
     }
   </style>
 </head>
@@ -238,9 +234,9 @@
 
       <!-- 족보 점수판 -->
       <section class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-3.5 shadow-xl">
-        <div class="flex items-center justify-between text-xs mb-2.5">
+        <div class="flex items-center justify-between gap-2 text-xs mb-2.5">
           <span class="font-black text-white">족보 점수판</span>
-          <span class="text-[11px] text-amber-300/90 font-semibold">골드 테두리 = 현재 최고 기대값</span>
+          <span id="yz-sheet-upper" class="text-[11px] text-amber-300 font-extrabold">상단 0 / 63 (+35)</span>
         </div>
         <div id="yz-sheet" class="space-y-3 text-xs"></div>
       </section>
@@ -303,11 +299,11 @@
           </div>
           <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
             <div id="st-metric3" class="text-lg font-black text-amber-400">-</div>
-            <div class="text-[11px] text-zinc-400">야찌횟수</div>
+            <div id="st-metric3-lbl" class="text-[11px] text-zinc-400">야찌횟수</div>
           </div>
           <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
             <div id="st-metric4" class="text-lg font-black text-white">-</div>
-            <div class="text-[11px] text-zinc-400">총 판수</div>
+            <div id="st-metric4-lbl" class="text-[11px] text-zinc-400">총 판수</div>
           </div>
         </div>
         <div id="stats-sub-cards" class="grid grid-cols-3 gap-2 mb-4 text-xs"></div>
