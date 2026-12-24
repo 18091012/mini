@@ -245,6 +245,41 @@
     await hub.persistActiveBundle();
   }
 
+  function openSimonResultModal(cleared) {
+    const emojiEl = document.getElementById("result-emoji");
+    const titleEl = document.getElementById("result-title");
+    const subEl = document.getElementById("result-subtitle");
+    const box = document.getElementById("result-extra-box");
+    const nextBtn = document.getElementById("btn-modal-next");
+
+    const isNewBest = S.bestScore !== null && cleared >= S.bestScore && cleared > 0;
+    if (emojiEl) emojiEl.textContent = isNewBest ? "🏆" : (cleared > 0 ? "🎯" : "😢");
+    if (titleEl) titleEl.textContent = isNewBest ? "최고기록!" : "게임 종료";
+    if (subEl) subEl.textContent = cleared > 0 ? "기록이 랭킹에 저장되었습니다." : "다음 판에서 다시 도전해보세요.";
+
+    if (box) {
+      box.classList.remove("hidden");
+      box.innerHTML = `<div class="text-xs text-zinc-400 mb-1">통과 라운드</div><div class="text-2xl font-black text-emerald-400">${cleared}R</div>`;
+    }
+
+    const recs = typeof hub.getUserRecordsByType === "function" ? hub.getUserRecordsByType("simon") : [];
+    document.getElementById("res-lbl1").textContent = "최고기록";
+    document.getElementById("res-col1").textContent = S.bestScore !== null ? `${S.bestScore}R` : "-";
+    document.getElementById("res-lbl2").textContent = "평균기록";
+    document.getElementById("res-col2").textContent = S.avgScore !== null ? `${S.avgScore}R` : "-";
+    document.getElementById("res-lbl3").textContent = "총 판수";
+    document.getElementById("res-col3").textContent = `${recs.length}판`;
+
+    if (nextBtn) {
+      nextBtn.textContent = "다시 시작";
+      nextBtn.onclick = async () => {
+        hub.closeAllModals();
+        await startSession();
+      };
+    }
+    document.getElementById("modal-result")?.classList.remove("hidden");
+  }
+
   async function handlePadInput(colorIdx) {
     if (hub.pageType !== "simon" || S.phase !== "input" || S.saving) return;
     const token = S.playingToken;
@@ -259,6 +294,7 @@
       await commitClearedScore(cleared);
       render();
       hub.showToast(`게임 종료 · ${cleared}라운드 기록 저장 완료`, 2600);
+      setTimeout(() => openSimonResultModal(cleared), 300);
       return;
     }
 
