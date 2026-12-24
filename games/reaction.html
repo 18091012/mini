@@ -132,6 +132,31 @@
     </div>
   </div>
 
+  <!-- 게임 종료 결과 모달 -->
+  <div id="modal-result" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl">
+      <div id="result-emoji" class="text-4xl mb-2">⚡</div>
+      <h2 id="result-title" class="text-xl font-black text-white mb-1">1판 완료!</h2>
+      <p id="result-subtitle" class="text-sm text-zinc-400 mb-4"></p>
+      <div id="result-extra-box" class="hidden bg-zinc-950 border border-zinc-800 rounded-xl p-3 mb-4"></div>
+      <div class="grid grid-cols-3 gap-2 mb-4 text-center">
+        <div class="bg-zinc-800/70 rounded-xl p-2">
+          <div id="res-col1" class="text-lg font-black text-emerald-400">-</div>
+          <div id="res-lbl1" class="text-[11px] text-zinc-400">1회 최고</div>
+        </div>
+        <div class="bg-zinc-800/70 rounded-xl p-2">
+          <div id="res-col2" class="text-lg font-black text-sky-400">-</div>
+          <div id="res-lbl2" class="text-[11px] text-zinc-400">1판 평균</div>
+        </div>
+        <div class="bg-zinc-800/70 rounded-xl p-2">
+          <div id="res-col3" class="text-lg font-black text-amber-400">-</div>
+          <div id="res-lbl3" class="text-[11px] text-zinc-400">부정출발</div>
+        </div>
+      </div>
+      <button type="button" id="btn-modal-next" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm transition">다시 시작</button>
+    </div>
+  </div>
+
   <!-- 규칙 모달 -->
   <div id="modal-help" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[88dvh] overflow-y-auto">
