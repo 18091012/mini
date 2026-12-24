@@ -208,16 +208,19 @@
     const avgEl = document.getElementById("yz-avg");
     const rollsEl = document.getElementById("yz-rolls-left");
     const bonusEl = document.getElementById("yz-upper-bonus");
+    const sheetUpperEl = document.getElementById("yz-sheet-upper");
     const rollBtn = document.getElementById("yz-roll");
     const diceWrap = document.getElementById("yz-dice");
     const sheetWrap = document.getElementById("yz-sheet");
 
+    const upperText = `상단 ${upper} / 63 (${bonus ? "+35 달성" : "+35"})`;
     if (roundEl) roundEl.textContent = `${Math.min(filled + (S.gameOver ? 0 : 1), 12)} / 12`;
     if (scoreEl) scoreEl.textContent = `${total}점`;
     if (bestEl) bestEl.textContent = S.bestScore !== null ? `${S.bestScore}점` : "--";
     if (avgEl) avgEl.textContent = S.avgScore !== null ? `${S.avgScore}점` : "--";
     if (rollsEl) rollsEl.textContent = S.gameOver ? "게임 종료" : `남은 굴림 ${S.rollsLeft}회`;
-    if (bonusEl) bonusEl.textContent = `상단 ${upper} / 63 (${bonus ? "+35 달성" : "+35"})`;
+    if (bonusEl) bonusEl.textContent = upperText;
+    if (sheetUpperEl) sheetUpperEl.textContent = upperText;
 
     if (rollBtn) {
       rollBtn.disabled = S.gameOver || S.saving || S.rolling || S.rollsLeft <= 0;
@@ -237,10 +240,13 @@
         const pipsHtml = Array.from({ length: 9 }, (_, idx) =>
           activePips.has(idx + 1) ? '<span class="yz-pip"></span>' : '<span></span>'
         ).join("");
+        const holdBadge = held
+          ? '<span class="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-emerald-400 text-zinc-950 text-[9px] font-black leading-none shadow">고정</span>'
+          : "";
         return `
-          <button type="button" data-yz-die="${i}" ${!canHold ? "disabled" : ""} class="yz-die ${held ? "held" : ""} ${spinCls}">
+          <button type="button" data-yz-die="${i}" ${!canHold ? "disabled" : ""} aria-label="주사위 ${i + 1} (${val})" class="yz-die ${held ? "held" : ""} ${spinCls}">
             <div class="yz-pips">${pipsHtml}</div>
-            <span class="text-[10px] font-extrabold ${held ? "text-emerald-300" : "text-zinc-400"}">${held ? "고정" : `${val}`}</span>
+            ${holdBadge}
           </button>
         `;
       }).join("");
@@ -251,32 +257,21 @@
       const upperCats = CATEGORIES.filter((c) => c.upper);
       const lowerCats = CATEGORIES.filter((c) => !c.upper);
 
-      const previews = {};
-      let maxPreview = 0;
-      for (const c of CATEGORIES) {
-        if (S.scores[c.id] === undefined && hasRolled) {
-          const p = calcCategoryScore(c.id, S.dice);
-          previews[c.id] = p;
-          if (p > maxPreview) maxPreview = p;
-        }
-      }
-
       const renderGroup = (title, list) => `
         <div>
           <div class="text-[11px] font-bold text-zinc-400 mb-1.5 px-0.5">${title}</div>
           <div class="grid grid-cols-2 gap-1.5">
             ${list.map((c) => {
               const used = S.scores[c.id] !== undefined;
-              const preview = previews[c.id] ?? 0;
-              const isBest = !used && hasRolled && maxPreview > 0 && preview === maxPreview;
+              const preview = calcCategoryScore(c.id, S.dice);
               const valText = used ? `${S.scores[c.id]}점` : (hasRolled ? `+${preview}` : "-");
               return `
-                <button type="button" data-yz-cat="${c.id}" ${used || !hasRolled || S.gameOver || S.saving ? "disabled" : ""} class="yz-cat-btn ${used ? "used" : ""} ${isBest ? "best-pick" : ""}">
+                <button type="button" data-yz-cat="${c.id}" ${used || !hasRolled || S.gameOver || S.saving ? "disabled" : ""} class="yz-cat-btn ${used ? "used" : ""}">
                   <div class="min-w-0">
                     <div class="font-bold truncate">${c.label}</div>
                     <span class="yz-hint">${c.hint}</span>
                   </div>
-                  <span class="font-black shrink-0 ${used ? "text-zinc-500" : isBest ? "text-amber-300" : "text-emerald-300"}">${valText}</span>
+                  <span class="font-black shrink-0 ${used ? "text-amber-300" : "text-emerald-300"}">${valText}</span>
                 </button>
               `;
             }).join("")}
