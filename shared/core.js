@@ -36,9 +36,9 @@
         { id: "7", label: "7칸" }
       ],
       sorts: [
-        { id: "wins", label: "승수 순" },
-        { id: "winrate", label: "승률 순" },
-        { id: "avg", label: "평균시도 순" }
+        { id: "wins", label: "승수" },
+        { id: "winrate", label: "승률" },
+        { id: "avg", label: "평균시도" }
       ],
       matchFilter: (r, fid) => String(r.mode) === fid
     },
@@ -51,10 +51,10 @@
         { id: "hard", label: "어려움" }
       ],
       sorts: [
-        { id: "wins", label: "승수 순" },
-        { id: "winrate", label: "승률 순" },
-        { id: "fastest", label: "최단시간 순" },
-        { id: "avg_time", label: "평균시간 순" }
+        { id: "wins", label: "승수" },
+        { id: "winrate", label: "승률" },
+        { id: "fastest", label: "최단시간" },
+        { id: "avg_time", label: "평균시간" }
       ],
       matchFilter: (r, fid) => String(r.mode) === fid
     },
@@ -85,10 +85,10 @@
         { id: "hard", label: "15×15" }
       ],
       sorts: [
-        { id: "wins", label: "승수 순" },
-        { id: "winrate", label: "승률 순" },
-        { id: "fastest", label: "최단시간 순" },
-        { id: "avg_time", label: "평균시간 순" }
+        { id: "wins", label: "승수" },
+        { id: "winrate", label: "승률" },
+        { id: "fastest", label: "최단시간" },
+        { id: "avg_time", label: "평균시간" }
       ],
       matchFilter: (r, fid) => String(r.mode) === fid
     },
@@ -101,10 +101,10 @@
         { id: "hard", label: "9×9" }
       ],
       sorts: [
-        { id: "wins", label: "승수 순" },
-        { id: "winrate", label: "승률 순" },
-        { id: "fastest", label: "최단시간 순" },
-        { id: "avg_time", label: "평균시간 순" }
+        { id: "wins", label: "승수" },
+        { id: "winrate", label: "승률" },
+        { id: "fastest", label: "최단시간" },
+        { id: "avg_time", label: "평균시간" }
       ],
       matchFilter: (r, fid) => String(r.mode) === fid
     },
@@ -117,10 +117,10 @@
         { id: "hard", label: "10×10" }
       ],
       sorts: [
-        { id: "wins", label: "승수 순" },
-        { id: "winrate", label: "승률 순" },
-        { id: "fastest", label: "최단시간 순" },
-        { id: "avg_time", label: "평균시간 순" }
+        { id: "wins", label: "승수" },
+        { id: "winrate", label: "승률" },
+        { id: "fastest", label: "최단시간" },
+        { id: "avg_time", label: "평균시간" }
       ],
       matchFilter: (r, fid) => String(r.mode) === fid
     },
@@ -128,10 +128,10 @@
       title: "텍사스홀덤",
       filters: [{ id: "all", label: "9인" }],
       sorts: [
-        { id: "points", label: "포인트 순" },
-        { id: "wins", label: "우승 순" },
-        { id: "winrate", label: "우승률 순" },
-        { id: "best_hand", label: "최고 족보 순" }
+        { id: "points", label: "포인트" },
+        { id: "wins", label: "우승" },
+        { id: "winrate", label: "우승률" },
+        { id: "best_hand", label: "최고족보" }
       ],
       matchFilter: () => true
     },
@@ -139,9 +139,9 @@
       title: "섯다",
       filters: [{ id: "all", label: "4인" }],
       sorts: [
-        { id: "points", label: "포인트 순" },
-        { id: "wins", label: "우승 순" },
-        { id: "winrate", label: "우승률 순" }
+        { id: "points", label: "포인트" },
+        { id: "wins", label: "우승" },
+        { id: "winrate", label: "우승률" }
       ],
       matchFilter: () => true
     },
@@ -149,9 +149,9 @@
       title: "룰렛",
       filters: [{ id: "all", label: "유러피언" }],
       sorts: [
-        { id: "points", label: "포인트 순" },
-        { id: "max_gain", label: "최대획득 순" },
-        { id: "avg_gain", label: "평균획득 순" }
+        { id: "points", label: "포인트" },
+        { id: "max_gain", label: "최대획득" },
+        { id: "avg_gain", label: "평균획득" }
       ],
       matchFilter: () => true
     },
@@ -159,9 +159,9 @@
       title: "로또",
       filters: [{ id: "all", label: "6/45" }],
       sorts: [
-        { id: "points", label: "포인트 순" },
-        { id: "best_rank", label: "최고등수 순" },
-        { id: "wins", label: "당첨횟수 순" }
+        { id: "points", label: "포인트" },
+        { id: "best_rank", label: "최고등수" },
+        { id: "wins", label: "당첨횟수" }
       ],
       matchFilter: () => true
     },
@@ -169,8 +169,8 @@
       title: "반응속도",
       filters: [{ id: "all", label: "5회 1판" }],
       sorts: [
-        { id: "best_single", label: "1회 최고" },
-        { id: "best_game", label: "1판 최고" },
+        { id: "best_single", label: "1회최고" },
+        { id: "best_game", label: "1판최고" },
         { id: "avg_time", label: "평균속도" }
       ],
       matchFilter: () => true
@@ -179,8 +179,8 @@
       title: "사이먼",
       filters: [{ id: "all", label: "패턴" }],
       sorts: [
-        { id: "best_score", label: "최고기록 순" },
-        { id: "avg_score", label: "평균기록 순" }
+        { id: "best_score", label: "최고기록" },
+        { id: "avg_score", label: "평균기록" }
       ],
       matchFilter: () => true
     },
@@ -188,9 +188,9 @@
       title: "야찌",
       filters: [{ id: "all", label: "12족보" }],
       sorts: [
-        { id: "best_score", label: "최고점수 순" },
-        { id: "avg_score", label: "평균점수 순" },
-        { id: "yahtzee_count", label: "야찌횟수 순" }
+        { id: "best_score", label: "최고점수" },
+        { id: "avg_score", label: "평균점수" },
+        { id: "yahtzee_count", label: "야찌횟수" }
       ],
       matchFilter: () => true
     }
