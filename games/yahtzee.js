@@ -290,11 +290,48 @@
     }
   }
 
+  function openYahtzeeResultModal(total, yahtzeeCount, bonus) {
+    const emojiEl = document.getElementById("result-emoji");
+    const titleEl = document.getElementById("result-title");
+    const subEl = document.getElementById("result-subtitle");
+    const box = document.getElementById("result-extra-box");
+    const nextBtn = document.getElementById("btn-modal-next");
+
+    if (emojiEl) emojiEl.textContent = yahtzeeCount > 0 ? "🎲" : (total >= 200 ? "🎉" : "👏");
+    if (titleEl) titleEl.textContent = yahtzeeCount > 0 ? "야찌 달성! 게임 종료" : "12라운드 완료!";
+    if (subEl) {
+      subEl.textContent = bonus > 0
+        ? "상단 보너스(+35점)가 합산되었습니다."
+        : "기록이 랭킹에 저장되었습니다.";
+    }
+
+    if (box) {
+      box.classList.remove("hidden");
+      box.innerHTML = `<div class="text-xs text-zinc-400 mb-1">최종 점수</div><div class="text-2xl font-black text-amber-300">${total}점</div>`;
+    }
+
+    document.getElementById("res-lbl1").textContent = "최고점수";
+    document.getElementById("res-col1").textContent = S.bestScore !== null ? `${S.bestScore}점` : "-";
+    document.getElementById("res-lbl2").textContent = "평균점수";
+    document.getElementById("res-col2").textContent = S.avgScore !== null ? `${S.avgScore}점` : "-";
+    document.getElementById("res-lbl3").textContent = "야찌횟수";
+    document.getElementById("res-col3").textContent = `${S.yahtzeeTotal}회`;
+
+    if (nextBtn) {
+      nextBtn.textContent = "다시 하기";
+      nextBtn.onclick = async () => {
+        hub.closeAllModals();
+        await startNewGame();
+      };
+    }
+    document.getElementById("modal-result")?.classList.remove("hidden");
+  }
+
   async function finishGame() {
     if (S.saving) return;
     S.saving = true;
     S.gameOver = true;
-    const { total, yahtzeeCount } = calcTotalScore(S.scores);
+    const { total, yahtzeeCount, bonus } = calcTotalScore(S.scores);
     S.lastScore = total;
     S.bestScore = S.bestScore === null ? total : Math.max(S.bestScore, total);
 
@@ -322,6 +359,7 @@
     await hub.persistActiveBundle();
     render();
     hub.showToast(`야찌 완료 · ${total}점${yahtzeeCount ? " (야찌 달성!)" : ""}`, 2800);
+    setTimeout(() => openYahtzeeResultModal(total, yahtzeeCount, bonus), 250);
   }
 
   async function rollDice() {
