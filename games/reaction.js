@@ -210,6 +210,44 @@
     }
   }
 
+  function openReactionResultModal(best, avg, fouls) {
+    const emojiEl = document.getElementById("result-emoji");
+    const titleEl = document.getElementById("result-title");
+    const subEl = document.getElementById("result-subtitle");
+    const box = document.getElementById("result-extra-box");
+    const nextBtn = document.getElementById("btn-modal-next");
+
+    const isNewBest = S.bestSingleMs !== null && best <= S.bestSingleMs;
+    if (emojiEl) emojiEl.textContent = isNewBest ? "🏆" : (fouls === 0 ? "⚡" : "🎯");
+    if (titleEl) titleEl.textContent = isNewBest ? "1회 최고기록!" : "5회 1판 완료!";
+    if (subEl) {
+      subEl.textContent = fouls > 0
+        ? `부정출발 ${fouls}회 포함 · 랭킹에 저장되었습니다.`
+        : "기록이 랭킹에 저장되었습니다.";
+    }
+
+    if (box) {
+      box.classList.remove("hidden");
+      box.innerHTML = `<div class="text-xs text-zinc-400 mb-1">1판 평균속도</div><div class="text-2xl font-black text-sky-400">${avg}ms</div>`;
+    }
+
+    document.getElementById("res-lbl1").textContent = "1회 최고";
+    document.getElementById("res-col1").textContent = `${best}ms`;
+    document.getElementById("res-lbl2").textContent = "1판 평균";
+    document.getElementById("res-col2").textContent = `${avg}ms`;
+    document.getElementById("res-lbl3").textContent = "부정출발";
+    document.getElementById("res-col3").textContent = `${fouls}회`;
+
+    if (nextBtn) {
+      nextBtn.textContent = "다시 시작";
+      nextBtn.onclick = async () => {
+        hub.closeAllModals();
+        await startNewGame();
+      };
+    }
+    document.getElementById("modal-result")?.classList.remove("hidden");
+  }
+
   function armWaitRound() {
     clearWaitTimer();
     if (S.samples.length >= ROUNDS_PER_GAME) {
@@ -228,6 +266,7 @@
     if (S.samples.length < ROUNDS_PER_GAME || S.saving) return;
     S.saving = true;
     const { best, avg, fouls } = calcStats(S.samples);
+    const prevBest = S.bestSingleMs;
     S.bestSingleMs = S.bestSingleMs === null ? best : Math.min(S.bestSingleMs, best);
     S.bestGameAvgMs = S.bestGameAvgMs === null ? avg : Math.min(S.bestGameAvgMs, avg);
 
@@ -247,6 +286,8 @@
     await hub.persistActiveBundle();
     const foulNote = fouls > 0 ? ` · 부정 ${fouls}회` : "";
     hub.showToast(`1판 저장 완료 · 1회 최고 ${best}ms / 1판 평균 ${avg}ms${foulNote}`, 2600);
+    const wasNewRecord = prevBest === null || best <= prevBest;
+    setTimeout(() => openReactionResultModal(best, avg, fouls, wasNewRecord), 250);
   }
 
   async function handlePadPointerDown(e) {
