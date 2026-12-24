@@ -3,19 +3,28 @@
   if (!hub) return;
 
   const CATEGORIES = [
-    { id: "ones", label: "1 (에이스)", upper: true },
-    { id: "twos", label: "2 (듀스)", upper: true },
-    { id: "threes", label: "3 (트레이)", upper: true },
-    { id: "fours", label: "4 (포)", upper: true },
-    { id: "fives", label: "5 (파이브)", upper: true },
-    { id: "sixes", label: "6 (식스)", upper: true },
-    { id: "choice", label: "찬스" },
-    { id: "fourKind", label: "4오브어카인드" },
-    { id: "fullHouse", label: "풀하우스" },
-    { id: "smallStraight", label: "스몰 스트레이트" },
-    { id: "largeStraight", label: "라지 스트레이트" },
-    { id: "yahtzee", label: "야찌" }
+    { id: "ones", label: "1 (에이스)", hint: "1 합", upper: true },
+    { id: "twos", label: "2 (듀스)", hint: "2 합", upper: true },
+    { id: "threes", label: "3 (트레이)", hint: "3 합", upper: true },
+    { id: "fours", label: "4 (포)", hint: "4 합", upper: true },
+    { id: "fives", label: "5 (파이브)", hint: "5 합", upper: true },
+    { id: "sixes", label: "6 (식스)", hint: "6 합", upper: true },
+    { id: "choice", label: "찬스", hint: "전체 합" },
+    { id: "fourKind", label: "4오브어카인드", hint: "4동일·합" },
+    { id: "fullHouse", label: "풀하우스", hint: "3+2·25점" },
+    { id: "smallStraight", label: "스몰 스트레이트", hint: "연속4·30점" },
+    { id: "largeStraight", label: "라지 스트레이트", hint: "연속5·40점" },
+    { id: "yahtzee", label: "야찌", hint: "5동일·50점" }
   ];
+
+  const PIP_POSITIONS = {
+    1: [5],
+    2: [1, 9],
+    3: [1, 5, 9],
+    4: [1, 3, 7, 9],
+    5: [1, 3, 5, 7, 9],
+    6: [1, 3, 4, 6, 7, 9]
+  };
 
   const S = {
     dice: [1, 1, 1, 1, 1],
@@ -23,6 +32,8 @@
     rollsLeft: 3,
     scores: {}, // categoryId -> number
     gameOver: false,
+    rolling: false,
+    previewDice: null,
     bestScore: null,
     avgScore: null,
     yahtzeeTotal: 0,
@@ -30,6 +41,15 @@
     updatedAt: 0,
     saving: false
   };
+
+  let rollTimer = null;
+
+  function clearRollTimer() {
+    if (rollTimer) {
+      clearInterval(rollTimer);
+      rollTimer = null;
+    }
+  }
 
   function rollDie() {
     return 1 + Math.floor(Math.random() * 6);
@@ -132,6 +152,9 @@
   }
 
   function applySavedState(saved) {
+    clearRollTimer();
+    S.rolling = false;
+    S.previewDice = null;
     if (!saved || typeof saved !== "object") return;
     S.dice = Array.isArray(saved.dice) && saved.dice.length === 5
       ? saved.dice.map((n) => Math.max(1, Math.min(6, Number(n) || 1)))
@@ -177,6 +200,7 @@
 
     const filled = Object.keys(S.scores).length;
     const { upper, bonus, total } = calcTotalScore(S.scores);
+    const shownDice = S.previewDice || S.dice;
 
     const roundEl = document.getElementById("yz-round");
     const scoreEl = document.getElementById("yz-score");
@@ -196,40 +220,78 @@
     if (bonusEl) bonusEl.textContent = `상단 ${upper} / 63 (${bonus ? "+35 달성" : "+35"})`;
 
     if (rollBtn) {
-      rollBtn.disabled = S.gameOver || S.saving || S.rollsLeft <= 0;
-      rollBtn.textContent = S.gameOver ? "완료됨" : `주사위 굴리기 (${S.rollsLeft}회 남음)`;
+      rollBtn.disabled = S.gameOver || S.saving || S.rolling || S.rollsLeft <= 0;
+      rollBtn.textContent = S.rolling
+        ? "굴리는 중..."
+        : S.gameOver
+          ? "완료됨"
+          : `주사위 굴리기 (${S.rollsLeft}회 남음)`;
     }
 
     if (diceWrap) {
-      const canRoll = S.rollsLeft < 3;
-      diceWrap.innerHTML = S.dice.map((val, i) => {
+      const canHold = S.rollsLeft < 3 && !S.gameOver && !S.saving && !S.rolling;
+      diceWrap.innerHTML = shownDice.map((val, i) => {
         const held = S.held[i];
+        const spinCls = S.rolling && !held ? "rolling" : "";
+        const activePips = new Set(PIP_POSITIONS[val] || []);
+        const pipsHtml = Array.from({ length: 9 }, (_, idx) =>
+          activePips.has(idx + 1) ? '<span class="yz-pip"></span>' : '<span></span>'
+        ).join("");
         return `
-          <button type="button" data-yz-die="${i}" ${!canRoll || S.gameOver || S.saving ? "disabled" : ""} class="yz-die ${held ? "held" : ""}">
-            <span class="text-xl text-white">${val}</span>
-            <span class="text-[10px] mt-0.5 ${held ? "text-emerald-300" : "text-zinc-400"}">${held ? "고정" : "유지"}</span>
+          <button type="button" data-yz-die="${i}" ${!canHold ? "disabled" : ""} class="yz-die ${held ? "held" : ""} ${spinCls}">
+            <div class="yz-pips">${pipsHtml}</div>
+            <span class="text-[10px] font-extrabold ${held ? "text-emerald-300" : "text-zinc-400"}">${held ? "고정" : `${val}`}</span>
           </button>
         `;
       }).join("");
     }
 
     if (sheetWrap) {
-      const hasRolled = S.rollsLeft < 3;
-      sheetWrap.innerHTML = CATEGORIES.map((c) => {
-        const used = S.scores[c.id] !== undefined;
-        const preview = calcCategoryScore(c.id, S.dice);
-        const valText = used ? `${S.scores[c.id]}점` : (hasRolled ? `+${preview}` : "-");
-        return `
-          <button type="button" data-yz-cat="${c.id}" ${used || !hasRolled || S.gameOver || S.saving ? "disabled" : ""} class="flex items-center justify-between px-2.5 py-2 rounded-xl border text-left transition ${
-            used
-              ? "bg-zinc-950 border-zinc-800 text-zinc-400"
-              : "bg-zinc-800/80 hover:bg-zinc-700 border-zinc-700 text-white"
-          }">
-            <span class="font-bold truncate">${c.label}</span>
-            <span class="font-black ml-2 shrink-0 ${used ? "text-emerald-400" : "text-amber-300"}">${valText}</span>
-          </button>
-        `;
-      }).join("");
+      const hasRolled = S.rollsLeft < 3 && !S.rolling;
+      const upperCats = CATEGORIES.filter((c) => c.upper);
+      const lowerCats = CATEGORIES.filter((c) => !c.upper);
+
+      const previews = {};
+      let maxPreview = 0;
+      for (const c of CATEGORIES) {
+        if (S.scores[c.id] === undefined && hasRolled) {
+          const p = calcCategoryScore(c.id, S.dice);
+          previews[c.id] = p;
+          if (p > maxPreview) maxPreview = p;
+        }
+      }
+
+      const renderGroup = (title, list) => `
+        <div>
+          <div class="text-[11px] font-bold text-zinc-400 mb-1.5 px-0.5">${title}</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            ${list.map((c) => {
+              const used = S.scores[c.id] !== undefined;
+              const preview = previews[c.id] ?? 0;
+              const isBest = !used && hasRolled && maxPreview > 0 && preview === maxPreview;
+              const valText = used ? `${S.scores[c.id]}점` : (hasRolled ? `+${preview}` : "-");
+              return `
+                <button type="button" data-yz-cat="${c.id}" ${used || !hasRolled || S.gameOver || S.saving ? "disabled" : ""} class="yz-cat-btn ${used ? "used" : ""} ${isBest ? "best-pick" : ""}">
+                  <div class="min-w-0">
+                    <div class="font-bold truncate">${c.label}</div>
+                    <span class="yz-hint">${c.hint}</span>
+                  </div>
+                  <span class="font-black shrink-0 ${used ? "text-zinc-500" : isBest ? "text-amber-300" : "text-emerald-300"}">${valText}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+
+      const pct = Math.min(100, Math.round((upper / 63) * 100));
+      sheetWrap.innerHTML = `
+        ${renderGroup("상단 섹션 (63점 이상 +35)", upperCats)}
+        <div class="h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden">
+          <div class="h-full bg-gradient-to-r from-emerald-500 to-amber-400 transition-all duration-300" style="width:${pct}%"></div>
+        </div>
+        ${renderGroup("하단 족보", lowerCats)}
+      `;
     }
   }
 
@@ -268,8 +330,24 @@
   }
 
   async function rollDice() {
-    if (S.gameOver || S.saving || S.rollsLeft <= 0) return;
-    S.dice = S.dice.map((v, i) => (S.held[i] ? v : rollDie()));
+    if (S.gameOver || S.saving || S.rolling || S.rollsLeft <= 0) return;
+    S.rolling = true;
+    const finalDice = S.dice.map((v, i) => (S.held[i] ? v : rollDie()));
+    S.previewDice = S.dice.slice();
+    render();
+
+    clearRollTimer();
+    rollTimer = setInterval(() => {
+      S.previewDice = S.dice.map((v, i) => (S.held[i] ? v : rollDie()));
+      render();
+    }, 75);
+
+    await new Promise((r) => setTimeout(r, 440));
+    clearRollTimer();
+
+    S.dice = finalDice;
+    S.previewDice = null;
+    S.rolling = false;
     S.rollsLeft -= 1;
     S.updatedAt = Date.now();
     render();
@@ -277,7 +355,7 @@
   }
 
   async function pickCategory(catId) {
-    if (S.gameOver || S.saving || S.rollsLeft >= 3 || S.scores[catId] !== undefined) return;
+    if (S.gameOver || S.saving || S.rolling || S.rollsLeft >= 3 || S.scores[catId] !== undefined) return;
     S.scores[catId] = calcCategoryScore(catId, S.dice);
     S.held = [false, false, false, false, false];
     S.rollsLeft = 3;
@@ -292,6 +370,9 @@
   }
 
   async function startNewGame() {
+    clearRollTimer();
+    S.rolling = false;
+    S.previewDice = null;
     S.dice = [1, 1, 1, 1, 1];
     S.held = [false, false, false, false, false];
     S.rollsLeft = 3;
@@ -307,7 +388,7 @@
     document.getElementById("yz-roll")?.addEventListener("click", rollDice);
     document.getElementById("yz-dice")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-yz-die]");
-      if (!btn || S.rollsLeft >= 3 || S.gameOver) return;
+      if (!btn || S.rollsLeft >= 3 || S.gameOver || S.rolling) return;
       const idx = Number(btn.dataset.yzDie);
       S.held[idx] = !S.held[idx];
       S.updatedAt = Date.now();
@@ -343,7 +424,11 @@
     },
     applySavedState,
     getSnapshot,
-    onBeforeSignOut() {},
+    onBeforeSignOut() {
+      clearRollTimer();
+      S.rolling = false;
+      S.previewDice = null;
+    },
     updateLobbyBadge,
     renderAll: render,
     startNewGame,
