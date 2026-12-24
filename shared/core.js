@@ -10,7 +10,7 @@
   const gameModules = {};
 
   const POINT_GAME_TYPES = new Set(["holdem", "seotda", "roulette", "lotto"]);
-  const LUCK_GAME_TYPES = new Set(["roulette", "lotto", "simon"]);
+  const LUCK_GAME_TYPES = new Set(["roulette", "lotto", "simon", "yahtzee"]);
   const HOLDEM_POINTS_MAP = { 1: 11, 2: 5, 3: 2, 4: -3, 5: -3, 6: -3, 7: -3, 8: -3, 9: -3 };
   const SEOTDA_POINTS_MAP = { 1: 3, 2: -1, 3: -1, 4: -1 };
   const HOLDEM_HAND_FALLBACK_RANK = {
@@ -183,10 +183,20 @@
         { id: "avg_score", label: "평균기록 순" }
       ],
       matchFilter: () => true
+    },
+    yahtzee: {
+      title: "야찌",
+      filters: [{ id: "all", label: "12족보" }],
+      sorts: [
+        { id: "best_score", label: "최고점수 순" },
+        { id: "avg_score", label: "평균점수 순" },
+        { id: "yahtzee_count", label: "야찌횟수 순" }
+      ],
+      matchFilter: () => true
     }
   };
 
-  const BUNDLE_KEYS = ["word", "sudoku", "baseball", "nonogram", "crowns", "numberlink", "holdem", "seotda", "roulette", "lotto", "reaction", "simon"];
+  const BUNDLE_KEYS = ["word", "sudoku", "baseball", "nonogram", "crowns", "numberlink", "holdem", "seotda", "roulette", "lotto", "reaction", "simon", "yahtzee"];
   const RECORD_SELECT_COLS = "user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, knockouts, created_at";
 
   const hubState = {
@@ -207,7 +217,8 @@
       roulette: null,
       lotto: null,
       reaction: null,
-      simon: null
+      simon: null,
+      yahtzee: null
     },
     selectedStatsGame: PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE,
     activeStatsSubTab: "my",
@@ -286,6 +297,22 @@
       cleared = Number(attempts) > 0 ? Number(attempts) : null;
     }
     return { cleared };
+  }
+
+  function parseYahtzeeMeta(raw, attempts = 0) {
+    let score = null;
+    let yahtzee = 0;
+    if (raw && typeof raw === "string") {
+      for (const part of raw.split("|")) {
+        const [k, v] = part.split(":");
+        if (k === "score") score = Number(v);
+        else if (k === "yahtzee") yahtzee = Number(v) || 0;
+      }
+    }
+    if (score === null || Number.isNaN(score)) {
+      score = Number(attempts) > 0 ? Number(attempts) : null;
+    }
+    return { score, yahtzee };
   }
 
   function getLottoBallColorClass(n) {
@@ -518,7 +545,8 @@
       roulette: gameModules.roulette?.getSnapshot ? gameModules.roulette.getSnapshot() : hubState.activeBundle.roulette,
       lotto: gameModules.lotto?.getSnapshot ? gameModules.lotto.getSnapshot() : hubState.activeBundle.lotto,
       reaction: gameModules.reaction?.getSnapshot ? gameModules.reaction.getSnapshot() : hubState.activeBundle.reaction,
-      simon: gameModules.simon?.getSnapshot ? gameModules.simon.getSnapshot() : hubState.activeBundle.simon
+      simon: gameModules.simon?.getSnapshot ? gameModules.simon.getSnapshot() : hubState.activeBundle.simon,
+      yahtzee: gameModules.yahtzee?.getSnapshot ? gameModules.yahtzee.getSnapshot() : hubState.activeBundle.yahtzee
     };
 
     BUNDLE_KEYS.forEach((k) => {
@@ -681,7 +709,8 @@
       roulette: chosen?.roulette || null,
       lotto: chosen?.lotto || null,
       reaction: chosen?.reaction || null,
-      simon: chosen?.simon || null
+      simon: chosen?.simon || null,
+      yahtzee: chosen?.yahtzee || null
     };
 
     Object.entries(gameModules).forEach(([gType, mod]) => {
@@ -752,7 +781,8 @@
       { id: "roulette", label: "룰렛" },
       { id: "lotto", label: "로또" },
       { id: "reaction", label: "반응속도" },
-      { id: "simon", label: "사이먼" }
+      { id: "simon", label: "사이먼" },
+      { id: "yahtzee", label: "야찌" }
     ];
 
     tabsWrap.className = "grid grid-cols-3 sm:grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[10px] sm:text-xs font-extrabold";
@@ -783,6 +813,7 @@
         <p><strong>로또:</strong> 1~45 중 6개를 선택해 1pt로 추첨하며, 정산 결과가 전체 포인트 랭킹에 합산됩니다.</p>
         <p><strong>반응속도:</strong> 화면이 초록색으로 바뀌면 빠르게 터치해 5회 1판 기준으로 1회 최고·1판 최고·평균속도를 겨룹니다.</p>
         <p><strong>사이먼:</strong> 4색 패드가 반짝이는 순서를 기억해 따라 누르며 최고기록·평균기록을 겨룹니다.</p>
+        <p><strong>야찌:</strong> 주사위 5개를 최대 3번 굴려 12개 족보를 채우며 최고점수·평균점수·야찌횟수를 겨룹니다.</p>
       `;
     } else if (typeof gameModules[gameKey]?.getHelpContent === "function") {
       const helpData = gameModules[gameKey].getHelpContent();
@@ -903,6 +934,41 @@
 
     distWrap.classList.add("hidden");
     const records = getUserRecordsByType(gType);
+
+    if (gType === "yahtzee") {
+      const parsed = records.map((r) => parseYahtzeeMeta(r.target_word, r.attempts));
+      const scores = parsed.map((x) => x.score).filter((v) => v !== null && !Number.isNaN(v));
+      const yahtzeeTotal = parsed.reduce((acc, x) => acc + (x.yahtzee || 0), 0);
+      const played = scores.length;
+      const best = played > 0 ? Math.max(...scores) : null;
+      const avg = played > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / played) : null;
+
+      setText("stats-modal-title", "야찌 전적 및 랭킹");
+      setText("stats-user-label", `${nickname} · 총 ${played}판`);
+      setText("st-wins", best !== null ? `${best}점` : "-");
+      setText("st-winrate", avg !== null ? `${avg}점` : "-");
+      setText("st-metric3-lbl", "야찌횟수");
+      setText("st-metric3", `${yahtzeeTotal}회`);
+      setText("st-metric4-lbl", "총 판수");
+      setText("st-metric4", `${played}판`);
+
+      subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
+      subCards.innerHTML = `
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+          <div class="font-black text-emerald-400 mb-0.5">최고점수</div>
+          <div class="text-white font-bold">${best !== null ? `${best}점` : "-"}</div>
+        </div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+          <div class="font-black text-sky-400 mb-0.5">평균점수</div>
+          <div class="text-white font-bold">${avg !== null ? `${avg}점` : "-"}</div>
+        </div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
+          <div class="font-black text-amber-300 mb-0.5">야찌횟수</div>
+          <div class="text-white font-bold">${yahtzeeTotal}회</div>
+        </div>
+      `;
+      return;
+    }
 
     if (gType === "simon") {
       const scores = records
@@ -1374,6 +1440,7 @@
     const ltRecs = records.filter((r) => r.game_type === "lotto");
     const rxRecs = records.filter((r) => r.game_type === "reaction");
     const smRecs = records.filter((r) => r.game_type === "simon");
+    const yzRecs = records.filter((r) => r.game_type === "yahtzee");
 
     const wWins = wRecs.filter((r) => Boolean(r.is_win)).length;
     const sWins = sRecs.filter((r) => Boolean(r.is_win)).length;
@@ -1400,6 +1467,11 @@
       .map((r) => parseSimonMeta(r.target_word, r.attempts).cleared)
       .filter((v) => v !== null && !Number.isNaN(v));
     const smBest = smScores.length > 0 ? Math.max(...smScores) : null;
+
+    const yzScores = yzRecs
+      .map((r) => parseYahtzeeMeta(r.target_word, r.attempts).score)
+      .filter((v) => v !== null && !Number.isNaN(v));
+    const yzBest = yzScores.length > 0 ? Math.max(...yzScores) : null;
 
     setText("stats-modal-title", "전체 게임 전적 및 랭킹");
     setText("stats-user-label", `${nickname} · 전체 ${totalPlayed}전 ${totalWins}승`);
@@ -1471,6 +1543,11 @@
         <div class="font-black text-teal-300 mb-1">사이먼</div>
         <div class="text-white font-bold">${smRecs.length}판</div>
         <div class="text-[11px] text-zinc-400 mt-0.5">${smBest !== null ? `최고 ${smBest}R` : "-"}</div>
+      </button>
+      <button type="button" data-jump-game="yahtzee" class="jump-stat-card bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-amber-400/50 rounded-xl p-2 text-center transition">
+        <div class="font-black text-amber-300 mb-1">야찌</div>
+        <div class="text-white font-bold">${yzRecs.length}판</div>
+        <div class="text-[11px] text-zinc-400 mt-0.5">${yzBest !== null ? `최고 ${yzBest}점` : "-"}</div>
       </button>
     `;
     subCards.querySelectorAll(".jump-stat-card").forEach((btn) => {
@@ -1572,6 +1649,95 @@
       if (rType !== gType) return false;
       return matchesGameRankingFilter(r, gType, hubState.rankFilter);
     });
+
+    if (gType === "yahtzee") {
+      const uMap = new Map();
+      for (const r of filtered) {
+        const uid = r.user_id || "unknown";
+        if (!uMap.has(uid)) {
+          uMap.set(uid, {
+            userId: uid,
+            name: r.player_name || (uid === hubState.currentUser?.id ? getUserDisplayName(hubState.currentUser) : `플레이어 ${uid.slice(0, 5)}`),
+            played: 0,
+            bestScore: null,
+            scoreSum: 0,
+            yahtzeeCount: 0
+          });
+        }
+        const e = uMap.get(uid);
+        if (r.player_name) e.name = r.player_name;
+        const { score, yahtzee } = parseYahtzeeMeta(r.target_word, r.attempts);
+        if (score !== null && !Number.isNaN(score)) {
+          e.played += 1;
+          e.bestScore = e.bestScore === null ? score : Math.max(e.bestScore, score);
+          e.scoreSum += score;
+        }
+        e.yahtzeeCount += yahtzee || 0;
+      }
+
+      const items = Array.from(uMap.values()).map((it) => ({
+        ...it,
+        avgScore: it.played > 0 ? Math.round(it.scoreSum / it.played) : null
+      }));
+
+      items.sort((a, b) => {
+        if (hubState.rankSort === "avg_score") {
+          const diff = (b.avgScore ?? -1) - (a.avgScore ?? -1);
+          if (diff !== 0) return diff;
+          return (b.bestScore ?? -1) - (a.bestScore ?? -1);
+        }
+        if (hubState.rankSort === "yahtzee_count") {
+          if (b.yahtzeeCount !== a.yahtzeeCount) return b.yahtzeeCount - a.yahtzeeCount;
+          return (b.bestScore ?? -1) - (a.bestScore ?? -1);
+        }
+        const diff = (b.bestScore ?? -1) - (a.bestScore ?? -1);
+        if (diff !== 0) return diff;
+        return (b.avgScore ?? -1) - (a.avgScore ?? -1);
+      });
+
+      if (items.length === 0) {
+        listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">기록된 랭킹 데이터가 없습니다.</div>';
+        return;
+      }
+
+      listEl.innerHTML = "";
+      items.forEach((p, idx) => {
+        const isMe = p.userId === hubState.currentUser?.id;
+        const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
+
+        let mainText = p.bestScore !== null ? `${p.bestScore}점` : "-";
+        let mainColor = "text-emerald-400";
+        if (hubState.rankSort === "avg_score") {
+          mainText = p.avgScore !== null ? `${p.avgScore}점` : "-";
+          mainColor = "text-sky-400";
+        } else if (hubState.rankSort === "yahtzee_count") {
+          mainText = `${p.yahtzeeCount}회`;
+          mainColor = "text-amber-300";
+        }
+
+        const row = document.createElement("div");
+        row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border ${
+          isMe ? "bg-emerald-950/35 border-emerald-600/50" : "bg-zinc-950 border-zinc-800"
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="font-black text-sm w-7 text-center shrink-0">${medal}</span>
+            <div class="truncate">
+              <div class="font-extrabold text-white truncate flex items-center gap-1.5">
+                <span>${p.name}</span>
+                ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ""}
+              </div>
+              <div class="text-[11px] text-zinc-400">${p.played}판</div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-black ${mainColor} text-sm">${mainText}</div>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+      return;
+    }
 
     if (gType === "simon") {
       const uMap = new Map();
@@ -2337,7 +2503,8 @@
       { id: "roulette", label: "룰렛" },
       { id: "lotto", label: "로또" },
       { id: "reaction", label: "반응속도" },
-      { id: "simon", label: "사이먼" }
+      { id: "simon", label: "사이먼" },
+      { id: "yahtzee", label: "야찌" }
     ];
     wrap.className = "grid grid-cols-3 sm:grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[10px] sm:text-xs font-extrabold";
     wrap.innerHTML = "";
@@ -2387,7 +2554,7 @@
       hubState.rankSort = "points";
     } else if (gType === "reaction") {
       hubState.rankSort = "best_single";
-    } else if (gType === "simon") {
+    } else if (gType === "simon" || gType === "yahtzee") {
       hubState.rankSort = "best_score";
     } else {
       hubState.rankSort = "wins";
@@ -2457,6 +2624,7 @@
     document.getElementById("card-select-lotto")?.addEventListener("click", () => { location.href = `${gamePrefix}/lotto.html`; });
     document.getElementById("card-select-reaction")?.addEventListener("click", () => { location.href = `${gamePrefix}/reaction.html`; });
     document.getElementById("card-select-simon")?.addEventListener("click", () => { location.href = `${gamePrefix}/simon.html`; });
+    document.getElementById("card-select-yahtzee")?.addEventListener("click", () => { location.href = `${gamePrefix}/yahtzee.html`; });
 
     document.getElementById("btn-new-game")?.addEventListener("click", () => {
       const mod = gameModules[PAGE_TYPE];
@@ -2567,6 +2735,7 @@
     insertRecordToSupabase,
     recordBotResults,
     getUserRecordsByType,
+    getSavedGameByType: (gType) => hubState.activeBundle[gType] || null,
     getBotStatsByGame: (gType) => hubState.cachedBotStats[gType] || []
   };
 })();
