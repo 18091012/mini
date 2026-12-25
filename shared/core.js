@@ -205,7 +205,10 @@
     }
   };
 
-  const BUNDLE_KEYS = ["word", "sudoku", "baseball", "nonogram", "crowns", "numberlink", "holdem", "seotda", "roulette", "lotto", "reaction", "simon", "yahtzee", "teemo"];
+  const BUNDLE_KEYS = [
+    "word", "sudoku", "baseball", "nonogram", "crowns", "numberlink",
+    "holdem", "seotda", "roulette", "lotto", "reaction", "simon", "yahtzee", "teemo"
+  ];
   const RECORD_SELECT_COLS = "user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, knockouts, created_at";
 
   const hubState = {
@@ -846,6 +849,7 @@
         <p><strong>반응속도:</strong> 화면이 초록색으로 바뀌면 빠르게 터치해 5회 1판 기준으로 1회 최고·1판 최고·평균속도를 겨룹니다.</p>
         <p><strong>사이먼:</strong> 4색 패드가 반짝이는 순서를 기억해 따라 누르며 최고기록·평균기록을 겨룹니다.</p>
         <p><strong>야찌:</strong> 주사위 5개를 최대 3번 굴려 12개 족보를 채우며 최고점수·평균점수·야찌횟수를 겨룹니다.</p>
+        <p><strong>티모키우기:</strong> 초기화 없이 이어지는 3D 방치형 자동전투 게임으로 최대 6시간 미니언 사냥 골드와 웨이브·처치 랭킹을 지원합니다.</p>
       `;
     } else if (typeof gameModules[gameKey]?.getHelpContent === "function") {
       const helpData = gameModules[gameKey].getHelpContent();
@@ -1490,9 +1494,9 @@
     }
 
     const totalPlayed = records.length;
-    const winCountGames = records.filter((r) => !LUCK_GAME_TYPES.has(r.game_type || "word") && r.game_type !== "reaction");
+    const winCountGames = records.filter((r) => !LUCK_GAME_TYPES.has(r.game_type || "word") && r.game_type !== "reaction" && r.game_type !== "teemo");
     const totalWins = winCountGames.filter((r) => Boolean(r.is_win)).length;
-    const nonPointGames = records.filter((r) => !POINT_GAME_TYPES.has(r.game_type || "word") && !LUCK_GAME_TYPES.has(r.game_type || "word") && r.game_type !== "reaction");
+    const nonPointGames = records.filter((r) => !POINT_GAME_TYPES.has(r.game_type || "word") && !LUCK_GAME_TYPES.has(r.game_type || "word") && r.game_type !== "reaction" && r.game_type !== "teemo");
     const npWins = nonPointGames.filter((r) => Boolean(r.is_win)).length;
 
     const wRecs = records.filter((r) => (r.game_type || "word") === "word");
@@ -1508,6 +1512,7 @@
     const rxRecs = records.filter((r) => r.game_type === "reaction");
     const smRecs = records.filter((r) => r.game_type === "simon");
     const yzRecs = records.filter((r) => r.game_type === "yahtzee");
+    const tmRecs = records.filter((r) => r.game_type === "teemo");
 
     const wWins = wRecs.filter((r) => Boolean(r.is_win)).length;
     const sWins = sRecs.filter((r) => Boolean(r.is_win)).length;
@@ -1539,6 +1544,14 @@
       .map((r) => parseYahtzeeMeta(r.target_word, r.attempts).score)
       .filter((v) => v !== null && !Number.isNaN(v));
     const yzBest = yzScores.length > 0 ? Math.max(...yzScores) : null;
+
+    let tmBestWave = Math.max(1, Number(hubState.activeBundle.teemo?.waveSet) || 1);
+    let tmBestCs = Math.max(0, Number(hubState.activeBundle.teemo?.cs) || 0);
+    for (const r of tmRecs) {
+      const m = parseTeemoMeta(r.target_word, r.attempts, r.clear_seconds);
+      if (m.waveSet > tmBestWave) tmBestWave = m.waveSet;
+      if (m.cs > tmBestCs) tmBestCs = m.cs;
+    }
 
     setText("stats-modal-title", "전체 게임 전적 및 랭킹");
     setText("stats-user-label", `${nickname} · 전체 ${totalPlayed}전 ${totalWins}승`);
@@ -1618,8 +1631,8 @@
       </button>
       <button type="button" data-jump-game="teemo" class="jump-stat-card bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-lime-400/50 rounded-xl p-2 text-center transition">
         <div class="font-black text-lime-300 mb-1">티모키우기</div>
-        <div class="text-white font-bold">웨이브 ${Math.max(1, Number(hubState.activeBundle.teemo?.waveSet) || 1)}</div>
-        <div class="text-[11px] text-zinc-400 mt-0.5">처치 ${Number(hubState.activeBundle.teemo?.cs || 0).toLocaleString()}</div>
+        <div class="text-white font-bold">웨이브 ${tmBestWave}</div>
+        <div class="text-[11px] text-zinc-400 mt-0.5">처치 ${tmBestCs.toLocaleString()}</div>
       </button>
     `;
     subCards.querySelectorAll(".jump-stat-card").forEach((btn) => {
@@ -1699,8 +1712,8 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = s.id === hubState.rankSort
-        ? "flex-1 py-1 px-1 rounded-lg bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 transition whitespace-nowrap text-[10px] text-center"
-        : "flex-1 py-1 px-1 rounded-lg text-zinc-400 hover:text-white border border-transparent transition whitespace-nowrap text-[10px] text-center";
+        ? "flex-1 py-1 px-2 rounded-lg bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 transition whitespace-nowrap text-[10px] text-center"
+        : "flex-1 py-1 px-2 rounded-lg text-zinc-400 hover:text-white border border-transparent transition whitespace-nowrap text-[10px] text-center";
       btn.textContent = s.label;
       btn.addEventListener("click", () => {
         hubState.rankSort = s.id;
@@ -1983,12 +1996,8 @@
       }));
 
       items.sort((a, b) => {
-        if (hubState.rankSort === "best_game") {
-          return (a.bestGame ?? 999999) - (b.bestGame ?? 999999);
-        }
-        if (hubState.rankSort === "avg_time") {
-          return (a.overallAvg ?? 999999) - (b.overallAvg ?? 999999);
-        }
+        if (hubState.rankSort === "best_game") return (a.bestGame ?? 999999) - (b.bestGame ?? 999999);
+        if (hubState.rankSort === "avg_time") return (a.overallAvg ?? 999999) - (b.overallAvg ?? 999999);
         return (a.bestSingle ?? 999999) - (b.bestSingle ?? 999999);
       });
 
@@ -2106,12 +2115,7 @@
 
         const ballsHtml = isBestRankTab ? renderLottoRankBallsCompact(p.bestMeta) : "";
         const rightHtml = isBestRankTab
-          ? `
-            <div class="flex items-center gap-1.5 flex-nowrap shrink-0" title="${ptStr}">
-              ${ballsHtml}
-              <span class="font-black ${mainColor} text-sm whitespace-nowrap">${mainText}</span>
-            </div>
-          `
+          ? `<div class="flex items-center gap-1.5 flex-nowrap shrink-0" title="${ptStr}">${ballsHtml}<span class="font-black ${mainColor} text-sm whitespace-nowrap">${mainText}</span></div>`
           : `<div class="font-black ${mainColor} text-sm whitespace-nowrap">${mainText}</div>`;
 
         const row = document.createElement("div");
@@ -2455,7 +2459,7 @@
       if (r.player_name) entry.name = r.player_name;
       const gTypeRow = r.game_type || "word";
       const isPointGame = POINT_GAME_TYPES.has(gTypeRow);
-      const isLuckGame = LUCK_GAME_TYPES.has(gTypeRow) || gTypeRow === "reaction";
+      const isLuckGame = LUCK_GAME_TYPES.has(gTypeRow) || gTypeRow === "reaction" || gTypeRow === "teemo";
       entry.played += 1;
       if (!isPointGame && !isLuckGame) entry.nonPointPlayed += 1;
       entry.points += getRecordPoints(r);
