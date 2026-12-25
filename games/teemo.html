@@ -282,10 +282,10 @@
   <script>
     const TEEMO_URL = "/games/assets/models/티모.glb";
     const MINION_BASE = "/games/assets/models/";
+    const BOSS_MANIFEST_URL = "/games/assets/models/bosses.json";
     const THREE_BASE = "https://cdn.jsdelivr.net/npm/three@0.169.0";
 
     const TEEMO_FACE_Y = Math.PI / 2;
-    // 이전 0에서 정면(-Z/앞)을 봤으므로 왼쪽(-X)을 향하도록 -PI/2 적용
     const MOB_FACE_Y = -Math.PI / 2;
     const BOSS_TIME_LIMIT = 30;
 
@@ -301,11 +301,8 @@
         siege: ["siege_minion_-_chaos.glb"],
       },
     };
-    // 실제 업로드한 보스 파일명 리스트로 교체하세요.
-    const BOSS_MODELS = [
-      { file: "boss_baron.glb", name: "바론" },
-      { file: "boss_dragon.glb", name: "드래곤" },
-    ];
+    const FALLBACK_BOSS_FILES = ["가렌.glb", "갈리오.glb", "갱플랭크.glb"];
+    let bossPool = FALLBACK_BOSS_FILES.map((file) => ({ file, name: file.replace(/\.glb$/i, "") }));
 
     const Q_MULT = [1.5, 2.0, 2.5, 3.0, 3.5];
     const Q_MP = [70, 75, 80, 85, 90];
@@ -333,7 +330,7 @@
       ["melee", "melee", "melee", "ranged", "ranged", "ranged"],
       ["melee", "melee", "melee", "ranged", "ranged", "ranged", "siege"],
     ];
-    let cycleFaction = Math.random() < 0.5 ? "order" : "chaos";
+    let cycleFaction = "order";
     let cycleStep = 0; // 0,1,2 = 미니언 그룹, 3 = 보스
     let mobs = [], popups = [], darts = [];
 
@@ -374,9 +371,25 @@
 
     const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
+    async function loadBossManifest() {
+      try {
+        const res = await fetch(BOSS_MANIFEST_URL, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!Array.isArray(data) || !data.length) return;
+        bossPool = data.map((item) => {
+          const file = typeof item === "string" ? item : item?.file || "";
+          const name = (typeof item === "object" && item?.name)
+            ? item.name
+            : file.replace(/\.glb$/i, "").replace(/^boss[_-]?/i, "").trim();
+          return { file, name };
+        }).filter((b) => b.file);
+      } catch (_) {}
+    }
+
     function spawnWaveGroup() {
-      if (cycleStep === 0) cycleFaction = Math.random() < 0.5 ? "order" : "chaos";
-      // 중간중간 벽이 느껴지도록 성장 계수 상향
+      // 홀수 웨이브 세트: order / 짝수 웨이브 세트: chaos
+      cycleFaction = (state.waveSet % 2 === 1) ? "order" : "chaos";
       const wallBoost = (state.waveSet % 3 === 0) ? 1.35 : 1.0;
       const scale = (1.36 ** (state.waveSet - 1)) * wallBoost;
       mobs = [];
@@ -398,7 +411,7 @@
           });
         });
       } else {
-        const bossInfo = pickRandom(BOSS_MODELS);
+        const bossInfo = pickRandom(bossPool);
         activeBossName = bossInfo.name;
         bossTimer = BOSS_TIME_LIMIT;
         const maxHp = Math.round(920 * scale);
@@ -630,8 +643,6 @@
       spawnWaveGroup(); updateUI();
     });
 
-    spawnWaveGroup(); updateUI();
-
     let prev = performance.now(), use2dFallback = true, dotTickAcc = 0;
     const fxCanvas = document.getElementById("fx-canvas"), fxCtx = fxCanvas.getContext("2d");
 
@@ -755,6 +766,10 @@
     };
 
     window.__initTeemo3D = async () => {
+      await loadBossManifest();
+      spawnWaveGroup();
+      updateUI();
+
       const { THREE, GLTFLoader, skeletonClone } = await loadThreeAndLoader();
       const host = document.getElementById("webgl-host");
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -833,10 +848,14 @@
         playTeemoClip("attack");
       }, undefined, () => setLog("티모.glb 로드 실패"));
 
-      const slotPos = (idx, total, isBoss) => {
-        if (isBoss) return [3.6, 0, 0];
-        const col = idx % 3, row = Math.floor(idx / 3);
-        return [2.0 + col * 1.45, 0, (row - 0.5) * 2.1 + (total === 7 && idx === 6 ? 0.5 : 0)];
+      // 좌측/상단 melee -> 중앙/중단 ranged -> 우측/하단 siege
+      const slotPos = (m, list) => {
+        if (m.isBoss) return [3.6, 0, 0];
+        const sameIdx = list.filter((x) => x.type === m.type).findIndex((x) => x.id === m.id);
+        const spread = (sameIdx - 1) * 0.72;
+        if (m.type === "melee") return [1.9 + spread * 0.45, 0, -1.75 + spread * 0.35];
+        if (m.type === "ranged") return [3.4 + spread * 0.45, 0, 0.0 + spread * 0.35];
+        return [4.9, 0, 1.75];
       };
 
       syncMobs3DHook = async (list) => {
@@ -850,7 +869,7 @@
           const m = list[i];
           if (mobEntries.has(m.id)) continue;
           const group = new THREE.Group();
-          const [x, y, z] = slotPos(i, list.length, m.isBoss);
+          const [x, y, z] = slotPos(m, list);
           group.position.set(x, y, z); group.rotation.y = MOB_FACE_Y;
           mobContainer.add(group);
           const entry = { group, mixer: null, clips: [], deathTimer: 0 };
@@ -872,7 +891,6 @@
           entry.clips = gltf.animations || [];
           if (entry.clips.length) {
             entry.mixer = new THREE.AnimationMixer(clone);
-            // Idle 대신 Attack 계열 애니메이션을 기본 루프로 재생
             const atkClip = findClip(entry.clips, [/attack/i, /spell/i, /idle/i]);
             if (atkClip) {
               const act = entry.mixer.clipAction(atkClip);
