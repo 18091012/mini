@@ -15,6 +15,7 @@
   const MAX_OFFLINE_SEC = 6 * 3600;
   const OFFLINE_MIN_SEC = 10;
   const RANK_SYNC_INTERVAL_MS = 5 * 60 * 1000;
+  const IDLE_EFFICIENCY = 0.35;
 
   const BOSS_NAMES = [
     "산타_요릭", "겨울_동화_나미", "눈싸움_대장_볼리베어", "승리의_리븐",
@@ -111,10 +112,13 @@
   const getMpRegen = () => 14;
   const getCdrPct = () => Math.min(45, Math.max(0, state.lvCdr * 1));
   const getCdMul = () => 1 - getCdrPct() / 100;
-  const getDps = () => {
+  const getBasicAttackDps = () => {
     const critProb = Math.min(1, getCritChance() / 100);
+    return getAd() * getBaseAs() * (1 + critProb * (getCritDmgMult() - 1));
+  };
+  const getDps = () => {
     const eDps = (state.eEnabled && state.skE > 0) ? getAd() * E_DOT_MULT[state.skE - 1] : 0;
-    return getAd() * getAs() * (1 + critProb * (getCritDmgMult() - 1)) + eDps;
+    return getBasicAttackDps() * (wBuffTimer > 0 ? 1 + W_AS[Math.max(0, state.skW - 1)] : 1) + eDps;
   };
 
   const costAd = () => Math.floor(25 * 1.38 ** (state.lvAd - 1));
@@ -147,6 +151,25 @@
     return `${Math.max(1, Math.floor(sec))}초`;
   }
 
+  function getWaveCycleTotals(waveSet) {
+    const wallBoost = (waveSet % 3 === 0) ? 1.35 : 1.0;
+    const scale = (1.36 ** (waveSet - 1)) * wallBoost;
+    const gMul = getGoldMult();
+    let kills = 0;
+    let totalHp = 0;
+    let totalGold = 0;
+    for (let step = 0; step < 3; step++) {
+      for (const type of CYCLE_GROUPS[step]) {
+        const hp = Math.round((type === "siege" ? 130 : type === "ranged" ? 42 : 56) * scale);
+        const reward = Math.round((type === "siege" ? 42 : 13) * gMul * scale);
+        kills += 1;
+        totalHp += hp;
+        totalGold += reward;
+      }
+    }
+    return { kills, totalHp, totalGold };
+  }
+
   function collectOfflineRewardIfDue() {
     if (hub.pageType !== "teemo" || !state.hasEntered) return;
     const now = Date.now();
@@ -158,11 +181,19 @@
     touchLastActive();
     if (elapsedSec < OFFLINE_MIN_SEC) return;
 
-    const wallBoost = (state.waveSet % 3 === 0) ? 1.2 : 1.0;
-    const softScale = Math.min(25, 1.12 ** (state.waveSet - 1)) * wallBoost;
-    const avgMinionBase = (13 * 6 + 42) / 7;
-    const kills = Math.min(3600, Math.max(1, Math.floor(elapsedSec / 6)));
-    const goldGain = Math.max(1, Math.round(kills * avgMinionBase * getGoldMult() * softScale * 0.35));
+    const { kills: cycleKills, totalHp, totalGold } = getWaveCycleTotals(state.waveSet);
+    const baDps = Math.max(1, getBasicAttackDps());
+    const cycleTimeSec = Math.max(1, totalHp / baDps);
+    const activeGoldPerSec = totalGold / cycleTimeSec;
+
+    const effectiveSec = elapsedSec * IDLE_EFFICIENCY;
+    const cyclesDone = effectiveSec / cycleTimeSec;
+    const kills = Math.max(0, Math.floor(cyclesDone * cycleKills));
+    const rawIdleGold = effectiveSec * activeGoldPerSec;
+    const activeCeilingGold = elapsedSec * activeGoldPerSec * 0.65;
+    const goldGain = Math.max(0, Math.floor(Math.min(rawIdleGold, activeCeilingGold)));
+
+    if (goldGain <= 0 && kills <= 0) return;
 
     state.gold += goldGain;
     state.cs += kills;
@@ -184,7 +215,7 @@
 
     if (emoji) emoji.textContent = "💰";
     if (title) title.textContent = "방치 골드 지급";
-    if (subtitle) subtitle.textContent = `웨이브${r.waveSet}-1~3 미니언 사냥 보상 (최대 6시간)`;
+    if (subtitle) subtitle.textContent = `웨이브${r.waveSet}-1~3 평타 기준 보상 (최대 6시간)`;
     if (box) {
       box.classList.remove("hidden");
       box.innerHTML = `<div class="text-xs text-zinc-400">획득 골드</div><div class="text-2xl font-black text-amber-400 mt-0.5">+${fmt(r.gold)} G</div>`;
@@ -794,7 +825,7 @@
     needsForfeit: () => false,
     getHelpContent: () => ({
       title: "티모키우기 규칙",
-      html: "<p>처음부터 초기화되지 않는 방치형 3D 자동전투 게임입니다.</p><p>비활성화 시 최대 6시간 동안 웨이브 미니언 사냥 골드가 지급되며, 5분마다 웨이브/처치가 랭킹에 동기화됩니다.</p>"
+      html: "<p>처음부터 초기화되지 않는 방치형 3D 자동전투 게임입니다.</p><p>비활성화 시 최대 6시간 동안 현재 웨이브 평타 기준 골드가 지급되며, 5분마다 웨이브/처치가 랭킹에 동기화됩니다.</p>"
     })
   });
 })();
