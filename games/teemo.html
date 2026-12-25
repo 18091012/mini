@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>티모키우기</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --panel: #101723;
+      --border: #233349;
+      --text: #e6eef8;
+      --muted: #8ea3bf;
+      --gold: #f59e0b;
+      --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    body {
+      margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
+      display: flex; justify-content: center; padding: 12px;
+    }
+    .app { width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 10px; }
+    .topbar {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .title { font-size: 16px; font-weight: 900; }
+    .sub { font-size: 11px; color: var(--muted); }
+    .top-actions { display: flex; gap: 6px; }
+    button.chip {
+      background: #1a2436; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    button.chip.active { background: var(--gold); color: #090d14; border-color: var(--gold); }
+
+    .hud { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .hud-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 8px; text-align: center; }
+    .hud-label { font-size: 10px; color: var(--muted); }
+    .hud-val { font-size: 14px; font-weight: 900; margin-top: 2px; }
+    .c-gold { color: #fbbf24; }
+    .c-wave { color: #38bdf8; }
+    .c-dps { color: #34d399; }
+    .c-cs { color: #c084fc; }
+
+    .arena {
+      position: relative; width: 100%; height: 350px; background: #060a11;
+      border: 2px solid #293c56; border-radius: 16px; overflow: hidden; cursor: pointer;
+    }
+    #webgl-host { position: absolute; inset: 0; }
+    #fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+
+    .target-bar {
+      position: absolute; top: 10px; left: 12px; right: 12px; z-index: 3; pointer-events: none;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .target-meta { display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; text-shadow: 0 2px 4px #000; }
+    .hp-track { height: 11px; background: rgba(0,0,0,0.72); border: 1px solid rgba(255,255,255,0.2); border-radius: 999px; overflow: hidden; }
+    .hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #2563eb, #38bdf8); transition: width 0.07s linear; }
+
+    .skills { position: absolute; left: 12px; bottom: 10px; z-index: 4; display: flex; gap: 8px; }
+    .skill-btn {
+      width: 54px; height: 54px; border-radius: 12px; border: 2px solid #475569;
+      background: rgba(15, 23, 42, 0.9); color: #f8fafc; font-weight: 900; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    }
+    .skill-btn span.key { font-size: 14px; color: #fbbf24; }
+    .skill-btn span.cd { font-size: 10px; color: #cbd5e1; }
+    .skill-btn.ready { border-color: #38bdf8; box-shadow: 0 0 12px rgba(56,189,248,0.35); }
+    .skill-btn:disabled { opacity: 0.65; cursor: default; }
+
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .upg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .upg-btn {
+      background: #172030; border: 1px solid #2b3b52; border-radius: 12px; padding: 10px;
+      color: var(--text); text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 3px;
+    }
+    .upg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .upg-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 800; }
+    .upg-lv { color: var(--blue); font-size: 11px; }
+    .upg-cost { font-size: 12px; font-weight: 900; color: #fbbf24; }
+    .log { font-size: 11px; color: var(--muted); text-align: center; min-height: 16px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div>
+        <div class="title">🍄 티모키우기</div>
+        <div class="sub" id="ui-sub">테스트 플레이 모드 (저장/랭킹 없음)</div>
+      </div>
+      <div class="top-actions">
+        <button class="chip" id="btn-speed">1x</button>
+        <button class="chip" id="btn-reset">리셋</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <div class="hud-card"><div class="hud-label">골드</div><div class="hud-val c-gold" id="ui-gold">0</div></div>
+      <div class="hud-card"><div class="hud-label">웨이브</div><div class="hud-val c-wave" id="ui-wave">1</div></div>
+      <div class="hud-card"><div class="hud-label">DPS</div><div class="hud-val c-dps" id="ui-dps">0</div></div>
+      <div class="hud-card"><div class="hud-label">처치</div><div class="hud-val c-cs" id="ui-cs">0</div></div>
+    </div>
+
+    <div class="arena" id="arena" title="클릭/터치로 평타">
+      <div id="webgl-host"></div>
+      <canvas id="fx-canvas"></canvas>
+      <div class="target-bar">
+        <div class="target-meta">
+          <span id="ui-mob-name">근접미니언 (블루)</span>
+          <span id="ui-mob-hp">25 / 25</span>
+        </div>
+        <div class="hp-track"><div class="hp-fill" id="ui-hp-fill"></div></div>
+      </div>
+      <div class="skills">
+        <button class="skill-btn ready" id="sk-q"><span class="key">Q</span><span class="cd" id="cd-q">READY</span></button>
+        <button class="skill-btn ready" id="sk-w"><span class="key">W</span><span class="cd" id="cd-w">READY</span></button>
+        <button class="skill-btn ready" id="sk-r"><span class="key">R</span><span class="cd" id="cd-r">READY</span></button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="upg-grid">
+        <button class="upg-btn" id="upg-ad">
+          <div class="upg-top"><span>공격력 (AD)</span><span class="upg-lv" id="lv-ad">Lv.1</span></div>
+          <div class="upg-cost" id="cost-ad">20 G</div>
+        </button>
+        <button class="upg-btn" id="upg-as">
+          <div class="upg-top"><span>공격속도 (AS)</span><span class="upg-lv" id="lv-as">Lv.1</span></div>
+          <div class="upg-cost" id="cost-as">30 G</div>
+        </button>
+        <button class="upg-btn" id="upg-crit">
+          <div class="upg-top"><span>치명타 (CRIT)</span><span class="upg-lv" id="lv-crit">Lv.1</span></div>
+          <div class="upg-cost" id="cost-crit">45 G</div>
+        </button>
+        <button class="upg-btn" id="upg-gold">
+          <div class="upg-top"><span>골드 수급</span><span class="upg-lv" id="lv-gold">Lv.1</span></div>
+          <div class="upg-cost" id="cost-gold">40 G</div>
+        </button>
+      </div>
+      <div class="log" id="ui-log">화면 클릭 또는 Q/W/R로 테스트하세요.</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "https://unpkg.com/three@0.169.0/build/three.module.js";
+    import { GLTFLoader } from "https://unpkg.com/three@0.169.0/examples/jsm/loaders/GLTFLoader.js";
+
+    const TEEMO_URL = "/games/assets/models/티모.glb";
+    const MINION_URL = "/games/assets/models/근접미니언_블루.glb";
+
+    const state = { gold: 0, wave: 1, cs: 0, lvAd: 1, lvAs: 1, lvCrit: 1, lvGold: 1 };
+    let speedMul = 1, atkCd = 0, hitFlash = 0, shake = 0, wBuff = 0;
+    let cd = { q: 0, w: 0, r: 0 };
+    const MAX_CD = { q: 4, w: 9, r: 14 };
+    let mob = null, popups = [], darts = [];
+
+    let teemoMixer = null, teemoAttack = null, teemoFallback = null;
+    let mobMixer = null, mobFallback = null;
+    let mobTemplateGltf = null;
+
+    const fmt = (n) => {
+      n = Math.floor(Number(n) || 0);
+      if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+      if (n >= 1e4) return (n / 1e3).toFixed(1) + "K";
+      return n.toLocaleString("ko-KR");
+    };
+
+    const getAd = () => Math.round(10 + (state.lvAd - 1) * 6 + (state.lvAd - 1) ** 2 * 1.1);
+    const getAs = () => Math.min(4.5, 1.0 + (state.lvAs - 1) * 0.16);
+    const getCrit = () => Math.min(75, 10 + (state.lvCrit - 1) * 4);
+    const getGoldMult = () => (1 + (state.lvGold - 1) * 0.25) * (wBuff > 0 ? 1.5 : 1);
+    const getDps = () => getAd() * getAs() * (1 + getCrit() / 100);
+
+    const costAd = () => Math.floor(20 * 1.44 ** (state.lvAd - 1));
+    const costAs = () => Math.floor(30 * 1.56 ** (state.lvAs - 1));
+    const costCrit = () => Math.floor(45 * 1.62 ** (state.lvCrit - 1));
+    const costGold = () => Math.floor(40 * 1.52 ** (state.lvGold - 1));
+
+    const host = document.getElementById("webgl-host");
+    const fxCanvas = document.getElementById("fx-canvas");
+    const fxCtx = fxCanvas.getContext("2d");
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    host.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x091322, 0.032);
+
+    const camera = new THREE.PerspectiveCamera(35, 2, 0.1, 100);
+    camera.position.set(0, 5.8, 10.2);
+    camera.lookAt(0, 1.05, 0);
+
+    scene.add(new THREE.AmbientLight(0x93c5fd, 1.05));
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.8);
+    dirLight.position.set(6, 12, 7);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    const ground = new THREE.Mesh(
+      new THREE.CylinderGeometry(11, 11, 0.4, 32),
+      new THREE.MeshStandardMaterial({ color: 0x132938, roughness: 0.85 })
+    );
+    ground.position.y = -0.2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    function makeRing(color, radius) {
+      const m = new THREE.Mesh(
+        new THREE.RingGeometry(radius - 0.12, radius, 36),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = 0.04;
+      scene.add(m);
+      return m;
+    }
+    makeRing(0x38bdf8, 1.35);
+    makeRing(0x60a5fa, 1.35).position.x = 3.1;
+
+    const teemoGroup = new THREE.Group();
+    teemoGroup.position.set(-3.1, 0, 0);
+    scene.add(teemoGroup);
+
+    const teemoSlot = new THREE.Group();
+    teemoGroup.add(teemoSlot);
+
+    const mobGroup = new THREE.Group();
+    mobGroup.position.set(3.1, 0, 0);
+    scene.add(mobGroup);
+
+    const mobSlot = new THREE.Group();
+    mobGroup.add(mobSlot);
+
+    function setLog(msg) { document.getElementById("ui-log").textContent = msg; }
+
+    function normalizeModel(root, targetHeight) {
+      root.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+      const box = new THREE.Box3().setFromObject(root);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+      root.scale.setScalar(targetHeight / maxDim);
+
+      box.setFromObject(root);
+      const center = new THREE.Vector3();
+      box.getCenter(center);
+      root.position.x -= center.x;
+      root.position.z -= center.z;
+      root.position.y -= box.min.y;
+    }
+
+    function buildFallback(color) {
+      const m = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.45, 0.8, 6, 12),
+        new THREE.MeshStandardMaterial({ color })
+      );
+      m.position.y = 0.85;
+      return m;
+    }
+
+    const loader = new GLTFLoader();
+
+    loader.load(
+      encodeURI(TEEMO_URL),
+      (gltf) => {
+        while (teemoSlot.children.length) teemoSlot.remove(teemoSlot.children[0]);
+        normalizeModel(gltf.scene, 2.3);
+        teemoSlot.add(gltf.scene);
+        if (gltf.animations && gltf.animations.length) {
+          teemoMixer = new THREE.AnimationMixer(gltf.scene);
+          const clip = gltf.animations.find((a) => /attack/i.test(a.name)) || gltf.animations[0];
+          teemoAttack = teemoMixer.clipAction(clip);
+          teemoAttack.setLoop(THREE.LoopOnce);
+          teemoAttack.clampWhenFinished = true;
+        }
+        setLog("티모.glb 로드 완료");
+      },
+      undefined,
+      () => {
+        teemoFallback = buildFallback(0x22c55e);
+        teemoSlot.add(teemoFallback);
+        setLog("티모.glb 로드 실패 (임시 모델 표시 중)");
+      }
+    );
+
+    function mountMobModel() {
+      while (mobSlot.children.length) mobSlot.remove(mobSlot.children[0]);
+      mobMixer = null;
+      mobFallback = null;
+      if (mobTemplateGltf) {
+        const clone = mobTemplateGltf.scene.clone(true);
+        normalizeModel(clone, 2.2);
+        mobSlot.add(clone);
+        if (mobTemplateGltf.animations && mobTemplateGltf.animations.length) {
+          mobMixer = new THREE.AnimationMixer(clone);
+          const idle = mobMixer.clipAction(mobTemplateGltf.animations[0]);
+          idle.play();
+        }
+      } else {
+        mobFallback = buildFallback(0x3b82f6);
+        mobSlot.add(mobFallback);
+      }
+    }
+
+    loader.load(
+      encodeURI(MINION_URL),
+      (gltf) => {
+        mobTemplateGltf = gltf;
+        mountMobModel();
+      },
+      undefined,
+      () => {
+        mountMobModel();
+      }
+    );
+
+    function resize() {
+      const rect = host.getBoundingClientRect();
+      const w = Math.max(300, rect.width), h = Math.max(200, rect.height);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      const dpr = window.devicePixelRatio || 1;
+      fxCanvas.width = w * dpr; fxCanvas.height = h * dpr;
+      fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function spawnMob() {
+      const maxHp = Math.round(25 * 1.28 ** (state.wave - 1));
+      const reward = Math.round((12 + state.wave * 3) * getGoldMult());
+      mob = { hp: maxHp, maxHp, reward };
+      mountMobModel();
+    }
+
+    function addPopup(text, color, big = false) {
+      const rect = fxCanvas.getBoundingClientRect();
+      popups.push({ x: rect.width * 0.66 + (Math.random() - 0.5) * 36, y: rect.height * 0.36, text, color, big, life: 0.72 });
+    }
+
+    function dealDamage(mult, prefix = "", forceCrit = false) {
+      if (!mob) return;
+      const isCrit = forceCrit || Math.random() * 100 < getCrit();
+      const dmg = Math.max(1, Math.round(getAd() * mult * (isCrit ? 2 : 1)));
+      mob.hp -= dmg;
+      hitFlash = 0.12;
+      shake = isCrit || mult >= 2.5 ? 0.14 : 0.05;
+      addPopup(prefix + (isCrit ? "!" : "") + fmt(dmg), forceCrit ? "#c084fc" : (isCrit ? "#facc15" : "#f8fafc"), isCrit || mult >= 2.5);
+      if (mob.hp <= 0) {
+        state.gold += mob.reward;
+        state.cs += 1;
+        addPopup(`+${fmt(mob.reward)}G`, "#fbbf24", true);
+        if (state.cs % 5 === 0) state.wave += 1;
+        spawnMob();
+      }
+    }
+
+    function autoAttack(isClick = false) {
+      if (teemoAttack) { teemoAttack.reset(); teemoAttack.play(); }
+      darts.push({ t: 0, dur: 0.16, color: "#a3e635" });
+      dealDamage(isClick ? 1.2 : 1.0, isClick ? "평타 " : "");
+    }
+
+    function castSkill(key) {
+      if (cd[key] > 0 || !mob) return;
+      cd[key] = MAX_CD[key];
+      if (key === "q") {
+        if (teemoAttack) { teemoAttack.reset(); teemoAttack.play(); }
+        darts.push({ t: 0, dur: 0.16, color: "#38bdf8" });
+        dealDamage(2.4, "Q ");
+        setLog("실명 다트(Q) 적중");
+      } else if (key === "w") {
+        wBuff = 6;
+        setLog("신속한 이동(W) 발동 · 골드 +50%");
+      } else if (key === "r") {
+        dealDamage(5.2, "R ", true);
+        setLog("유독성 함정(R) 폭발");
+      }
+    }
+
+    function updateUI() {
+      document.getElementById("ui-gold").textContent = fmt(state.gold);
+      document.getElementById("ui-wave").textContent = state.wave;
+      document.getElementById("ui-dps").textContent = fmt(getDps());
+      document.getElementById("ui-cs").textContent = fmt(state.cs);
+      if (mob) {
+        document.getElementById("ui-mob-name").textContent = `근접미니언 (블루) · W${state.wave}`;
+        document.getElementById("ui-mob-hp").textContent = `${fmt(Math.max(0, mob.hp))} / ${fmt(mob.maxHp)}`;
+        document.getElementById("ui-hp-fill").style.width = `${Math.max(0, Math.min(100, (mob.hp / mob.maxHp) * 100))}%`;
+      }
+      for (const k of ["q", "w", "r"]) {
+        const btn = document.getElementById("sk-" + k), el = document.getElementById("cd-" + k);
+        btn.disabled = cd[k] > 0; btn.classList.toggle("ready", cd[k] <= 0);
+        el.textContent = cd[k] > 0 ? `${cd[k].toFixed(1)}s` : "READY";
+      }
+      const pairs = [["ad", costAd(), true], ["as", costAs(), getAs() < 4.5], ["crit", costCrit(), getCrit() < 75], ["gold", costGold(), true]];
+      for (const [id, cost, ok] of pairs) {
+        document.getElementById("lv-" + id).textContent = `Lv.${state["lv" + id[0].toUpperCase() + id.slice(1)]}`;
+        document.getElementById("cost-" + id).textContent = ok ? `${fmt(cost)} G` : "MAX";
+        document.getElementById("upg-" + id).disabled = !ok || state.gold < cost;
+      }
+    }
+
+    document.getElementById("arena").addEventListener("pointerdown", (e) => { if (!e.target.closest("button")) autoAttack(true); });
+    document.getElementById("sk-q").addEventListener("click", () => castSkill("q"));
+    document.getElementById("sk-w").addEventListener("click", () => castSkill("w"));
+    document.getElementById("sk-r").addEventListener("click", () => castSkill("r"));
+    window.addEventListener("keydown", (e) => { const k = e.key.toLowerCase(); if ("qwr".includes(k)) castSkill(k); });
+
+    document.getElementById("upg-ad").addEventListener("click", () => { if (state.gold >= costAd()) { state.gold -= costAd(); state.lvAd += 1; updateUI(); } });
+    document.getElementById("upg-as").addEventListener("click", () => { if (getAs() < 4.5 && state.gold >= costAs()) { state.gold -= costAs(); state.lvAs += 1; updateUI(); } });
+    document.getElementById("upg-crit").addEventListener("click", () => { if (getCrit() < 75 && state.gold >= costCrit()) { state.gold -= costCrit(); state.lvCrit += 1; updateUI(); } });
+    document.getElementById("upg-gold").addEventListener("click", () => { if (state.gold >= costGold()) { state.gold -= costGold(); state.lvGold += 1; updateUI(); } });
+
+    document.getElementById("btn-speed").addEventListener("click", (e) => {
+      speedMul = speedMul === 1 ? 2 : 1;
+      e.currentTarget.textContent = `${speedMul}x`;
+      e.currentTarget.classList.toggle("active", speedMul === 2);
+    });
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      state.gold = 0; state.wave = 1; state.cs = 0; state.lvAd = 1; state.lvAs = 1; state.lvCrit = 1; state.lvGold = 1;
+      spawnMob(); updateUI();
+    });
+
+    spawnMob();
+    updateUI();
+
+    let prev = performance.now();
+    function loop(now) {
+      const rawDt = Math.min(0.05, (now - prev) / 1000); prev = now;
+      const dt = rawDt * speedMul;
+
+      if (teemoMixer) teemoMixer.update(dt);
+      if (mobMixer) mobMixer.update(dt);
+      if (hitFlash > 0) hitFlash -= rawDt;
+      if (shake > 0) shake -= rawDt;
+      if (wBuff > 0) wBuff -= dt;
+      for (const k of ["q", "w", "r"]) if (cd[k] > 0) cd[k] = Math.max(0, cd[k] - dt);
+
+      atkCd -= dt;
+      if (atkCd <= 0) { autoAttack(false); atkCd = 1 / getAs(); }
+
+      if (mobFallback) mobFallback.rotation.y += rawDt * 0.8;
+      if (teemoFallback) teemoFallback.rotation.y = Math.sin(now * 0.003) * 0.25;
+      camera.position.x = shake > 0 ? (Math.random() - 0.5) * 0.3 : 0;
+
+      renderer.render(scene, camera);
+
+      const rect = fxCanvas.getBoundingClientRect();
+      fxCtx.clearRect(0, 0, rect.width, rect.height);
+      for (let i = darts.length - 1; i >= 0; i--) {
+        const d = darts[i]; d.t += rawDt;
+        const k = Math.min(1, d.t / d.dur);
+        const x = rect.width * (0.29 + 0.42 * k), y = rect.height * 0.58;
+        fxCtx.fillStyle = d.color; fxCtx.beginPath(); fxCtx.arc(x, y, 6, 0, Math.PI * 2); fxCtx.fill();
+        if (k >= 1) darts.splice(i, 1);
+      }
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const pop = popups[i]; pop.y -= 40 * rawDt; pop.life -= rawDt;
+        fxCtx.globalAlpha = Math.max(0, pop.life / 0.72);
+        fxCtx.font = pop.big ? "900 22px sans-serif" : "900 16px sans-serif";
+        fxCtx.textAlign = "center";
+        fxCtx.fillStyle = "#000"; fxCtx.fillText(pop.text, pop.x + 2, pop.y + 2);
+        fxCtx.fillStyle = pop.color; fxCtx.fillText(pop.text, pop.x, pop.y);
+        fxCtx.globalAlpha = 1;
+        if (pop.life <= 0) popups.splice(i, 1);
+      }
+
+      updateUI();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
