@@ -80,11 +80,12 @@
     .skill-btn.locked img { filter: grayscale(1) brightness(0.45); }
     .skill-btn .badge {
       position: relative; z-index: 3; width: 100%; padding: 2px 4px;
-      background: linear-gradient(180deg, transparent, rgba(2, 6, 23, 0.94));
-      display: flex; justify-content: space-between; align-items: center; font-size: 10px;
+      background: linear-gradient(180deg, transparent, rgba(2, 6, 23, 0.95));
+      display: flex; justify-content: space-between; align-items: center; gap: 2px; font-size: 10px;
     }
     .skill-btn .key { color: var(--gold); font-weight: 900; }
-    .skill-btn .cd { color: #e2e8f0; font-weight: 800; }
+    .skill-btn .mp-cost { color: #60a5fa; font-weight: 800; font-size: 9.5px; }
+    .skill-btn .cd { color: #e2e8f0; font-weight: 800; font-size: 9.5px; }
     .skill-btn.ready { border-color: var(--blue); }
     .skill-btn.disabled-cd { opacity: 0.75; }
 
@@ -179,19 +180,19 @@
       <div class="skills">
         <button class="skill-btn locked" id="sk-q" type="button">
           <img src="/games/assets/skills/TeemoQ.png" alt="Q" onerror="this.style.display='none'" />
-          <span class="badge"><span class="key">Q</span><span class="cd" id="cd-q">LOCK</span></span>
+          <span class="badge"><span class="key">Q</span><span class="mp-cost" id="mp-q">70</span><span class="cd" id="cd-q">LOCK</span></span>
         </button>
         <button class="skill-btn locked" id="sk-w" type="button">
           <img src="/games/assets/skills/TeemoW.png" alt="W" onerror="this.style.display='none'" />
-          <span class="badge"><span class="key">W</span><span class="cd" id="cd-w">LOCK</span></span>
+          <span class="badge"><span class="key">W</span><span class="mp-cost" id="mp-w">40</span><span class="cd" id="cd-w">LOCK</span></span>
         </button>
         <button class="skill-btn locked" id="sk-e" type="button">
           <img src="/games/assets/skills/TeemoE.png" alt="E" onerror="this.style.display='none'" />
-          <span class="badge"><span class="key">E</span><span class="cd" id="cd-e">LOCK</span></span>
+          <span class="badge"><span class="key">E</span><span class="mp-cost" id="mp-e">1</span><span class="cd" id="cd-e">LOCK</span></span>
         </button>
         <button class="skill-btn locked" id="sk-r" type="button">
           <img src="/games/assets/skills/TeemoR.png" alt="R" onerror="this.style.display='none'" />
-          <span class="badge"><span class="key">R</span><span class="cd" id="cd-r">LOCK</span></span>
+          <span class="badge"><span class="key">R</span><span class="mp-cost" id="mp-r">75</span><span class="cd" id="cd-r">LOCK</span></span>
         </button>
       </div>
     </div>
@@ -319,7 +320,12 @@
       ranged: 1.0,
       siege: 1.15,
       bossDefault: 1.85,
-      bossByName: { 가렌: 1.75, 갱플랭크: 1.85, 갈리오: 2.35 },
+      bossByName: {
+        룰루: 1.05,
+        가렌: 1.75,
+        갱플랭크: 1.85,
+        갈리오: 2.35,
+      },
     };
 
     const FACTION_MODELS = {
@@ -338,6 +344,7 @@
       { file: "가렌.glb", name: "가렌" },
       { file: "갈리오.glb", name: "갈리오" },
       { file: "갱플랭크.glb", name: "갱플랭크" },
+      { file: "룰루.glb", name: "룰루" },
     ];
 
     const Q_MULT = [1.5, 2.0, 2.5, 3.0, 3.5];
@@ -372,7 +379,7 @@
     const pendingHits = [];
 
     let teemoPlayAnimHook = null, syncMobs3DHook = null, mobDeath3DHook = null;
-    let spawnDartHook = null, throwTeemoRHook = null, syncWBuffHook = null;
+    let spawnDartHook = null, throwTeemoRHook = null, syncWBuffHook = null, projectMobHeadHook = null;
 
     const fmt = (n) => {
       n = Math.floor(Number(n) || 0);
@@ -447,11 +454,16 @@
       if (syncMobs3DHook) syncMobs3DHook(mobs, seq);
     }
 
-    function addPopup(text, color, big = false) {
+    function addPopupForMob(mob, text, color, big = false) {
       const r = fxCanvas.getBoundingClientRect();
+      const w = r.width || 600, h = r.height || 350;
+      const proj = mob && projectMobHeadHook ? projectMobHeadHook(mob.id) : null;
+      const x = proj ? proj.x * w : w * 0.68 + (Math.random() - 0.5) * 44;
+      const y = proj ? proj.y * h : h * 0.34 + (Math.random() - 0.5) * 24;
       popups.push({
-        x: (r.width || 600) * 0.68 + (Math.random() - 0.5) * 44,
-        y: (r.height || 350) * 0.34 + (Math.random() - 0.5) * 24,
+        mobId: mob?.id || null,
+        x: x + (Math.random() - 0.5) * 18,
+        y: y - (big ? 10 : 0),
         text, color, big, life: 0.72,
       });
     }
@@ -466,10 +478,15 @@
       const dmg = Math.max(1, Math.round(getAd() * mult * (isCrit ? getCritDmgMult() : 1)));
       m.hp -= dmg;
       if (!isDot) { hitFlash = 0.1; shake = mult >= 2.5 ? 0.14 : 0.05; }
-      addPopup(`${prefix}${isCrit ? "!" : ""}${fmt(dmg)}`, isDot ? "#4ade80" : (isCrit ? "#facc15" : "#f8fafc"), isCrit || mult >= 2.5);
+      addPopupForMob(
+        m,
+        `${prefix}${isCrit ? "!" : ""}${fmt(dmg)}`,
+        isDot ? "#4ade80" : (isCrit ? "#facc15" : "#f8fafc"),
+        isCrit || mult >= 2.5
+      );
       if (m.hp <= 0) {
         m.hp = 0; state.gold += m.reward; state.cs += 1;
-        addPopup(`+${fmt(m.reward)}G`, "#fbbf24", true);
+        addPopupForMob(m, `+${fmt(m.reward)}G`, "#fbbf24", true);
         if (mobDeath3DHook) mobDeath3DHook(m);
       }
     }
@@ -564,6 +581,11 @@
 
       document.getElementById("ui-mp-bar-text").textContent = `${Math.floor(state.mp)} / ${MAX_MP}`;
       document.getElementById("ui-mp-fill").style.width = `${Math.min(100, (state.mp / MAX_MP) * 100)}%`;
+
+      document.getElementById("mp-q").textContent = state.skQ > 0 ? Q_MP[state.skQ - 1] : 70;
+      document.getElementById("mp-w").textContent = 40;
+      document.getElementById("mp-e").textContent = state.skE > 0 ? E_MP_PER_SEC[state.skE - 1] : 1;
+      document.getElementById("mp-r").textContent = state.skR > 0 ? R_MP[state.skR - 1] : 75;
 
       const qBtn = document.getElementById("sk-q");
       qBtn.classList.toggle("locked", state.skQ <= 0);
@@ -772,7 +794,12 @@
       if (use2dFallback) draw2dScene({ width: w, height: h }, now);
 
       for (let i = popups.length - 1; i >= 0; i--) {
-        const p = popups[i]; p.y -= 40 * rawDt; p.life -= rawDt;
+        const p = popups[i];
+        if (p.mobId && projectMobHeadHook) {
+          const proj = projectMobHeadHook(p.mobId);
+          if (proj) p.x = proj.x * w;
+        }
+        p.y -= 40 * rawDt; p.life -= rawDt;
         fxCtx.globalAlpha = Math.max(0, p.life / 0.72);
         fxCtx.font = p.big ? "900 20px sans-serif" : "900 15px sans-serif";
         fxCtx.textAlign = "center"; fxCtx.fillStyle = "#000"; fxCtx.fillText(p.text, p.x + 2, p.y + 2);
@@ -864,6 +891,20 @@
       const getBossScale = (name) => UNIT_SCALE.bossByName[name] ?? UNIT_SCALE.bossDefault;
       const getMobScale = (m) => m.isBoss ? getBossScale(m.name) : (UNIT_SCALE[m.type] ?? UNIT_SCALE.melee);
 
+      projectMobHeadHook = (mobId) => {
+        const entry = mobEntries.get(mobId);
+        if (!entry) return null;
+        entry.group.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(entry.group);
+        const topY = Number.isFinite(box.max.y) ? box.max.y + 0.35 : 1.8;
+        const pos = new THREE.Vector3(entry.group.position.x, topY, entry.group.position.z);
+        pos.project(camera);
+        return {
+          x: (pos.x * 0.5 + 0.5),
+          y: (-pos.y * 0.5 + 0.5),
+        };
+      };
+
       const tryLoadUrl = (url) => new Promise((resolve) => {
         const encoded = encodeURI(url);
         loader.load(encoded, (g) => resolve(g), undefined, () => {
@@ -885,7 +926,6 @@
         return p;
       };
 
-      // +X가 촉(전방), -X가 꼬리(후방)인 고퀄리티 다트 메시
       const createDartMesh = (kind) => {
         const palette = {
           BA: { body: 0x84cc16, tip: 0xfef08a, fin: 0x4d7c0f, scale: 1.0 },
