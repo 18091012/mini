@@ -48,7 +48,7 @@
       border: 2px solid #293c56; border-radius: 16px; overflow: hidden;
     }
     #bg-scroll {
-      position: absolute; inset: 0; z-index: 0; opacity: 0.35;
+      position: absolute; inset: 0; z-index: 0; opacity: 0.72;
       background-repeat: repeat-x; background-position: 0 center; background-size: auto 100%;
       pointer-events: none;
     }
@@ -296,7 +296,20 @@
     const TEEMO_FACE_Y = Math.PI / 2;
     const MOB_FACE_Y = -Math.PI / 2;
     const BOSS_TIME_LIMIT = 30;
-    const RAW_SCALE_MUL = 1.0;
+
+    // 원본 비율 유지 + LoL 기준 체급 차등 보정
+    const UNIT_SCALE = {
+      teemo: 1.0,
+      melee: 1.0,
+      ranged: 1.0,
+      siege: 1.15,
+      bossDefault: 1.85,
+      bossByName: {
+        가렌: 1.75,
+        갱플랭크: 1.85,
+        갈리오: 2.35,
+      },
+    };
 
     const FACTION_MODELS = {
       order: {
@@ -343,7 +356,8 @@
     let mobs = [], popups = [], darts = [];
     let spawnSeq = 0;
 
-    let teemoPlayAnimHook = null, teemoSpeedHook = null, syncMobs3DHook = null, mobDeath3DHook = null, throwTeemoRHook = null;
+    let teemoPlayAnimHook = null, teemoSpeedHook = null, syncMobs3DHook = null, mobDeath3DHook = null;
+    let spawnFxHook = null, syncWBuffHook = null;
 
     const fmt = (n) => {
       n = Math.floor(Number(n) || 0);
@@ -442,13 +456,17 @@
       });
     }
 
-    function applyDamageToMob(m, mult, prefix = "", isDot = false) {
+    function applyDamageToMob(m, mult, prefix = "", isDot = false, tag = "BA") {
       if (!m || m.hp <= 0) return;
       const isCrit = !isDot && (Math.random() * 100 < getCritChance());
       const dmg = Math.max(1, Math.round(getAd() * mult * (isCrit ? getCritDmgMult() : 1)));
       m.hp -= dmg;
       if (!isDot) { hitFlash = 0.1; shake = mult >= 2.5 ? 0.14 : 0.05; }
       addPopup(`${prefix}${isCrit ? "!" : ""}${fmt(dmg)}`, isDot ? "#4ade80" : (isCrit ? "#facc15" : "#f8fafc"), isCrit || mult >= 2.5);
+      if (spawnFxHook) {
+        if (isDot) spawnFxHook(tag === "R" ? "R_Debuff" : "E_Poison", m);
+        else spawnFxHook(tag === "Q" ? "Q_tar" : (tag === "R" ? "R_tar" : (tag === "E" ? "E_tar" : "BA_tar")), m);
+      }
       if (m.hp <= 0) {
         m.hp = 0; state.gold += m.reward; state.cs += 1;
         addPopup(`+${fmt(m.reward)}G`, "#fbbf24", true);
@@ -470,9 +488,12 @@
       if (!target) return;
       if (teemoSpeedHook) teemoSpeedHook(getAs() * speedMul);
       if (teemoPlayAnimHook) teemoPlayAnimHook("attack");
-      darts.push({ t: 0, dur: 0.16, color: (state.eEnabled && state.skE > 0) ? "#4ade80" : "#a3e635" });
-      applyDamageToMob(target, 1.0, "");
-      if (state.eEnabled && state.skE > 0) target.dots.push({ timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1] });
+      const eOn = state.eEnabled && state.skE > 0;
+      const misKey = eOn ? "E_mis" : "BA_mis";
+      if (spawnFxHook) spawnFxHook(misKey, target);
+      darts.push({ t: 0, dur: 0.16, color: eOn ? "#4ade80" : "#a3e635" });
+      applyDamageToMob(target, 1.0, "", false, eOn ? "E" : "BA");
+      if (eOn) target.dots.push({ timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1], kind: "E" });
       checkWaveClear();
     }
 
@@ -483,8 +504,9 @@
       if (cd.q > 0 || !target || state.mp < mpCost) return;
       state.mp -= mpCost; cd.q = 7;
       if (teemoPlayAnimHook) teemoPlayAnimHook("spell1");
+      if (spawnFxHook) spawnFxHook("Q_mis", target);
       darts.push({ t: 0, dur: 0.16, color: "#38bdf8" });
-      applyDamageToMob(target, Q_MULT[state.skQ - 1], "Q ");
+      applyDamageToMob(target, Q_MULT[state.skQ - 1], "Q ", false, "Q");
       checkWaveClear();
     }
 
@@ -492,6 +514,7 @@
       if (state.skW <= 0 || cd.w > 0 || state.mp < 40) return;
       state.mp -= 40; cd.w = 14; wBuffTimer = 5;
       if (teemoPlayAnimHook) teemoPlayAnimHook("spell2");
+      if (syncWBuffHook) syncWBuffHook(true);
     }
 
     function toggleE() {
@@ -508,11 +531,11 @@
       state.mp -= mpCost; cd.r = R_CD[state.skR - 1];
       if (teemoPlayAnimHook) teemoPlayAnimHook("spell4");
       const targets = alive.slice(0, 3);
-      if (throwTeemoRHook) throwTeemoRHook(targets[0]);
+      targets.forEach((m) => { if (spawnFxHook) spawnFxHook("R_Mis", m); });
       const rIdx = Math.min(state.skR - 1, R_MULT.length - 1);
       targets.forEach((m) => {
-        applyDamageToMob(m, R_MULT[rIdx], "R ");
-        m.dots.push({ timer: 4.0, dmgPerSec: getAd() * R_DOT_MULT[rIdx] });
+        applyDamageToMob(m, R_MULT[rIdx], "R ", false, "R");
+        m.dots.push({ timer: 4.0, dmgPerSec: getAd() * R_DOT_MULT[rIdx], kind: "R" });
       });
       checkWaveClear();
     }
@@ -645,6 +668,7 @@
         skQ: 0, skW: 0, skE: 0, skR: 0, eEnabled: false,
       });
       cd = { q: 0, w: 0, r: 0 }; wBuffTimer = 0; cycleStep = 0;
+      if (syncWBuffHook) syncWBuffHook(false);
       spawnWaveGroup(); updateUI();
     });
 
@@ -658,7 +682,6 @@
 
     function draw2dScene(rect, now) {
       fxCtx.fillStyle = "#081221"; fxCtx.fillRect(0, 0, rect.width, rect.height);
-      fxCtx.fillStyle = "#122838"; fxCtx.fillRect(0, rect.height * 0.72, rect.width, rect.height * 0.28);
       const tx = rect.width * 0.24, ty = rect.height * 0.63 + Math.sin(now * 0.004) * 5;
       fxCtx.fillStyle = "#22c55e"; fxCtx.beginPath(); fxCtx.arc(tx, ty, 26, 0, Math.PI * 2); fxCtx.fill();
       mobs.filter((m) => m.hp > 0).forEach((m, i) => {
@@ -674,16 +697,17 @@
 
       if (hitFlash > 0) hitFlash -= rawDt;
       if (shake > 0) shake -= rawDt;
-      if (wBuffTimer > 0) wBuffTimer = Math.max(0, wBuffTimer - dt);
+      if (wBuffTimer > 0) {
+        wBuffTimer = Math.max(0, wBuffTimer - dt);
+        if (wBuffTimer === 0 && syncWBuffHook) syncWBuffHook(false);
+      }
       for (const k of ["q", "w", "r"]) if (cd[k] > 0) cd[k] = Math.max(0, cd[k] - dt);
 
       state.mp = Math.min(getMaxMp(), state.mp + getMpRegen() * dt);
 
       const bgSpeed = mobs.some((m) => m.hp > 0) ? 42 : 14;
       bgOffset = (bgOffset - bgSpeed * dt) % 2048;
-      if (bgProbe.complete && bgProbe.naturalWidth) {
-        bgEl.style.backgroundPosition = `${bgOffset}px center`;
-      }
+      if (bgProbe.complete && bgProbe.naturalWidth) bgEl.style.backgroundPosition = `${bgOffset}px center`;
 
       if (cycleStep === 3 && mobs.some((m) => m.hp > 0)) {
         bossTimer -= dt;
@@ -705,13 +729,14 @@
         dotTickAcc -= 1.0;
         for (const m of mobs) {
           if (m.hp <= 0 || !m.dots.length) continue;
-          let dotSum = 0;
+          let dotSum = 0, lastKind = "E";
           for (let i = m.dots.length - 1; i >= 0; i--) {
             dotSum += m.dots[i].dmgPerSec;
+            lastKind = m.dots[i].kind || "E";
             m.dots[i].timer -= 1;
             if (m.dots[i].timer <= 0) m.dots.splice(i, 1);
           }
-          if (dotSum > 0) applyDamageToMob(m, dotSum / Math.max(1, getAd()), "독 ", true);
+          if (dotSum > 0) applyDamageToMob(m, dotSum / Math.max(1, getAd()), "독 ", true, lastKind);
         }
         checkWaveClear();
       }
@@ -795,31 +820,39 @@
 
       scene.add(new THREE.AmbientLight(0x93c5fd, 1.15));
       const dir = new THREE.DirectionalLight(0xfffbeb, 1.85); dir.position.set(6, 12, 7); scene.add(dir);
-      const ground = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 0.4, 32), new THREE.MeshStandardMaterial({ color: 0x132938 }));
-      ground.position.y = -0.2; scene.add(ground);
 
       const teemoGroup = new THREE.Group(); teemoGroup.position.set(-4.2, 0, 0); scene.add(teemoGroup);
       const teemoPivot = new THREE.Group(); teemoPivot.rotation.y = TEEMO_FACE_Y; teemoGroup.add(teemoPivot);
+      const wBuffGroup = new THREE.Group(); wBuffGroup.position.set(0, 1.1, 0); wBuffGroup.visible = false; teemoGroup.add(wBuffGroup);
 
       const mobContainer = new THREE.Group(); scene.add(mobContainer);
       const projContainer = new THREE.Group(); scene.add(projContainer);
+      const fxContainer = new THREE.Group(); scene.add(fxContainer);
       const loader = new GLTFLoader();
       const gltfCache = new Map();
       let teemoRTemplate = null;
+
+      // 티모.glb 내부 서브노드/클립 레지스트리
+      const teemoFxNodes = new Map();
+      const teemoFxClips = new Map();
+      const FX_KEYS = ["BA_mis", "BA_tar", "Q_mis", "Q_tar", "W_buf2", "E_mis", "E_tar", "E_Poison", "R_Mis", "R_tar", "R_Debuff"];
+
       const activeArcs = [];
+      const activeFx = []; // { obj, mixer, t, dur, followMobId }
 
       let teemoMixer = null, teemoClips = [], currentTeemoAction = null, currentTeemoKey = "";
       const mobEntries = new Map();
       let latestSeq = 0;
 
-      const groundOriginal = (root, scaleMul = RAW_SCALE_MUL) => {
-        root.scale.setScalar(scaleMul);
+      const groundWithScale = (root, mul = 1.0) => {
+        root.scale.setScalar(mul);
         root.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(root);
-        if (Number.isFinite(box.min.y)) {
-          root.position.y -= box.min.y;
-        }
+        if (Number.isFinite(box.min.y)) root.position.y -= box.min.y;
       };
+
+      const getBossScale = (name) => UNIT_SCALE.bossByName[name] ?? UNIT_SCALE.bossDefault;
+      const getMobScale = (m) => m.isBoss ? getBossScale(m.name) : (UNIT_SCALE[m.type] ?? UNIT_SCALE.melee);
 
       const tryLoadUrl = (url) => new Promise((resolve) => {
         const encoded = encodeURI(url);
@@ -835,14 +868,140 @@
         const p = (async () => {
           const url = MODEL_BASE + file;
           const g = await tryLoadUrl(url);
-          if (!g) {
-            setLog(`모델 로드 실패: ${url}`);
-            return null;
-          }
+          if (!g) { setLog(`모델 로드 실패: ${url}`); return null; }
           return g;
         })();
         if (!isBoss) gltfCache.set(key, p);
         return p;
+      };
+
+      const indexTeemoEffects = (gltf) => {
+        teemoFxNodes.clear();
+        teemoFxClips.clear();
+        const lowerMap = new Map();
+        gltf.scene.traverse((obj) => {
+          if (obj.name) lowerMap.set(obj.name.toLowerCase(), obj);
+        });
+        for (const k of FX_KEYS) {
+          const found = lowerMap.get(k.toLowerCase())
+            || gltf.scene.getObjectByName(k)
+            || null;
+          if (found) teemoFxNodes.set(k, found);
+        }
+        for (const clip of (gltf.animations || [])) {
+          const cname = (clip.name || "").toLowerCase();
+          for (const k of FX_KEYS) {
+            if (cname.includes(k.toLowerCase())) teemoFxClips.set(k, clip);
+          }
+        }
+        // W_buf2 내장 노드/클립이 있으면 부착
+        wBuffGroup.clear();
+        const wNode = teemoFxNodes.get("W_buf2");
+        if (wNode) {
+          const clone = skeletonClone(wNode);
+          clone.visible = true;
+          wBuffGroup.add(clone);
+          const wClip = teemoFxClips.get("W_buf2");
+          if (wClip) {
+            const mx = new THREE.AnimationMixer(clone);
+            const act = mx.clipAction(wClip);
+            act.setLoop(THREE.LoopRepeat, Infinity);
+            act.play();
+            activeFx.push({ obj: clone, mixer: mx, t: 0, dur: Infinity, isPersistentW: true });
+          }
+        } else {
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(0.95, 0.08, 10, 28),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 })
+          );
+          ring.rotation.x = Math.PI / 2;
+          wBuffGroup.add(ring);
+        }
+      };
+
+      syncWBuffHook = (on) => { wBuffGroup.visible = Boolean(on); };
+
+      const makeFallbackFxMesh = (key, isMis) => {
+        const palette = {
+          BA_mis: 0xa3e635, BA_tar: 0xfef08a,
+          Q_mis: 0x38bdf8,  Q_tar: 0x7dd3fc,
+          E_mis: 0x4ade80,  E_tar: 0x22c55e, E_Poison: 0x16a34a,
+          R_Mis: 0x84cc16,  R_tar: 0xa3e635, R_Debuff: 0x65a30d,
+        };
+        const col = palette[key] ?? 0x4ade80;
+        if (isMis) {
+          return new THREE.Mesh(
+            new THREE.SphereGeometry(key === "R_Mis" ? 0.42 : 0.24, 10, 10),
+            new THREE.MeshBasicMaterial({ color: col })
+          );
+        }
+        return new THREE.Mesh(
+          new THREE.RingGeometry(0.35, 0.72, 18),
+          new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+        );
+      };
+
+      spawnFxHook = (key, targetMob) => {
+        const isMis = /_mis$/i.test(key);
+        const start = new THREE.Vector3(-3.3, 1.3, 0);
+        const entry = targetMob && mobEntries.get(targetMob.id);
+        const end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.85, 0)) : new THREE.Vector3(3.6, 0.85, 0);
+
+        if (isMis) {
+          let mesh = null;
+          if (key === "R_Mis" && teemoRTemplate) {
+            mesh = skeletonClone(teemoRTemplate.scene);
+            mesh.scale.setScalar(UNIT_SCALE.teemo);
+          } else if (teemoFxNodes.has(key)) {
+            mesh = skeletonClone(teemoFxNodes.get(key));
+            mesh.visible = true;
+          } else {
+            mesh = makeFallbackFxMesh(key, true);
+          }
+          mesh.position.copy(start);
+          projContainer.add(mesh);
+
+          let mixer = null;
+          const clip = teemoFxClips.get(key);
+          if (clip) {
+            mixer = new THREE.AnimationMixer(mesh);
+            const act = mixer.clipAction(clip);
+            act.setLoop(THREE.LoopRepeat, Infinity);
+            act.play();
+          }
+          const isArc = key === "R_Mis";
+          activeArcs.push({
+            mesh, mixer, start, end,
+            peak: isArc ? 3.2 : 0.55,
+            t: 0,
+            dur: isArc ? 0.55 : 0.18,
+            spin: isArc ? 11 : 3,
+          });
+          return;
+        }
+
+        // 타격 및 도트 이펙트
+        let obj = null;
+        if (teemoFxNodes.has(key)) {
+          obj = skeletonClone(teemoFxNodes.get(key));
+          obj.visible = true;
+        } else {
+          obj = makeFallbackFxMesh(key, false);
+          if (obj.geometry?.type === "RingGeometry") obj.rotation.x = -Math.PI / 2;
+        }
+        obj.position.copy(end);
+        fxContainer.add(obj);
+
+        let mixer = null;
+        const clip = teemoFxClips.get(key);
+        if (clip) {
+          mixer = new THREE.AnimationMixer(obj);
+          const act = mixer.clipAction(clip);
+          act.setLoop(THREE.LoopOnce);
+          act.play();
+        }
+        const isDebuff = key === "E_Poison" || key === "R_Debuff";
+        activeFx.push({ obj, mixer, t: 0, dur: isDebuff ? 0.9 : 0.35, followMobId: targetMob?.id || null });
       };
 
       const playTeemoClip = (mode) => {
@@ -873,29 +1032,16 @@
       };
 
       loader.load(encodeURI(TEEMO_URL), (gltf) => {
-        teemoPivot.clear(); groundOriginal(gltf.scene); teemoPivot.add(gltf.scene);
+        teemoPivot.clear();
+        groundWithScale(gltf.scene, UNIT_SCALE.teemo);
+        teemoPivot.add(gltf.scene);
         teemoClips = gltf.animations || [];
         teemoMixer = new THREE.AnimationMixer(gltf.scene);
+        indexTeemoEffects(gltf);
         playTeemoClip("attack");
       }, undefined, () => setLog("티모.glb 로드 실패"));
 
       tryLoadUrl(TEEMO_R_URL).then((gltf) => { teemoRTemplate = gltf; });
-
-      throwTeemoRHook = (targetMob) => {
-        const mesh = teemoRTemplate
-          ? skeletonClone(teemoRTemplate.scene)
-          : new THREE.Mesh(
-              new THREE.SphereGeometry(0.45, 12, 12),
-              new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x3f6212 })
-            );
-        if (teemoRTemplate) mesh.scale.setScalar(RAW_SCALE_MUL);
-        const entry = targetMob && mobEntries.get(targetMob.id);
-        const end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.7, 0)) : new THREE.Vector3(3.8, 0.7, 0);
-        const start = new THREE.Vector3(-3.3, 1.3, 0);
-        mesh.position.copy(start);
-        projContainer.add(mesh);
-        activeArcs.push({ mesh, start, end, peak: 3.2, t: 0, dur: 0.55 });
-      };
 
       const slotPos = (m, list) => {
         if (m.isBoss) return [3.6, 0, 0];
@@ -937,7 +1083,7 @@
             continue;
           }
           const clone = skeletonClone(gltf.scene);
-          groundOriginal(clone);
+          groundWithScale(clone, getMobScale(m));
           group.add(clone);
           entry.clips = gltf.animations || [];
           if (entry.clips.length) {
@@ -982,17 +1128,34 @@
       (function rLoop(now) {
         const dt = Math.min(0.05, (now - p) / 1000) * speedMul; p = now;
         if (teemoMixer) teemoMixer.update(dt);
+        if (wBuffGroup.visible) wBuffGroup.rotation.y += dt * 3.5;
 
         for (let i = activeArcs.length - 1; i >= 0; i--) {
           const a = activeArcs[i];
           a.t += dt;
+          if (a.mixer) a.mixer.update(dt);
           const k = Math.min(1, a.t / a.dur);
           a.mesh.position.lerpVectors(a.start, a.end, k);
           a.mesh.position.y += 4 * a.peak * k * (1 - k);
-          a.mesh.rotation.z -= dt * 11;
+          a.mesh.rotation.z -= dt * a.spin;
           if (k >= 1) {
             projContainer.remove(a.mesh);
             activeArcs.splice(i, 1);
+          }
+        }
+
+        for (let i = activeFx.length - 1; i >= 0; i--) {
+          const f = activeFx[i];
+          if (f.mixer) f.mixer.update(dt);
+          if (f.isPersistentW) continue;
+          f.t += dt;
+          if (f.followMobId) {
+            const entry = mobEntries.get(f.followMobId);
+            if (entry) f.obj.position.copy(entry.group.position).add(new THREE.Vector3(0, 0.9, 0));
+          }
+          if (f.t >= f.dur) {
+            fxContainer.remove(f.obj);
+            activeFx.splice(i, 1);
           }
         }
 
