@@ -126,14 +126,16 @@
     const TEEMO_URL = "/games/assets/models/티모.glb";
     const MINION_URL = "/games/assets/models/근접미니언_블루.glb";
     const THREE_BASE = "https://cdn.jsdelivr.net/npm/three@0.169.0";
+
+    // 모델 원점 기준 방향 보정 (필요하면 Math.PI 단위로 조절)
     const TEEMO_FACE_Y = Math.PI / 2;
-    const MOB_FACE_Y = -Math.PI / 2;
+    const MOB_FACE_Y = Math.PI / 2; // 미니언이 반대로 보이면 -Math.PI / 2 또는 +Math.PI 로 변경
 
     const state = { gold: 0, wave: 1, cs: 0, lvAd: 1, lvAs: 1, lvCrit: 1, lvGold: 1 };
     let speedMul = 1, atkCd = 0, hitFlash = 0, shake = 0, wBuff = 0;
     let cd = { q: 0, w: 0, r: 0 };
     const MAX_CD = { q: 4, w: 9, r: 14 };
-    let mob = null, popups = [], darts = [], teemoAttackHook = null, mobRespawnHook = null;
+    let mob = null, popups = [], darts = [], teemoAttackHook = null, teemoSpeedHook = null, mobRespawnHook = null;
 
     const fmt = (n) => {
       n = Math.floor(Number(n) || 0);
@@ -175,16 +177,27 @@
       }
     }
     function autoAttack(isClick = false) {
-      if (teemoAttackHook) teemoAttackHook();
+      if (teemoSpeedHook) teemoSpeedHook(getAs() * speedMul);
+      if (teemoAttackHook) teemoAttackHook(false);
       darts.push({ t: 0, dur: 0.16, color: "#a3e635" });
       dealDamage(isClick ? 1.2 : 1.0, isClick ? "평타 " : "");
     }
     function castSkill(key) {
       if (cd[key] > 0 || !mob) return;
       cd[key] = MAX_CD[key];
-      if (key === "q") { if (teemoAttackHook) teemoAttackHook(); darts.push({ t: 0, dur: 0.16, color: "#38bdf8" }); dealDamage(2.4, "Q "); setLog("실명 다트(Q) 적중"); }
-      else if (key === "w") { wBuff = 6; setLog("신속한 이동(W) 발동 · 골드 +50%"); }
-      else if (key === "r") { dealDamage(5.2, "R ", true); setLog("유독성 함정(R) 폭발"); }
+      if (key === "q") {
+        if (teemoSpeedHook) teemoSpeedHook(getAs() * speedMul * 1.4);
+        if (teemoAttackHook) teemoAttackHook(true);
+        darts.push({ t: 0, dur: 0.16, color: "#38bdf8" });
+        dealDamage(2.4, "Q ");
+        setLog("실명 다트(Q) 적중");
+      } else if (key === "w") {
+        wBuff = 6;
+        setLog("신속한 이동(W) 발동 · 골드 +50%");
+      } else if (key === "r") {
+        dealDamage(5.2, "R ", true);
+        setLog("유독성 함정(R) 폭발");
+      }
     }
     function updateUI() {
       document.getElementById("ui-gold").textContent = fmt(state.gold);
@@ -311,22 +324,35 @@
 
       let teemoMixer = null, teemoAtk = null, mobMixer = null, mobTpl = null;
 
-      const norm = (root, h) => {
+      // GLTF 루트 회전 트랙 간섭을 줄이기 위해 내부 래퍼로 한 번 감싸고 정규화
+      const normIntoWrapper = (root, h, faceYaw) => {
         const box = new THREE.Box3().setFromObject(root), s = new THREE.Vector3(); box.getSize(s);
-        root.scale.setScalar(h / Math.max(s.x, s.y, s.z, 0.001));
+        const scale = h / Math.max(s.x, s.y, s.z, 0.001);
+        root.scale.setScalar(scale);
         box.setFromObject(root); const c = new THREE.Vector3(); box.getCenter(c);
         root.position.set(-c.x, -box.min.y, -c.z);
+        const wrap = new THREE.Group();
+        wrap.rotation.y = faceYaw;
+        wrap.add(root);
+        return wrap;
       };
+
       const loader = new GLTFLoader();
       const status = { teemo: "대기", mob: "대기" };
       const syncLog = () => setLog(`3D 활성 · 티모:${status.teemo} / 미니언:${status.mob}`);
 
       loader.load(encodeURI(TEEMO_URL), (gltf) => {
-        teemoPivot.clear(); norm(gltf.scene, 2.3); teemoPivot.add(gltf.scene);
+        teemoPivot.clear();
+        const wrap = normIntoWrapper(gltf.scene, 2.3, TEEMO_FACE_Y);
+        teemoPivot.add(wrap);
         if (gltf.animations?.length) {
           teemoMixer = new THREE.AnimationMixer(gltf.scene);
           const clip = gltf.animations.find((a) => /attack/i.test(a.name)) || gltf.animations[0];
-          teemoAtk = teemoMixer.clipAction(clip); teemoAtk.setLoop(THREE.LoopOnce); teemoAtk.clampWhenFinished = true;
+          teemoAtk = teemoMixer.clipAction(clip);
+          // 한 바퀴 돌고 멈추지 않고 공격 주기に合わせて 이어지도록 설정
+          teemoAtk.setLoop(THREE.LoopRepeat, Infinity);
+          teemoAtk.clampWhenFinished = false;
+          teemoAtk.play();
         }
         status.teemo = "OK"; syncLog();
       }, undefined, (err) => { status.teemo = `ERR(${err?.message || "404"})`; syncLog(); });
@@ -334,11 +360,27 @@
       const mountMob = () => {
         mobPivot.clear(); mobMixer = null;
         if (!mobTpl) return;
-        const clone = mobTpl.scene.clone(true); norm(clone, 2.2); mobPivot.add(clone);
-        if (mobTpl.animations?.length) { mobMixer = new THREE.AnimationMixer(clone); mobMixer.clipAction(mobTpl.animations[0]).play(); }
+        const clone = mobTpl.scene.clone(true);
+        const wrap = normIntoWrapper(clone, 2.2, MOB_FACE_Y);
+        mobPivot.add(wrap);
+        if (mobTpl.animations?.length) {
+          mobMixer = new THREE.AnimationMixer(clone);
+          mobMixer.clipAction(mobTpl.animations[0]).play();
+        }
       };
       mobRespawnHook = mountMob;
-      teemoAttackHook = () => { if (teemoAtk) { teemoAtk.reset(); teemoAtk.play(); } };
+
+      teemoSpeedHook = (attacksPerSec) => {
+        if (!teemoAtk) return;
+        const dur = Math.max(0.05, teemoAtk.getClip().duration || 1);
+        // 공격 주기에 맞춰 재생 속도를 올려 끊김을 줄임
+        teemoAtk.timeScale = Math.max(0.6, dur * attacksPerSec);
+      };
+      teemoAttackHook = (isSkill = false) => {
+        if (!teemoAtk) return;
+        teemoAtk.paused = false;
+        if (isSkill) teemoAtk.timeScale = Math.max(teemoAtk.timeScale, 1.8);
+      };
 
       loader.load(encodeURI(MINION_URL), (gltf) => { mobTpl = gltf; mountMob(); status.mob = "OK"; syncLog(); },
         undefined, (err) => { status.mob = `ERR(${err?.message || "404"})`; syncLog(); });
@@ -353,7 +395,8 @@
       let p = performance.now();
       (function rLoop(now) {
         const dt = Math.min(0.05, (now - p) / 1000) * speedMul; p = now;
-        if (teemoMixer) teemoMixer.update(dt); if (mobMixer) mobMixer.update(dt);
+        if (teemoMixer) teemoMixer.update(dt);
+        if (mobMixer) mobMixer.update(dt);
         camera.position.x = shake > 0 ? (Math.random() - 0.5) * 0.3 : 0;
         renderer.render(scene, camera); requestAnimationFrame(rLoop);
       })(p);
