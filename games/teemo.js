@@ -58,7 +58,9 @@
   const Q_MULT = [1.5, 2.0, 2.5, 3.0, 3.5], Q_MP = [70, 75, 80, 85, 90];
   const W_AS = [0.24, 0.32, 0.40, 0.48, 0.56];
   const E_MP_PER_SEC = [1, 2, 3, 4, 5], E_DOT_MULT = [0.1, 0.2, 0.3, 0.4, 0.5];
-  const R_CD = [35, 30, 25], R_MP = [75, 55, 35], R_MULT = [1.5, 2.0, 2.5, 3.0, 3.5], R_DOT_MULT = [0.1, 0.2, 0.3, 0.4, 0.5];
+  const R_CD = [35, 30, 25], R_MP = [75, 55, 35];
+  const R_MULT = [1.5, 2.5, 3.5];
+  const R_DOT_MULT = [0.1, 0.3, 0.5];
   const CYCLE_GROUPS = [
     ["melee", "melee", "melee", "ranged", "ranged", "ranged"],
     ["melee", "melee", "melee", "ranged", "ranged", "ranged"],
@@ -73,9 +75,9 @@
     mp: MAX_MP,
     lvAd: 1,
     lvAs: 1,
-    lvCritDmg: 0, // Lv.0 = 200%, Lv.1 = 210%, 레벨당 +10%
-    lvCrit: 0,    // Lv.0 = 0%, Lv.1 = 1%, 레벨당 +1%
-    lvCdr: 0,     // 레벨당 +1%, 최대 45%
+    lvCritDmg: 0,
+    lvCrit: 0,
+    lvCdr: 0,
     lvGold: 1,
     skQ: 0,
     skW: 0,
@@ -265,6 +267,24 @@
     pendingHits.push({ at: simTime + Math.max(0, delaySec), mobId: mob.id, mult, prefix, isDot, dotInfo });
   }
 
+  function upsertMobDot(mob, dotInfo) {
+    if (!mob || !dotInfo) return;
+    if (!Array.isArray(mob.dots)) mob.dots = [];
+    const src = dotInfo.source || "E";
+    const idx = mob.dots.findIndex((d) => (d.source || "E") === src);
+    const next = { source: src, timer: dotInfo.timer, dmgPerSec: dotInfo.dmgPerSec };
+    if (idx >= 0) {
+      const prev = mob.dots[idx];
+      mob.dots[idx] = {
+        source: src,
+        timer: Math.max(prev.timer, next.timer),
+        dmgPerSec: Math.max(prev.dmgPerSec, next.dmgPerSec)
+      };
+    } else {
+      mob.dots.push(next);
+    }
+  }
+
   function applyDamageToMob(m, mult, prefix = "", isDot = false) {
     if (!m || m.hp <= 0) return;
     const isCrit = !isDot && Math.random() * 100 < getCritChance();
@@ -300,7 +320,14 @@
     teemoPlayAnimHook?.("attack");
     const eOn = state.eEnabled && state.skE > 0;
     spawnDartHook?.(target, eOn ? "E" : "BA", 0.14);
-    queueHit(0.14, target, 1.0, "", false, eOn ? { timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1] } : null);
+    queueHit(
+      0.14,
+      target,
+      1.0,
+      "",
+      false,
+      eOn ? { timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1], source: "E" } : null
+    );
   }
 
   function castQ() {
@@ -322,15 +349,20 @@
 
   function castR() {
     if (state.skR <= 0) return;
-    const alive = mobs.filter((m) => m.hp > 0), mpCost = R_MP[state.skR - 1];
+    const alive = mobs.filter((m) => m.hp > 0);
+    const rIdx = Math.max(0, Math.min(state.skR - 1, R_MULT.length - 1));
+    const mpCost = R_MP[rIdx];
     if (cd.r > 0 || !alive.length || state.mp < mpCost) return;
-    state.mp -= mpCost; cd.r = R_CD[state.skR - 1] * getCdMul();
+    state.mp -= mpCost; cd.r = R_CD[rIdx] * getCdMul();
     teemoPlayAnimHook?.("spell4");
-    const rIdx = Math.min(state.skR - 1, R_MULT.length - 1);
     alive.slice(0, 3).forEach((m, i) => {
       const dur = 0.52 + i * 0.06;
       throwTeemoRHook?.(m, dur);
-      queueHit(dur, m, R_MULT[rIdx], "", false, { timer: 4.0, dmgPerSec: getAd() * R_DOT_MULT[rIdx] });
+      queueHit(dur, m, R_MULT[rIdx], "", false, {
+        timer: 4.0,
+        dmgPerSec: getAd() * R_DOT_MULT[rIdx],
+        source: "R"
+      });
     });
   }
 
@@ -354,7 +386,7 @@
     setT("mp-q", state.skQ > 0 ? Q_MP[state.skQ - 1] : 70);
     setT("mp-w", 40);
     setT("mp-e", state.skE > 0 ? E_MP_PER_SEC[state.skE - 1] : 1);
-    setT("mp-r", state.skR > 0 ? R_MP[state.skR - 1] : 75);
+    setT("mp-r", state.skR > 0 ? R_MP[Math.max(0, Math.min(state.skR - 1, R_MP.length - 1))] : 75);
 
     const setBtn = (id, lv, c, mp, label) => {
       const btn = document.getElementById(id); if (!btn) return;
@@ -373,7 +405,7 @@
       eBtn.classList.toggle("toggle-on", on);
       setT("cd-e", state.skE <= 0 ? "LOCK" : (on ? "ON" : "OFF"));
     }
-    setBtn("sk-r", state.skR, cd.r, R_MP[Math.max(0, state.skR - 1)], "READY");
+    setBtn("sk-r", state.skR, cd.r, R_MP[Math.max(0, Math.min(state.skR - 1, R_MP.length - 1))], "READY");
 
     const rows = [
       ["ad", state.lvAd, costAd(), `AD ${fmt(getAd())}`],
@@ -472,7 +504,10 @@
       for (let i = pendingHits.length - 1; i >= 0; i--) {
         const h = pendingHits[i]; if (simTime < h.at) continue; pendingHits.splice(i, 1);
         const mob = mobs.find((m) => m.id === h.mobId && m.hp > 0);
-        if (mob) { applyDamageToMob(mob, h.mult, h.prefix, h.isDot); if (h.dotInfo) mob.dots.push({ ...h.dotInfo }); }
+        if (mob) {
+          applyDamageToMob(mob, h.mult, h.prefix, h.isDot);
+          if (h.dotInfo) upsertMobDot(mob, h.dotInfo);
+        }
       }
       checkWaveClear();
 
