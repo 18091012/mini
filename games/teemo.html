@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>티모키우기</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
   <style>
     :root {
       --bg: #070b12; --panel: #101723; --border: #233349;
@@ -117,6 +125,7 @@
   <script>
     const TEEMO_URL = "/games/assets/models/티모.glb";
     const MINION_URL = "/games/assets/models/근접미니언_블루.glb";
+    const THREE_BASE = "https://cdn.jsdelivr.net/npm/three@0.169.0";
     const state = { gold: 0, wave: 1, cs: 0, lvAd: 1, lvAs: 1, lvCrit: 1, lvGold: 1 };
     let speedMul = 1, atkCd = 0, hitFlash = 0, shake = 0, wBuff = 0;
     let cd = { q: 0, w: 0, r: 0 };
@@ -255,9 +264,30 @@
     }
     requestAnimationFrame(loop);
 
+    async function loadThreeAndLoader() {
+      try {
+        const THREE = await import("three");
+        const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+        return { THREE, GLTFLoader };
+      } catch (_) {
+        const THREE = await import(`${THREE_BASE}/build/three.module.js`);
+        const loaderUrl = `${THREE_BASE}/examples/jsm/loaders/GLTFLoader.js`;
+        const code = await (await fetch(loaderUrl)).text();
+        const patched = code
+          .replace(/from\s+['"]three['"]/g, `from "${THREE_BASE}/build/three.module.js"`)
+          .replace(/from\s+['"]three\/addons\/([^'"]+)['"]/g, `from "${THREE_BASE}/examples/jsm/$1"`);
+        const blobUrl = URL.createObjectURL(new Blob([patched], { type: "application/javascript" }));
+        try {
+          const { GLTFLoader } = await import(blobUrl);
+          return { THREE, GLTFLoader };
+        } finally {
+          URL.revokeObjectURL(blobUrl);
+        }
+      }
+    }
+
     window.__initTeemo3D = async () => {
-      const THREE = await import("https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js");
-      const { GLTFLoader } = await import("https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js");
+      const { THREE, GLTFLoader } = await loadThreeAndLoader();
       const host = document.getElementById("webgl-host");
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
