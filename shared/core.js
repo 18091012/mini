@@ -193,10 +193,19 @@
         { id: "yahtzee_count", label: "야찌횟수" }
       ],
       matchFilter: () => true
+    },
+    teemo: {
+      title: "티모키우기",
+      filters: [{ id: "all", label: "방치형" }],
+      sorts: [
+        { id: "best_wave", label: "웨이브" },
+        { id: "total_cs", label: "처치" }
+      ],
+      matchFilter: () => true
     }
   };
 
-  const BUNDLE_KEYS = ["word", "sudoku", "baseball", "nonogram", "crowns", "numberlink", "holdem", "seotda", "roulette", "lotto", "reaction", "simon", "yahtzee"];
+  const BUNDLE_KEYS = ["word", "sudoku", "baseball", "nonogram", "crowns", "numberlink", "holdem", "seotda", "roulette", "lotto", "reaction", "simon", "yahtzee", "teemo"];
   const RECORD_SELECT_COLS = "user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, knockouts, created_at";
 
   const hubState = {
@@ -218,7 +227,8 @@
       lotto: null,
       reaction: null,
       simon: null,
-      yahtzee: null
+      yahtzee: null,
+      teemo: null
     },
     selectedStatsGame: PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE,
     activeStatsSubTab: "my",
@@ -313,6 +323,25 @@
       score = Number(attempts) > 0 ? Number(attempts) : null;
     }
     return { score, yahtzee };
+  }
+
+  function parseTeemoMeta(raw, attempts = 0, clearSeconds = 0) {
+    let waveSet = null;
+    let cs = null;
+    if (raw && typeof raw === "string") {
+      for (const part of raw.split("|")) {
+        const [k, v] = part.split(":");
+        if (k === "wave") waveSet = Number(v);
+        else if (k === "cs") cs = Number(v);
+      }
+    }
+    if (waveSet === null || Number.isNaN(waveSet)) {
+      waveSet = Number(clearSeconds) > 0 ? Number(clearSeconds) : 1;
+    }
+    if (cs === null || Number.isNaN(cs)) {
+      cs = Number(attempts) || 0;
+    }
+    return { waveSet: Math.max(1, waveSet), cs: Math.max(0, cs) };
   }
 
   function getLottoBallColorClass(n) {
@@ -546,7 +575,8 @@
       lotto: gameModules.lotto?.getSnapshot ? gameModules.lotto.getSnapshot() : hubState.activeBundle.lotto,
       reaction: gameModules.reaction?.getSnapshot ? gameModules.reaction.getSnapshot() : hubState.activeBundle.reaction,
       simon: gameModules.simon?.getSnapshot ? gameModules.simon.getSnapshot() : hubState.activeBundle.simon,
-      yahtzee: gameModules.yahtzee?.getSnapshot ? gameModules.yahtzee.getSnapshot() : hubState.activeBundle.yahtzee
+      yahtzee: gameModules.yahtzee?.getSnapshot ? gameModules.yahtzee.getSnapshot() : hubState.activeBundle.yahtzee,
+      teemo: gameModules.teemo?.getSnapshot ? gameModules.teemo.getSnapshot() : hubState.activeBundle.teemo
     };
 
     BUNDLE_KEYS.forEach((k) => {
@@ -710,7 +740,8 @@
       lotto: chosen?.lotto || null,
       reaction: chosen?.reaction || null,
       simon: chosen?.simon || null,
-      yahtzee: chosen?.yahtzee || null
+      yahtzee: chosen?.yahtzee || null,
+      teemo: chosen?.teemo || null
     };
 
     Object.entries(gameModules).forEach(([gType, mod]) => {
@@ -782,7 +813,8 @@
       { id: "lotto", label: "로또" },
       { id: "reaction", label: "반응속도" },
       { id: "simon", label: "사이먼" },
-      { id: "yahtzee", label: "야찌" }
+      { id: "yahtzee", label: "야찌" },
+      { id: "teemo", label: "티모키우기" }
     ];
 
     tabsWrap.className = "grid grid-cols-3 sm:grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[10px] sm:text-xs font-extrabold";
@@ -934,6 +966,41 @@
 
     distWrap.classList.add("hidden");
     const records = getUserRecordsByType(gType);
+
+    if (gType === "teemo") {
+      const snap = (PAGE_TYPE === "teemo" && gameModules.teemo?.getSnapshot)
+        ? gameModules.teemo.getSnapshot()
+        : hubState.activeBundle.teemo;
+      let bestWave = Math.max(1, Number(snap?.waveSet) || 1);
+      let totalCs = Math.max(0, Number(snap?.cs) || 0);
+      for (const r of records) {
+        const m = parseTeemoMeta(r.target_word, r.attempts, r.clear_seconds);
+        if (m.waveSet > bestWave) bestWave = m.waveSet;
+        if (m.cs > totalCs) totalCs = m.cs;
+      }
+
+      setText("stats-modal-title", "티모키우기 전적 및 랭킹");
+      setText("stats-user-label", `${nickname} · 방치형 이어하기`);
+      setText("st-wins", `${bestWave}`);
+      setText("st-winrate", totalCs.toLocaleString());
+      setText("st-metric3-lbl", "웨이브");
+      setText("st-metric3", `${bestWave}`);
+      setText("st-metric4-lbl", "처치");
+      setText("st-metric4", totalCs.toLocaleString());
+
+      subCards.className = "grid grid-cols-2 gap-2 mb-3 text-xs";
+      subCards.innerHTML = `
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-center">
+          <div class="font-black text-sky-400 mb-1">웨이브</div>
+          <div class="text-white text-base font-black">${bestWave}</div>
+        </div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-center">
+          <div class="font-black text-lime-400 mb-1">처치</div>
+          <div class="text-white text-base font-black">${totalCs.toLocaleString()}</div>
+        </div>
+      `;
+      return;
+    }
 
     if (gType === "yahtzee") {
       const parsed = records.map((r) => parseYahtzeeMeta(r.target_word, r.attempts));
@@ -1549,6 +1616,11 @@
         <div class="text-white font-bold">${yzRecs.length}판</div>
         <div class="text-[11px] text-zinc-400 mt-0.5">${yzBest !== null ? `최고 ${yzBest}점` : "-"}</div>
       </button>
+      <button type="button" data-jump-game="teemo" class="jump-stat-card bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 hover:border-lime-400/50 rounded-xl p-2 text-center transition">
+        <div class="font-black text-lime-300 mb-1">티모키우기</div>
+        <div class="text-white font-bold">웨이브 ${Math.max(1, Number(hubState.activeBundle.teemo?.waveSet) || 1)}</div>
+        <div class="text-[11px] text-zinc-400 mt-0.5">처치 ${Number(hubState.activeBundle.teemo?.cs || 0).toLocaleString()}</div>
+      </button>
     `;
     subCards.querySelectorAll(".jump-stat-card").forEach((btn) => {
       btn.addEventListener("click", () => selectStatsGameTab(btn.dataset.jumpGame));
@@ -1649,6 +1721,67 @@
       if (rType !== gType) return false;
       return matchesGameRankingFilter(r, gType, hubState.rankFilter);
     });
+
+    if (gType === "teemo") {
+      const uMap = new Map();
+      for (const r of filtered) {
+        const uid = r.user_id || "unknown";
+        if (!uMap.has(uid)) {
+          uMap.set(uid, {
+            userId: uid,
+            name: r.player_name || (uid === hubState.currentUser?.id ? getUserDisplayName(hubState.currentUser) : `플레이어 ${uid.slice(0, 5)}`),
+            bestWave: 1,
+            totalCs: 0
+          });
+        }
+        const e = uMap.get(uid);
+        if (r.player_name) e.name = r.player_name;
+        const m = parseTeemoMeta(r.target_word, r.attempts, r.clear_seconds);
+        if (m.waveSet > e.bestWave) e.bestWave = m.waveSet;
+        if (m.cs > e.totalCs) e.totalCs = m.cs;
+      }
+
+      const items = Array.from(uMap.values()).sort((a, b) => (
+        hubState.rankSort === "total_cs"
+          ? (b.totalCs - a.totalCs || b.bestWave - a.bestWave)
+          : (b.bestWave - a.bestWave || b.totalCs - a.totalCs)
+      ));
+
+      if (!items.length) {
+        listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">기록된 랭킹 데이터가 없습니다.</div>';
+        return;
+      }
+
+      listEl.innerHTML = "";
+      items.forEach((p, idx) => {
+        const isMe = p.userId === hubState.currentUser?.id;
+        const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
+        const isCs = hubState.rankSort === "total_cs";
+        const row = document.createElement("div");
+        row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border ${
+          isMe ? "bg-emerald-950/35 border-emerald-600/50" : "bg-zinc-950 border-zinc-800"
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="font-black text-sm w-7 text-center shrink-0">${medal}</span>
+            <div class="truncate">
+              <div class="font-extrabold text-white truncate flex items-center gap-1.5">
+                <span>${p.name}</span>
+                ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ""}
+              </div>
+              <div class="text-[11px] text-zinc-400">웨이브 ${p.bestWave} · 처치 ${p.totalCs.toLocaleString()}</div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-black ${isCs ? "text-lime-400" : "text-sky-400"} text-sm">
+              ${isCs ? `${p.totalCs.toLocaleString()}처치` : `웨이브 ${p.bestWave}`}
+            </div>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+      return;
+    }
 
     if (gType === "yahtzee") {
       const uMap = new Map();
@@ -2504,7 +2637,8 @@
       { id: "lotto", label: "로또" },
       { id: "reaction", label: "반응속도" },
       { id: "simon", label: "사이먼" },
-      { id: "yahtzee", label: "야찌" }
+      { id: "yahtzee", label: "야찌" },
+      { id: "teemo", label: "티모키우기" }
     ];
     wrap.className = "grid grid-cols-3 sm:grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[10px] sm:text-xs font-extrabold";
     wrap.innerHTML = "";
@@ -2556,6 +2690,8 @@
       hubState.rankSort = "best_single";
     } else if (gType === "simon" || gType === "yahtzee") {
       hubState.rankSort = "best_score";
+    } else if (gType === "teemo") {
+      hubState.rankSort = "best_wave";
     } else {
       hubState.rankSort = "wins";
     }
@@ -2625,6 +2761,7 @@
     document.getElementById("card-select-reaction")?.addEventListener("click", () => { location.href = `${gamePrefix}/reaction.html`; });
     document.getElementById("card-select-simon")?.addEventListener("click", () => { location.href = `${gamePrefix}/simon.html`; });
     document.getElementById("card-select-yahtzee")?.addEventListener("click", () => { location.href = `${gamePrefix}/yahtzee.html`; });
+    document.getElementById("card-select-teemo")?.addEventListener("click", () => { location.href = `${gamePrefix}/teemo.html`; });
 
     document.getElementById("btn-new-game")?.addEventListener("click", () => {
       const mod = gameModules[PAGE_TYPE];
