@@ -48,8 +48,8 @@
       border: 2px solid #293c56; border-radius: 16px; overflow: hidden;
     }
     #bg-scroll {
-      position: absolute; inset: 0; z-index: 0; opacity: 0.72;
-      background-repeat: repeat-x; background-position: 0 center; background-size: auto 100%;
+      position: absolute; inset: 0; z-index: 0; opacity: 0.78;
+      background-repeat: no-repeat; background-position: center; background-size: cover;
       pointer-events: none;
     }
     #webgl-host { position: absolute; inset: 0; z-index: 1; }
@@ -297,18 +297,13 @@
     const MOB_FACE_Y = -Math.PI / 2;
     const BOSS_TIME_LIMIT = 30;
 
-    // 원본 비율 유지 + LoL 기준 체급 차등 보정
     const UNIT_SCALE = {
       teemo: 1.0,
       melee: 1.0,
       ranged: 1.0,
       siege: 1.15,
       bossDefault: 1.85,
-      bossByName: {
-        가렌: 1.75,
-        갱플랭크: 1.85,
-        갈리오: 2.35,
-      },
+      bossByName: { 가렌: 1.75, 갱플랭크: 1.85, 갈리오: 2.35 },
     };
 
     const FACTION_MODELS = {
@@ -353,7 +348,7 @@
       ["melee", "melee", "melee", "ranged", "ranged", "ranged", "siege"],
     ];
     let cycleFaction = "order", cycleStep = 0;
-    let mobs = [], popups = [], darts = [];
+    let mobs = [], popups = [];
     let spawnSeq = 0;
 
     let teemoPlayAnimHook = null, teemoSpeedHook = null, syncMobs3DHook = null, mobDeath3DHook = null;
@@ -489,9 +484,7 @@
       if (teemoSpeedHook) teemoSpeedHook(getAs() * speedMul);
       if (teemoPlayAnimHook) teemoPlayAnimHook("attack");
       const eOn = state.eEnabled && state.skE > 0;
-      const misKey = eOn ? "E_mis" : "BA_mis";
-      if (spawnFxHook) spawnFxHook(misKey, target);
-      darts.push({ t: 0, dur: 0.16, color: eOn ? "#4ade80" : "#a3e635" });
+      if (spawnFxHook) spawnFxHook(eOn ? "E_mis" : "BA_mis", target);
       applyDamageToMob(target, 1.0, "", false, eOn ? "E" : "BA");
       if (eOn) target.dots.push({ timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1], kind: "E" });
       checkWaveClear();
@@ -505,7 +498,6 @@
       state.mp -= mpCost; cd.q = 7;
       if (teemoPlayAnimHook) teemoPlayAnimHook("spell1");
       if (spawnFxHook) spawnFxHook("Q_mis", target);
-      darts.push({ t: 0, dur: 0.16, color: "#38bdf8" });
       applyDamageToMob(target, Q_MULT[state.skQ - 1], "Q ", false, "Q");
       checkWaveClear();
     }
@@ -677,7 +669,7 @@
     bgProbe.onload = () => { bgEl.style.backgroundImage = `url("${encodeURI(BG_IMAGE_URL)}")`; };
     bgProbe.src = encodeURI(BG_IMAGE_URL);
 
-    let prev = performance.now(), use2dFallback = true, dotTickAcc = 0, bgOffset = 0;
+    let prev = performance.now(), use2dFallback = true, dotTickAcc = 0;
     const fxCanvas = document.getElementById("fx-canvas"), fxCtx = fxCanvas.getContext("2d");
 
     function draw2dScene(rect, now) {
@@ -704,10 +696,6 @@
       for (const k of ["q", "w", "r"]) if (cd[k] > 0) cd[k] = Math.max(0, cd[k] - dt);
 
       state.mp = Math.min(getMaxMp(), state.mp + getMpRegen() * dt);
-
-      const bgSpeed = mobs.some((m) => m.hp > 0) ? 42 : 14;
-      bgOffset = (bgOffset - bgSpeed * dt) % 2048;
-      if (bgProbe.complete && bgProbe.naturalWidth) bgEl.style.backgroundPosition = `${bgOffset}px center`;
 
       if (cycleStep === 3 && mobs.some((m) => m.hp > 0)) {
         bossTimer -= dt;
@@ -757,11 +745,6 @@
       fxCtx.clearRect(0, 0, w, h);
       if (use2dFallback) draw2dScene({ width: w, height: h }, now);
 
-      for (let i = darts.length - 1; i >= 0; i--) {
-        const d = darts[i]; d.t += rawDt; const k = Math.min(1, d.t / d.dur);
-        fxCtx.fillStyle = d.color; fxCtx.beginPath(); fxCtx.arc(w * (0.28 + 0.36 * k), h * 0.60, 6, 0, Math.PI * 2); fxCtx.fill();
-        if (k >= 1) darts.splice(i, 1);
-      }
       for (let i = popups.length - 1; i >= 0; i--) {
         const p = popups[i]; p.y -= 40 * rawDt; p.life -= rawDt;
         fxCtx.globalAlpha = Math.max(0, p.life / 0.72);
@@ -832,13 +815,12 @@
       const gltfCache = new Map();
       let teemoRTemplate = null;
 
-      // 티모.glb 내부 서브노드/클립 레지스트리
       const teemoFxNodes = new Map();
       const teemoFxClips = new Map();
       const FX_KEYS = ["BA_mis", "BA_tar", "Q_mis", "Q_tar", "W_buf2", "E_mis", "E_tar", "E_Poison", "R_Mis", "R_tar", "R_Debuff"];
 
       const activeArcs = [];
-      const activeFx = []; // { obj, mixer, t, dur, followMobId }
+      const activeFx = [];
 
       let teemoMixer = null, teemoClips = [], currentTeemoAction = null, currentTeemoKey = "";
       const mobEntries = new Map();
@@ -875,40 +857,48 @@
         return p;
       };
 
+      const cloneFxNodeSafe = (node) => {
+        if (!node) return null;
+        try {
+          const c = skeletonClone(node);
+          c.traverse((o) => { o.visible = true; });
+          return c;
+        } catch (_) {
+          const c = node.clone(true);
+          c.traverse((o) => { o.visible = true; });
+          return c;
+        }
+      };
+
       const indexTeemoEffects = (gltf) => {
         teemoFxNodes.clear();
         teemoFxClips.clear();
         const lowerMap = new Map();
+        const allNames = [];
         gltf.scene.traverse((obj) => {
-          if (obj.name) lowerMap.set(obj.name.toLowerCase(), obj);
+          if (obj.name) {
+            allNames.push(obj.name);
+            lowerMap.set(obj.name.toLowerCase(), obj);
+          }
         });
         for (const k of FX_KEYS) {
-          const found = lowerMap.get(k.toLowerCase())
-            || gltf.scene.getObjectByName(k)
-            || null;
+          const found = lowerMap.get(k.toLowerCase()) || gltf.scene.getObjectByName(k) || null;
           if (found) teemoFxNodes.set(k, found);
         }
+        const clipNames = (gltf.animations || []).map((c) => c.name || "");
         for (const clip of (gltf.animations || [])) {
           const cname = (clip.name || "").toLowerCase();
           for (const k of FX_KEYS) {
             if (cname.includes(k.toLowerCase())) teemoFxClips.set(k, clip);
           }
         }
-        // W_buf2 내장 노드/클립이 있으면 부착
+        console.info("[Teemo FX nodes]", [...teemoFxNodes.keys()], "clips:", clipNames, "sample names:", allNames.slice(0, 25));
+
         wBuffGroup.clear();
         const wNode = teemoFxNodes.get("W_buf2");
         if (wNode) {
-          const clone = skeletonClone(wNode);
-          clone.visible = true;
-          wBuffGroup.add(clone);
-          const wClip = teemoFxClips.get("W_buf2");
-          if (wClip) {
-            const mx = new THREE.AnimationMixer(clone);
-            const act = mx.clipAction(wClip);
-            act.setLoop(THREE.LoopRepeat, Infinity);
-            act.play();
-            activeFx.push({ obj: clone, mixer: mx, t: 0, dur: Infinity, isPersistentW: true });
-          }
+          const clone = cloneFxNodeSafe(wNode);
+          if (clone) wBuffGroup.add(clone);
         } else {
           const ring = new THREE.Mesh(
             new THREE.TorusGeometry(0.95, 0.08, 10, 28),
@@ -931,13 +921,13 @@
         const col = palette[key] ?? 0x4ade80;
         if (isMis) {
           return new THREE.Mesh(
-            new THREE.SphereGeometry(key === "R_Mis" ? 0.42 : 0.24, 10, 10),
+            new THREE.SphereGeometry(key === "R_Mis" ? 0.35 : 0.18, 10, 10),
             new THREE.MeshBasicMaterial({ color: col })
           );
         }
         return new THREE.Mesh(
-          new THREE.RingGeometry(0.35, 0.72, 18),
-          new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+          new THREE.OctahedronGeometry(0.32, 0),
+          new THREE.MeshBasicMaterial({ color: col, wireframe: true })
         );
       };
 
@@ -950,14 +940,13 @@
         if (isMis) {
           let mesh = null;
           if (key === "R_Mis" && teemoRTemplate) {
-            mesh = skeletonClone(teemoRTemplate.scene);
-            mesh.scale.setScalar(UNIT_SCALE.teemo);
+            mesh = cloneFxNodeSafe(teemoRTemplate.scene);
+            if (mesh) mesh.scale.setScalar(UNIT_SCALE.teemo);
           } else if (teemoFxNodes.has(key)) {
-            mesh = skeletonClone(teemoFxNodes.get(key));
-            mesh.visible = true;
-          } else {
-            mesh = makeFallbackFxMesh(key, true);
+            mesh = cloneFxNodeSafe(teemoFxNodes.get(key));
           }
+          if (!mesh) mesh = makeFallbackFxMesh(key, true);
+
           mesh.position.copy(start);
           projContainer.add(mesh);
 
@@ -972,23 +961,16 @@
           const isArc = key === "R_Mis";
           activeArcs.push({
             mesh, mixer, start, end,
-            peak: isArc ? 3.2 : 0.55,
+            peak: isArc ? 3.2 : 0.45,
             t: 0,
-            dur: isArc ? 0.55 : 0.18,
-            spin: isArc ? 11 : 3,
+            dur: isArc ? 0.55 : 0.16,
+            spin: isArc ? 11 : 2,
           });
           return;
         }
 
-        // 타격 및 도트 이펙트
-        let obj = null;
-        if (teemoFxNodes.has(key)) {
-          obj = skeletonClone(teemoFxNodes.get(key));
-          obj.visible = true;
-        } else {
-          obj = makeFallbackFxMesh(key, false);
-          if (obj.geometry?.type === "RingGeometry") obj.rotation.x = -Math.PI / 2;
-        }
+        let obj = teemoFxNodes.has(key) ? cloneFxNodeSafe(teemoFxNodes.get(key)) : null;
+        if (!obj) obj = makeFallbackFxMesh(key, false);
         obj.position.copy(end);
         fxContainer.add(obj);
 
@@ -1001,7 +983,7 @@
           act.play();
         }
         const isDebuff = key === "E_Poison" || key === "R_Debuff";
-        activeFx.push({ obj, mixer, t: 0, dur: isDebuff ? 0.9 : 0.35, followMobId: targetMob?.id || null });
+        activeFx.push({ obj, mixer, t: 0, dur: isDebuff ? 0.75 : 0.28, followMobId: targetMob?.id || null });
       };
 
       const playTeemoClip = (mode) => {
@@ -1147,7 +1129,6 @@
         for (let i = activeFx.length - 1; i >= 0; i--) {
           const f = activeFx[i];
           if (f.mixer) f.mixer.update(dt);
-          if (f.isPersistentW) continue;
           f.t += dt;
           if (f.followMobId) {
             const entry = mobEntries.get(f.followMobId);
