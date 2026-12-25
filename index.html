@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>미니게임 허브 - 단어추리 · 스도쿠 · 숫자야구 · 노노그램 · 크라운즈 · 넘버링크 · 텍사스홀덤 · 섯다 · 룰렛 · 로또 · 반응속도 · 사이먼 · 야찌</title>
+  <title>미니게임 허브 - 단어추리 · 스도쿠 · 숫자야구 · 노노그램 · 크라운즈 · 넘버링크 · 텍사스홀덤 · 섯다 · 룰렛 · 로또 · 반응속도 · 사이먼 · 야찌 · 티모키우기</title>
   <link rel="icon" type="image/png" sizes="32x32" href="./mini.png" />
   <link rel="icon" type="image/png" sizes="16x16" href="./mini.png" />
   <link rel="apple-touch-icon" href="./mini.png" />
@@ -41,7 +41,7 @@
   <div id="auth-gate" class="fixed inset-0 z-50 bg-[#121213] flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
       <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 text-xs font-bold mb-3">
-        단어추리 · 스도쿠 · 숫자야구 · 노노그램 · 크라운즈 · 넘버링크 · 텍사스홀덤 · 섯다 · 룰렛 · 로또 · 반응속도 · 사이먼 · 야찌
+        단어추리 · 스도쿠 · 숫자야구 · 노노그램 · 크라운즈 · 넘버링크 · 텍사스홀덤 · 섯다 · 룰렛 · 로또 · 반응속도 · 사이먼 · 야찌 · 티모키우기
       </div>
       <h1 class="text-2xl font-black text-white mb-2">카카오 로그인이 필요합니다</h1>
       <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed mb-5">
@@ -309,6 +309,21 @@
             <p class="text-[11px] sm:text-xs text-zinc-400 mt-1 leading-snug">주사위 12족보 · 최고점수 / 평균 / 야찌</p>
           </div>
         </button>
+
+        <!-- 카드 14: 티모키우기 -->
+        <button type="button" id="card-select-teemo" class="w-full h-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-lime-400/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <div class="w-11 h-11 rounded-xl bg-lime-500/20 border border-lime-400/30 flex items-center justify-center text-lime-300 shrink-0 text-xl font-black">
+                🍄
+              </div>
+              <span class="text-lg font-black text-zinc-500 group-hover:text-lime-300 transition">→</span>
+            </div>
+            <span id="badge-teemo" class="inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5">웨이브1</span>
+            <div class="text-base sm:text-lg font-black text-white group-hover:text-lime-200 transition">티모키우기</div>
+            <p class="text-[11px] sm:text-xs text-zinc-400 mt-1 leading-snug">3D 협곡 방치형 · 웨이브 / 처치 랭킹</p>
+          </div>
+        </button>
       </div>
     </section>
   </div>
@@ -436,5 +451,6 @@
   <script src="./games/reaction.js"></script>
   <script src="./games/simon.js"></script>
   <script src="./games/yahtzee.js"></script>
+  <script src="./games/teemo.js"></script>
 </body>
 </html>
