@@ -127,8 +127,8 @@
     const MINION_URL = "/games/assets/models/근접미니언_블루.glb";
     const THREE_BASE = "https://cdn.jsdelivr.net/npm/three@0.169.0";
 
-    // 티모는 오른쪽(+X)을 보게 반대 부호 적용, 미니언은 왼쪽(-X)을 보게 보정
-    const TEEMO_FACE_Y = -Math.PI / 2;
+    // 티모는 오른쪽(+X), 미니언은 왼쪽(-X)
+    const TEEMO_FACE_Y = Math.PI / 2;
     const MOB_FACE_Y = -Math.PI / 2;
 
     const state = { gold: 0, wave: 1, cs: 0, lvAd: 1, lvAs: 1, lvCrit: 1, lvGold: 1 };
@@ -324,7 +324,6 @@
 
       let teemoMixer = null, teemoAtk = null, mobMixer = null, mobTpl = null;
 
-      // 애니메이션 믹서가 건드리는 루트 노드와 분리된 외부 피벗에 방향을 고정
       const normalizeAndWrap = (root, h, faceYaw) => {
         const box = new THREE.Box3().setFromObject(root), s = new THREE.Vector3(); box.getSize(s);
         const scale = h / Math.max(s.x, s.y, s.z, 0.001);
@@ -337,9 +336,9 @@
         return pivot;
       };
 
-      const stripRootRotationTracks = (clip, rootName) => {
-        if (!clip || !rootName) return clip;
-        const filtered = clip.tracks.filter((t) => !t.name.startsWith(`${rootName}.quaternion`));
+      const stripAllRotations = (clip) => {
+        if (!clip) return clip;
+        const filtered = clip.tracks.filter((t) => !t.name.endsWith(".quaternion"));
         return filtered.length ? new THREE.AnimationClip(clip.name, clip.duration, filtered) : clip;
       };
 
@@ -369,8 +368,7 @@
         const pivot = normalizeAndWrap(clone, 2.2, MOB_FACE_Y);
         mobPivot.add(pivot);
         if (mobTpl.animations?.length) {
-          const rootNode = clone.getObjectByName("Root");
-          const cleanClip = stripRootRotationTracks(mobTpl.animations[0], rootNode?.name);
+          const cleanClip = stripAllRotations(mobTpl.animations[0]);
           mobMixer = new THREE.AnimationMixer(clone);
           mobMixer.clipAction(cleanClip).play();
         }
