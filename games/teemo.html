@@ -100,7 +100,7 @@
       <canvas id="fx-canvas"></canvas>
       <div class="target-bar">
         <div class="target-meta">
-          <span id="ui-mob-name">근접미니언 (블루)</span>
+          <span id="ui-mob-name">근접미니언 (오더)</span>
           <span id="ui-mob-hp">25 / 25</span>
         </div>
         <div class="hp-track"><div class="hp-fill" id="ui-hp-fill"></div></div>
@@ -124,13 +124,11 @@
 
   <script>
     const TEEMO_URL = "/games/assets/models/티모.glb";
-    const MINION_URL = "/games/assets/models/근접미니언_블루.glb";
-    const MINION_DEATH_URL = "/games/assets/models/근접미니언_블루_death.glb";
+    const MINION_URL = "/games/assets/models/melee_minion_-_order.glb";
     const THREE_BASE = "https://cdn.jsdelivr.net/npm/three@0.169.0";
 
     const TEEMO_FACE_Y = Math.PI / 2;
     const MOB_FACE_Y = Math.PI;
-    const MOB_DEATH_EXTRA_Y = 0;
 
     const state = { gold: 0, wave: 1, cs: 0, lvAd: 1, lvAs: 1, lvCrit: 1, lvGold: 1 };
     let speedMul = 1, atkCd = 0, hitFlash = 0, shake = 0, wBuff = 0;
@@ -138,7 +136,7 @@
     const MAX_CD = { q: 4, w: 9, r: 14 };
     let mob = null, popups = [], darts = [];
     let teemoAttackHook = null, teemoSpeedHook = null, mobRespawnHook = null, mobDeathHook = null;
-    let mobDying = false, mobDeathDuration = 0.75, mobDeathTimer = 0;
+    let mobDying = false, mobDeathDuration = 0.8, mobDeathTimer = 0;
 
     const fmt = (n) => {
       n = Math.floor(Number(n) || 0);
@@ -179,7 +177,7 @@
         state.gold += mob.reward; state.cs += 1;
         addPopup(`+${fmt(mob.reward)}G`, "#fbbf24", true);
         const clipSec = mobDeathHook ? mobDeathHook() : 0;
-        mobDeathDuration = clipSec > 0.1 ? Math.min(2.0, clipSec) : 0.65;
+        mobDeathDuration = clipSec > 0.1 ? Math.min(2.2, Math.max(0.55, clipSec)) : 0.75;
         mobDeathTimer = mobDeathDuration;
       }
     }
@@ -212,7 +210,7 @@
       document.getElementById("ui-dps").textContent = fmt(getDps());
       document.getElementById("ui-cs").textContent = fmt(state.cs);
       if (mob) {
-        document.getElementById("ui-mob-name").textContent = `근접미니언 (블루) · W${state.wave}`;
+        document.getElementById("ui-mob-name").textContent = `근접미니언 (오더) · W${state.wave}`;
         document.getElementById("ui-mob-hp").textContent = `${fmt(Math.max(0, mob.hp))} / ${fmt(mob.maxHp)}`;
         document.getElementById("ui-hp-fill").style.width = `${Math.max(0, Math.min(100, (mob.hp / mob.maxHp) * 100))}%`;
       }
@@ -301,26 +299,36 @@
       try {
         const THREE = await import("three");
         const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
-        return { THREE, GLTFLoader };
+        const { clone: skeletonClone } = await import("three/addons/utils/SkeletonUtils.js");
+        return { THREE, GLTFLoader, skeletonClone };
       } catch (_) {
         const THREE = await import(`${THREE_BASE}/build/three.module.js`);
-        const loaderUrl = `${THREE_BASE}/examples/jsm/loaders/GLTFLoader.js`;
-        const code = await (await fetch(loaderUrl)).text();
-        const patched = code
-          .replace(/from\s+['"]three['"]/g, `from "${THREE_BASE}/build/three.module.js"`)
-          .replace(/from\s+['"]three\/addons\/([^'"]+)['"]/g, `from "${THREE_BASE}/examples/jsm/$1"`);
-        const blobUrl = URL.createObjectURL(new Blob([patched], { type: "application/javascript" }));
-        try {
-          const { GLTFLoader } = await import(blobUrl);
-          return { THREE, GLTFLoader };
-        } finally {
-          URL.revokeObjectURL(blobUrl);
-        }
+        const patchAndLoad = async (url) => {
+          const code = await (await fetch(url)).text();
+          const patched = code
+            .replace(/from\s+['"]three['"]/g, `from "${THREE_BASE}/build/three.module.js"`)
+            .replace(/from\s+['"]three\/addons\/([^'"]+)['"]/g, `from "${THREE_BASE}/examples/jsm/$1"`);
+          const blobUrl = URL.createObjectURL(new Blob([patched], { type: "application/javascript" }));
+          try { return await import(blobUrl); } finally { URL.revokeObjectURL(blobUrl); }
+        };
+        const { GLTFLoader } = await patchAndLoad(`${THREE_BASE}/examples/jsm/loaders/GLTFLoader.js`);
+        const { clone: skeletonClone } = await patchAndLoad(`${THREE_BASE}/examples/jsm/utils/SkeletonUtils.js`);
+        return { THREE, GLTFLoader, skeletonClone };
       }
     }
 
+    const pickRandomClip = (clips, regexList) => {
+      if (!clips || !clips.length) return null;
+      for (const re of regexList) {
+        const matched = clips.filter((c) => re.test(c.name || "") && (c.tracks?.length || 0) > 0);
+        if (matched.length) return matched[Math.floor(Math.random() * matched.length)];
+      }
+      const valid = clips.filter((c) => (c.tracks?.length || 0) > 0);
+      return valid.length ? valid[Math.floor(Math.random() * valid.length)] : clips[0];
+    };
+
     window.__initTeemo3D = async () => {
-      const { THREE, GLTFLoader } = await loadThreeAndLoader();
+      const { THREE, GLTFLoader, skeletonClone } = await loadThreeAndLoader();
       const host = document.getElementById("webgl-host");
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -337,12 +345,10 @@
       const teemoPivot = new THREE.Group(); teemoPivot.rotation.y = TEEMO_FACE_Y; teemoGroup.add(teemoPivot);
 
       const mobGroup = new THREE.Group(); mobGroup.position.set(3.1, 0, 0); mobGroup.rotation.y = MOB_FACE_Y; scene.add(mobGroup);
-      const mobAliveSlot = new THREE.Group(); mobGroup.add(mobAliveSlot);
-      const mobDeathSlot = new THREE.Group(); mobDeathSlot.rotation.y = MOB_DEATH_EXTRA_Y; mobDeathSlot.visible = false; mobGroup.add(mobDeathSlot);
+      const mobSlot = new THREE.Group(); mobGroup.add(mobSlot);
 
       let teemoMixer = null, teemoAtk = null;
-      let mobMixer = null, mobTpl = null;
-      let mobDeathMixer = null, mobDeathTpl = null, mobDeathHasClip = false;
+      let mobMixer = null, mobTpl = null, mobCurrentClone = null, mobHasClip = false;
 
       const normalizeRoot = (root, h) => {
         const box = new THREE.Box3().setFromObject(root), s = new THREE.Vector3(); box.getSize(s);
@@ -351,95 +357,101 @@
         root.position.set(-c.x, -box.min.y, -c.z);
       };
 
-      const stripQuaternionTracks = (clip) => {
-        if (!clip) return clip;
-        const filtered = clip.tracks.filter((t) => !t.name.endsWith(".quaternion"));
-        return filtered.length ? new THREE.AnimationClip(clip.name, clip.duration, filtered) : clip;
+      const startAction = (mixer, clip, loopMode, clamp) => {
+        mixer.stopAllAction();
+        const act = mixer.clipAction(clip);
+        act.enabled = true;
+        act.setEffectiveWeight(1);
+        act.setEffectiveTimeScale(1);
+        act.paused = false;
+        act.setLoop(loopMode, loopMode === THREE.LoopRepeat ? Infinity : 1);
+        act.clampWhenFinished = clamp;
+        act.reset();
+        act.play();
+        return act;
       };
 
       const loader = new GLTFLoader();
-      const status = { teemo: "대기", mob: "대기", death: "대기" };
-      const syncLog = () => setLog(`3D 활성 · 티모:${status.teemo} / 미니언:${status.mob} / 사망:${status.death}`);
+      const status = { teemo: "대기", mob: "대기", anim: "" };
+      const syncLog = () => setLog(`3D 활성 · 티모:${status.teemo} / 미니언:${status.mob}${status.anim ? ` · ${status.anim}` : ""}`);
 
       loader.load(encodeURI(TEEMO_URL), (gltf) => {
         teemoPivot.clear();
         normalizeRoot(gltf.scene, 2.3);
         teemoPivot.add(gltf.scene);
         if (gltf.animations?.length) {
+          console.log("[TEEMO ANIMS]", gltf.animations.map((a) => a.name));
           teemoMixer = new THREE.AnimationMixer(gltf.scene);
-          const clip = gltf.animations.find((a) => /attack/i.test(a.name)) || gltf.animations[0];
-          teemoAtk = teemoMixer.clipAction(clip);
-          teemoAtk.setLoop(THREE.LoopRepeat, Infinity);
-          teemoAtk.clampWhenFinished = false;
-          teemoAtk.play();
+          const clip = pickRandomClip(gltf.animations, [/^attack1$/i, /attack1/i, /attack/i]);
+          teemoAtk = startAction(teemoMixer, clip, THREE.LoopRepeat, false);
         }
         status.teemo = "OK"; syncLog();
       }, undefined, (err) => { status.teemo = `ERR(${err?.message || "404"})`; syncLog(); });
 
       const mountMob = () => {
-        mobAliveSlot.clear();
-        mobDeathSlot.visible = false;
-        mobAliveSlot.visible = true;
+        mobSlot.clear();
+        mobSlot.position.set(0, 0, 0);
+        mobSlot.rotation.set(0, 0, 0);
+        mobSlot.scale.setScalar(1);
         mobMixer = null;
+        mobCurrentClone = null;
+        mobHasClip = false;
         if (!mobTpl) return;
-        const clone = mobTpl.scene.clone(true);
+
+        const clone = skeletonClone(mobTpl.scene);
         normalizeRoot(clone, 2.2);
-        mobAliveSlot.add(clone);
+        mobSlot.add(clone);
+        mobCurrentClone = clone;
+
         if (mobTpl.animations?.length) {
-          const cleanIdle = stripQuaternionTracks(mobTpl.animations[0]);
-          mobMixer = new THREE.AnimationMixer(clone);
-          mobMixer.clipAction(cleanIdle).play();
+          const clip = pickRandomClip(mobTpl.animations, [/idle/i, /run|walk/i]);
+          if (clip && clip.tracks?.length) {
+            mobMixer = new THREE.AnimationMixer(clone);
+            startAction(mobMixer, clip, THREE.LoopRepeat, false);
+            mobHasClip = true;
+            status.anim = `Idle:${clip.name}`;
+          }
         }
+        syncLog();
       };
       mobRespawnHook = mountMob;
 
       mobDeathHook = () => {
-        mobAliveSlot.visible = false;
-        mobDeathSlot.clear();
-        mobDeathSlot.rotation.set(0, MOB_DEATH_EXTRA_Y, 0);
-        mobDeathSlot.scale.setScalar(1);
-        mobDeathSlot.visible = true;
-        mobDeathMixer = null;
-        mobDeathHasClip = false;
-
-        const source = mobDeathTpl || mobTpl;
-        if (!source) return 0.65;
-        const clone = source.scene.clone(true);
-        normalizeRoot(clone, 2.2);
-        mobDeathSlot.add(clone);
-
-        if (source.animations?.length) {
-          const clip = source.animations.find((a) => /death|die/i.test(a.name)) || source.animations[0];
-          mobDeathMixer = new THREE.AnimationMixer(clone);
-          const action = mobDeathMixer.clipAction(clip);
-          action.setLoop(THREE.LoopOnce);
-          action.clampWhenFinished = true;
-          action.reset();
-          action.play();
-          mobDeathHasClip = true;
-          return clip.duration || 0.75;
+        if (!mobTpl || !mobCurrentClone) return 0.75;
+        const clips = mobTpl.animations || [];
+        const deathClip = pickRandomClip(clips, [/death/i, /die/i]);
+        if (deathClip && deathClip.tracks?.length) {
+          if (!mobMixer) mobMixer = new THREE.AnimationMixer(mobCurrentClone);
+          startAction(mobMixer, deathClip, THREE.LoopOnce, true);
+          mobHasClip = true;
+          status.anim = `Death:${deathClip.name}`;
+          syncLog();
+          return deathClip.duration || 0.8;
         }
-        return 0.65;
+        mobHasClip = false;
+        status.anim = "Death:fallback";
+        syncLog();
+        return 0.75;
       };
 
       teemoSpeedHook = (attacksPerSec) => {
         if (!teemoAtk) return;
         const dur = Math.max(0.05, teemoAtk.getClip().duration || 1);
-        teemoAtk.timeScale = Math.max(0.6, dur * attacksPerSec);
+        teemoAtk.setEffectiveTimeScale(Math.max(0.6, dur * attacksPerSec));
       };
       teemoAttackHook = (isSkill = false) => {
         if (!teemoAtk) return;
         teemoAtk.paused = false;
-        if (isSkill) teemoAtk.timeScale = Math.max(teemoAtk.timeScale, 1.8);
+        if (isSkill) teemoAtk.setEffectiveTimeScale(Math.max(teemoAtk.getEffectiveTimeScale(), 1.8));
       };
 
       loader.load(encodeURI(MINION_URL), (gltf) => {
-        mobTpl = gltf; mountMob(); status.mob = "OK"; syncLog();
+        mobTpl = gltf;
+        console.log("[MINION ANIMS]", gltf.animations.map((a) => `${a.name}(${a.tracks.length})`));
+        mountMob();
+        status.mob = `OK(${gltf.animations.length}clips)`;
+        syncLog();
       }, undefined, (err) => { status.mob = `ERR(${err?.message || "404"})`; syncLog(); });
-
-      loader.load(encodeURI(MINION_DEATH_URL), (gltf) => {
-        mobDeathTpl = gltf; status.death = "OK"; syncLog();
-      }, undefined, (err) => { status.death = `ERR(${err?.message || "404"})`; syncLog(); });
 
       const resize = () => {
         const r = host.getBoundingClientRect(), w = Math.max(300, r.width), h = Math.max(200, r.height);
@@ -455,13 +467,13 @@
         p = now;
 
         if (teemoMixer) teemoMixer.update(dt);
-        if (mobMixer && !mobDying) mobMixer.update(dt);
-        if (mobDeathMixer && mobDying) mobDeathMixer.update(dt);
+        if (mobMixer) mobMixer.update(dt);
 
-        if (mobDying && !mobDeathHasClip) {
+        if (mobDying && !mobHasClip) {
           const progress = Math.min(1, Math.max(0, 1 - mobDeathTimer / Math.max(0.05, mobDeathDuration)));
-          mobDeathSlot.rotation.z = progress * (Math.PI / 2);
-          mobDeathSlot.scale.setScalar(Math.max(0.05, 1 - progress * 0.85));
+          mobSlot.rotation.z = progress * (Math.PI / 2);
+          mobSlot.position.y = -progress * 0.45;
+          mobSlot.scale.setScalar(Math.max(0.05, 1 - progress * 0.85));
         }
 
         camera.position.x = shake > 0 ? (Math.random() - 0.5) * 0.3 : 0;
