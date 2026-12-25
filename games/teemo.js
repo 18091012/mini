@@ -12,121 +12,53 @@
   const MOB_FACE_Y = -Math.PI / 2;
   const BOSS_TIME_LIMIT = 30;
   const MAX_MP = 200;
-  const MAX_OFFLINE_SEC = 6 * 3600; // 최대 6시간 방치 보상
-  const OFFLINE_MIN_SEC = 10;     // 10초 이상 경과 시 보상 계산
+  const MAX_OFFLINE_SEC = 6 * 3600;
+  const OFFLINE_MIN_SEC = 10;
+  const RANK_SYNC_INTERVAL_MS = 5 * 60 * 1000; // 5분마다 랭킹 동기화
 
-  // 업로드된 보스 36종 목록 (파일명 기준, 확장자 제외)
   const BOSS_NAMES = [
-    "산타_요릭",
-    "겨울_동화_나미",
-    "눈싸움_대장_볼리베어",
-    "승리의_리븐",
-    "dj_소나_얼티밋_리믹스",
-    "귀염둥이_카페_니코",
-    "k_da_firestarter_카이사",
-    "프레스티지_true_damage_know_my_name_에코",
-    "true_damage_know_my_name_키아나",
-    "true_damage_know_my_name_세나",
-    "true_damage_know_my_name_야스오",
-    "프레스티지_heartsteel_live_my_life_세트",
-    "heartsteel_live_my_life_이즈리얼",
-    "heartsteel_live_my_life_크산테",
-    "heartsteel_live_my_life_케인",
-    "heartsteel_live_my_life_요네",
-    "프레스티지_클래식_코그모_남작",
-    "악의_여단_멜",
-    "고대_신_우르곳",
-    "고대_신_애니비아",
-    "떠오른_전설_오리아나",
-    "떠오른_전설_트리스타나",
-    "바다의_노래_징크스",
-    "바다의_노래_소라카",
-    "요정_왕국_그웬",
-    "요정_왕국_룰루",
-    "프레스티지_마그마_전당_잭스",
-    "프레스티지_마그마_전당_베이가",
-    "더욱_녹슨_블리츠크랭크",
-    "더더욱_녹슨_블리츠크랭크",
-    "고스족_애니_모던",
-    "검은_알리스타_모던",
-    "람머스_남작",
-    "t1_갈리오",
-    "t1_신_짜오",
-    "승리의_렝가"
+    "산타_요릭", "겨울_동화_나미", "눈싸움_대장_볼리베어", "승리의_리븐",
+    "dj_소나_얼티밋_리믹스", "귀염둥이_카페_니코", "k_da_firestarter_카이사",
+    "프레스티지_true_damage_know_my_name_에코", "true_damage_know_my_name_키아나",
+    "true_damage_know_my_name_세나", "true_damage_know_my_name_야스오",
+    "프레스티지_heartsteel_live_my_life_세트", "heartsteel_live_my_life_이즈리얼",
+    "heartsteel_live_my_life_크산테", "heartsteel_live_my_life_케인",
+    "heartsteel_live_my_life_요네", "프레스티지_클래식_코그모_남작",
+    "악의_여단_멜", "고대_신_우르곳", "고대_신_애니비아",
+    "떠오른_전설_오리아나", "떠오른_전설_트리스타나", "바다의_노래_징크스",
+    "바다의_노래_소라카", "요정_왕국_그웬", "요정_왕국_룰루",
+    "프레스티지_마그마_전당_잭스", "프레스티지_마그마_전당_베이가",
+    "더욱_녹슨_블리츠크랭크", "더더욱_녹슨_블리츠크랭크",
+    "고스족_애니_모던", "검은_알리스타_모던", "람머스_남작",
+    "t1_갈리오", "t1_신_짜오", "승리의_렝가"
   ];
 
-  // 미니언만 별도 유지, 티모 및 보스 36종은 개별 스케일(1.2 이상) 지정
-  const UNIT_SCALE = {
-    melee: 1.0,
-    ranged: 1.0,
-    siege: 1.15,
-    teemoR: 1.2,
-    bossDefault: 1.8
-  };
-
+  const UNIT_SCALE = { melee: 1.0, ranged: 1.0, siege: 1.15, teemoR: 1.2, bossDefault: 1.8 };
   const UNIT_SCALE_BY_NAME = {
-    티모: 1.2,
-    산타_요릭: 1.85,
-    겨울_동화_나미: 1.75,
-    눈싸움_대장_볼리베어: 2.0,
-    승리의_리븐: 1.8,
-    dj_소나_얼티밋_리믹스: 1.75,
-    귀염둥이_카페_니코: 1.7,
-    k_da_firestarter_카이사: 1.75,
-    프레스티지_true_damage_know_my_name_에코: 1.75,
-    true_damage_know_my_name_키아나: 1.75,
-    true_damage_know_my_name_세나: 1.75,
-    true_damage_know_my_name_야스오: 1.8,
-    프레스티지_heartsteel_live_my_life_세트: 1.9,
-    heartsteel_live_my_life_이즈리얼: 1.75,
-    heartsteel_live_my_life_크산테: 1.95,
-    heartsteel_live_my_life_케인: 1.85,
-    heartsteel_live_my_life_요네: 1.85,
-    프레스티지_클래식_코그모_남작: 1.65,
-    악의_여단_멜: 1.8,
-    고대_신_우르곳: 2.05,
-    고대_신_애니비아: 2.0,
-    떠오른_전설_오리아나: 1.75,
-    떠오른_전설_트리스타나: 1.25,
-    바다의_노래_징크스: 1.75,
-    바다의_노래_소라카: 1.75,
-    요정_왕국_그웬: 1.7,
-    요정_왕국_룰루: 1.2,
-    프레스티지_마그마_전당_잭스: 1.85,
-    프레스티지_마그마_전당_베이가: 1.25,
-    더욱_녹슨_블리츠크랭크: 1.95,
-    더더욱_녹슨_블리츠크랭크: 1.95,
-    고스족_애니_모던: 1.6,
-    검은_알리스타_모던: 2.0,
-    람머스_남작: 1.85,
-    t1_갈리오: 2.15,
-    t1_신_짜오: 1.85,
-    승리의_렝가: 1.85
+    티모: 1.2, 산타_요릭: 1.85, 겨울_동화_나미: 1.75, 눈싸움_대장_볼리베어: 2.0,
+    승리의_리븐: 1.8, dj_소나_얼티밋_리믹스: 1.75, 귀염둥이_카페_니코: 1.7,
+    k_da_firestarter_카이사: 1.75, 프레스티지_true_damage_know_my_name_에코: 1.75,
+    true_damage_know_my_name_키아나: 1.75, true_damage_know_my_name_세나: 1.75,
+    true_damage_know_my_name_야스오: 1.8, 프레스티지_heartsteel_live_my_life_세트: 1.9,
+    heartsteel_live_my_life_이즈리얼: 1.75, heartsteel_live_my_life_크산테: 1.95,
+    heartsteel_live_my_life_케인: 1.85, heartsteel_live_my_life_요네: 1.85,
+    프레스티지_클래식_코그모_남작: 1.65, 악의_여단_멜: 1.8, 고대_신_우르곳: 2.05,
+    고대_신_애니비아: 2.0, 떠오른_전설_오리아나: 1.75, 떠오른_전설_트리스타나: 1.25,
+    바다의_노래_징크스: 1.75, 바다의_노래_소라카: 1.75, 요정_왕국_그웬: 1.7,
+    요정_왕국_룰루: 1.2, 프레스티지_마그마_전당_잭스: 1.85, 프레스티지_마그마_전당_베이가: 1.25,
+    더욱_녹슨_블리츠크랭크: 1.95, 더더욱_녹슨_블리츠크랭크: 1.95, 고스족_애니_모던: 1.6,
+    검은_알리스타_모던: 2.0, 람머스_남작: 1.85, t1_갈리오: 2.15, t1_신_짜오: 1.85, 승리의_렝가: 1.85
   };
 
   const FACTION_MODELS = {
-    order: {
-      melee: ["melee_minion_-_order.glb"],
-      ranged: ["ranged_minion_-_order.glb"],
-      siege: ["siege_minion_-_order.glb"]
-    },
-    chaos: {
-      melee: ["melee_minion_-_chaos.glb"],
-      ranged: ["ranged_minion_-_chaos.glb"],
-      siege: ["siege_minion_-_chaos.glb"]
-    }
+    order: { melee: ["melee_minion_-_order.glb"], ranged: ["ranged_minion_-_order.glb"], siege: ["siege_minion_-_order.glb"] },
+    chaos: { melee: ["melee_minion_-_chaos.glb"], ranged: ["ranged_minion_-_chaos.glb"], siege: ["siege_minion_-_chaos.glb"] }
   };
 
-  const Q_MULT = [1.5, 2.0, 2.5, 3.0, 3.5];
-  const Q_MP = [70, 75, 80, 85, 90];
+  const Q_MULT = [1.5, 2.0, 2.5, 3.0, 3.5], Q_MP = [70, 75, 80, 85, 90];
   const W_AS = [0.24, 0.32, 0.40, 0.48, 0.56];
-  const E_MP_PER_SEC = [1, 2, 3, 4, 5];
-  const E_DOT_MULT = [0.1, 0.2, 0.3, 0.4, 0.5];
-  const R_CD = [35, 30, 25];
-  const R_MP = [75, 55, 35];
-  const R_MULT = [1.5, 2.0, 2.5, 3.0, 3.5];
-  const R_DOT_MULT = [0.1, 0.2, 0.3, 0.4, 0.5];
-
+  const E_MP_PER_SEC = [1, 2, 3, 4, 5], E_DOT_MULT = [0.1, 0.2, 0.3, 0.4, 0.5];
+  const R_CD = [35, 30, 25], R_MP = [75, 55, 35], R_MULT = [1.5, 2.0, 2.5, 3.0, 3.5], R_DOT_MULT = [0.1, 0.2, 0.3, 0.4, 0.5];
   const CYCLE_GROUPS = [
     ["melee", "melee", "melee", "ranged", "ranged", "ranged"],
     ["melee", "melee", "melee", "ranged", "ranged", "ranged"],
@@ -134,6 +66,7 @@
   ];
 
   const state = {
+    hasEntered: false,
     gold: 0,
     waveSet: 1,
     cs: 0,
@@ -153,7 +86,7 @@
     updatedAt: 0
   };
 
-  let speedMul = 1;
+  const speedMul = 1;
   let atkCd = 0;
   let hitFlash = 0;
   let shake = 0;
@@ -178,9 +111,12 @@
   let projectMobHeadHook = null;
 
   let persistTimer = null;
+  let rankSyncTimer = null;
   let engineStarted = false;
   let pendingOfflineReward = null;
   let lastOfflineClaimAt = 0;
+  let lastRecordedWave = 0;
+  let lastRecordedCs = -1;
 
   const fmt = (n) => Math.floor(Number(n) || 0).toLocaleString("ko-KR");
   const setLog = (m) => {
@@ -213,6 +149,7 @@
   const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
   function touchLastActive() {
+    if (!state.hasEntered) return;
     const now = Date.now();
     state.lastActiveAt = now;
     state.updatedAt = now;
@@ -250,8 +187,9 @@
   }
 
   function collectOfflineRewardIfDue() {
+    if (hub.pageType !== "teemo" || !state.hasEntered) return;
     const now = Date.now();
-    const last = Number(state.lastActiveAt || state.updatedAt || 0);
+    const last = Number(state.lastActiveAt || 0);
     if (!last) {
       touchLastActive();
       return;
@@ -313,6 +251,30 @@
       nextBtn.onclick = () => hub.closeAllModals();
     }
     document.getElementById("modal-result")?.classList.remove("hidden");
+  }
+
+  async function syncRankingPeriodicIfChanged(force = false) {
+    if (!state.hasEntered || !hub.getCurrentUser?.()) return;
+    if (!force && state.waveSet === lastRecordedWave && state.cs === lastRecordedCs) return;
+    lastRecordedWave = state.waveSet;
+    lastRecordedCs = state.cs;
+    await hub.insertRecordToSupabase({
+      game_type: "teemo",
+      mode: "idle",
+      target_word: `wave:${state.waveSet}|cs:${state.cs}`,
+      attempts: state.cs,
+      is_win: true,
+      clear_seconds: state.waveSet
+    });
+  }
+
+  function startRankSyncTimer() {
+    if (rankSyncTimer || hub.pageType !== "teemo") return;
+    rankSyncTimer = setInterval(() => {
+      touchLastActive();
+      hub.persistActiveBundle();
+      syncRankingPeriodicIfChanged(false);
+    }, RANK_SYNC_INTERVAL_MS);
   }
 
   function spawnWaveGroup() {
@@ -565,49 +527,10 @@
     }
   }
 
-  async function saveRecordNow(showModal = false) {
-    touchLastActive();
-    await hub.persistActiveBundle();
-    await hub.insertRecordToSupabase({
-      game_type: "teemo",
-      mode: "idle",
-      target_word: `wave:${state.waveSet}|cs:${state.cs}`,
-      attempts: state.cs,
-      is_win: true,
-      clear_seconds: state.waveSet
-    });
-    hub.showToast(`기록 저장 완료 (웨이브 ${state.waveSet} · 처치 ${fmt(state.cs)})`);
-    if (showModal) {
-      const emoji = document.getElementById("result-emoji");
-      const title = document.getElementById("result-title");
-      const subtitle = document.getElementById("result-subtitle");
-      const box = document.getElementById("result-extra-box");
-      const btn = document.getElementById("btn-modal-next");
-      if (emoji) emoji.textContent = "🍄";
-      if (title) title.textContent = "기록 저장 완료";
-      if (subtitle) subtitle.textContent = "랭킹에 웨이브/처치 기록이 반영되었습니다.";
-      if (box) box.classList.add("hidden");
-      const setT = (id, v) => {
-        const el = document.getElementById(id);
-        if (el) el.textContent = v;
-      };
-      setT("res-lbl1", "웨이브");
-      setT("res-col1", `${state.waveSet}`);
-      setT("res-lbl2", "처치");
-      setT("res-col2", fmt(state.cs));
-      setT("res-lbl3", "골드");
-      setT("res-col3", `${fmt(state.gold)}G`);
-      if (btn) {
-        btn.textContent = "확인";
-        btn.onclick = () => hub.closeAllModals();
-      }
-      document.getElementById("modal-result")?.classList.remove("hidden");
-    }
-  }
-
   function applySavedState(saved) {
     if (!saved) return;
     Object.assign(state, {
+      hasEntered: Boolean(saved.hasEntered),
       gold: Number(saved.gold) || 0,
       waveSet: Math.max(1, Number(saved.waveSet) || 1),
       cs: Number(saved.cs) || 0,
@@ -623,10 +546,12 @@
       skE: Number(saved.skE) || 0,
       skR: Number(saved.skR) || 0,
       eEnabled: Boolean(saved.eEnabled),
-      lastActiveAt: Number(saved.lastActiveAt || saved.updatedAt || 0),
+      lastActiveAt: Number(saved.lastActiveAt || 0),
       updatedAt: hub.parseTs(saved.updatedAt) || Date.now()
     });
-    collectOfflineRewardIfDue();
+    if (hub.pageType === "teemo" && state.hasEntered) {
+      collectOfflineRewardIfDue();
+    }
   }
 
   async function loadThreeAndLoader() {
@@ -792,7 +717,6 @@
     teemoPivot.rotation.y = TEEMO_FACE_Y;
     teemoGroup.add(teemoPivot);
 
-    // W 버프 이펙트: 노란색 계열
     const wBuffGroup = new THREE.Group();
     wBuffGroup.position.set(0, 0.25, 0);
     wBuffGroup.visible = false;
@@ -1068,11 +992,6 @@
     document.getElementById("sk-w")?.addEventListener("click", castW);
     document.getElementById("sk-e")?.addEventListener("click", toggleE);
     document.getElementById("sk-r")?.addEventListener("click", castR);
-    document.getElementById("btn-save-record")?.addEventListener("click", () => saveRecordNow(true));
-    document.getElementById("btn-speed")?.addEventListener("click", (e) => {
-      speedMul = speedMul === 1 ? 2 : 1;
-      e.currentTarget.textContent = `${speedMul}x`;
-    });
 
     window.addEventListener("keydown", (e) => {
       const k = e.key.toLowerCase();
@@ -1113,18 +1032,23 @@
     }
 
     document.addEventListener("visibilitychange", () => {
+      if (!state.hasEntered) return;
       if (document.hidden) {
         touchLastActive();
         hub.persistActiveBundle();
+        syncRankingPeriodicIfChanged(false);
       } else {
         collectOfflineRewardIfDue();
         renderUI();
         showOfflineRewardModalIfAny();
       }
     });
+
     window.addEventListener("pagehide", () => {
+      if (!state.hasEntered) return;
       touchLastActive();
       hub.persistActiveBundle();
+      syncRankingPeriodicIfChanged(false);
     });
   }
 
@@ -1132,17 +1056,31 @@
     applySavedState,
     getSnapshot: () => ({
       ...state,
-      lastActiveAt: state.lastActiveAt || Date.now(),
+      lastActiveAt: state.hasEntered ? (state.lastActiveAt || Date.now()) : 0,
       updatedAt: Date.now()
     }),
     updateLobbyBadge(saved) {
       const badge = document.getElementById("badge-teemo");
       if (!badge) return;
+      if (!saved?.hasEntered) {
+        badge.textContent = "새 판";
+        badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5";
+        return;
+      }
       const w = Math.max(1, Number(saved?.waveSet) || 1);
-      const cs = Number(saved?.cs) || 0;
-      badge.textContent = `웨이브${w} · ${fmt(cs)}처치`;
+      badge.textContent = `진행 중 (웨이브${w})`;
+      badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-lime-600/25 text-lime-300 border border-lime-500/40 font-bold mb-1.5";
     },
     renderAll() {
+      const firstEnter = !state.hasEntered;
+      state.hasEntered = true;
+      if (firstEnter) {
+        touchLastActive();
+        hub.persistActiveBundle();
+      } else {
+        collectOfflineRewardIfDue();
+      }
+      startRankSyncTimer();
       renderUI();
       initEngineOnce().catch((e) => setLog("3D 초기화 실패: " + (e?.message || e)));
       showOfflineRewardModalIfAny();
@@ -1151,8 +1089,8 @@
     getHelpContent: () => ({
       title: "티모키우기 규칙",
       html: `
-        <p>처음부터 초기화되지 않는 <strong>방치형 3D 자동전투</strong> 게임입니다.</p>
-        <p>비활성화 상태에서는 <strong>최대 6시간</strong> 동안 현재 웨이브 미니언(웨이브X-1~3) 사냥 골드가 지급되며, 복귀 시 결과 화면으로 안내됩니다.</p>
+        <p>게임 카드를 눌러 진입한 뒤부터 이어지는 <strong>방치형 3D 자동전투</strong> 게임입니다.</p>
+        <p>비활성화 상태에서는 <strong>최대 6시간</strong> 동안 현재 웨이브 미니언(웨이브X-1~3) 사냥 골드가 지급되며, 5분마다 웨이브/처치 기록이 랭킹에 동기화됩니다.</p>
       `
     })
   });
