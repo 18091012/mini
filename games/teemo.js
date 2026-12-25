@@ -73,9 +73,9 @@
     mp: MAX_MP,
     lvAd: 1,
     lvAs: 1,
-    lvCritDmg: 1, // 치명공격력 (Lv.1 = 200%, 레벨당 +10%)
-    lvCrit: 1,    // 치명률 (Lv.1 = 10%, 레벨당 +1%)
-    lvCdr: 0,     // 스킬쿨감 (레벨당 +1%, 최대 45%)
+    lvCritDmg: 0, // Lv.0 = 200%, Lv.1 = 210%, 레벨당 +10%
+    lvCrit: 0,    // Lv.0 = 0%, Lv.1 = 1%, 레벨당 +1%
+    lvCdr: 0,     // 레벨당 +1%, 최대 45%
     lvGold: 1,
     skQ: 0,
     skW: 0,
@@ -103,11 +103,11 @@
   const getAd = () => Math.round(10 + (state.lvAd - 1) * 5.5 + (state.lvAd - 1) ** 1.3 * 1.8);
   const getBaseAs = () => 1.0 + (state.lvAs - 1) * 0.07;
   const getAs = () => getBaseAs() * (wBuffTimer > 0 ? 1 + W_AS[Math.max(0, state.skW - 1)] : 1);
-  const getCritChance = () => Math.min(100, 10 + (state.lvCrit - 1) * 1); // 레벨당 1%
-  const getCritDmgMult = () => 2.0 + (state.lvCritDmg - 1) * 0.1;
+  const getCritChance = () => Math.min(100, Math.max(0, state.lvCrit * 1));
+  const getCritDmgMult = () => 2.0 + Math.max(0, state.lvCritDmg) * 0.1;
   const getGoldMult = () => 1 + (state.lvGold - 1) * 0.18;
-  const getMpRegen = () => 8;
-  const getCdrPct = () => Math.min(45, state.lvCdr * 1); // 레벨당 1%
+  const getMpRegen = () => 14;
+  const getCdrPct = () => Math.min(45, Math.max(0, state.lvCdr * 1));
   const getCdMul = () => 1 - getCdrPct() / 100;
   const getDps = () => {
     const critProb = Math.min(1, getCritChance() / 100);
@@ -117,8 +117,8 @@
 
   const costAd = () => Math.floor(25 * 1.38 ** (state.lvAd - 1));
   const costAs = () => Math.floor(35 * 1.42 ** (state.lvAs - 1));
-  const costCritDmg = () => Math.floor(55 * 1.42 ** (state.lvCritDmg - 1));
-  const costCrit = () => (getCritChance() >= 100 ? null : Math.floor(50 * 1.35 ** (state.lvCrit - 1)));
+  const costCritDmg = () => Math.floor(55 * 1.42 ** state.lvCritDmg);
+  const costCrit = () => (getCritChance() >= 100 ? null : Math.floor(50 * 1.35 ** state.lvCrit));
   const costCdr = () => (getCdrPct() >= 45 ? null : Math.floor(60 * 1.35 ** state.lvCdr));
   const costGold = () => Math.floor(45 * 1.40 ** (state.lvGold - 1));
   const skillUpCost = (lv, maxLv, base) => (lv >= maxLv ? null : Math.floor(base * 2.6 ** lv));
@@ -156,7 +156,6 @@
     touchLastActive();
     if (elapsedSec < OFFLINE_MIN_SEC) return;
 
-    // 웨이브X-1~3 미니언 기준 보상 (지수 폭증 방지 상한 적용)
     const wallBoost = (state.waveSet % 3 === 0) ? 1.2 : 1.0;
     const softScale = Math.min(25, 1.12 ** (state.waveSet - 1)) * wallBoost;
     const avgMinionBase = (13 * 6 + 42) / 7;
@@ -272,7 +271,6 @@
     const dmg = Math.max(1, Math.round(getAd() * mult * (isCrit ? getCritDmgMult() : 1)));
     m.hp -= dmg;
     if (!isDot) { hitFlash = 0.1; shake = mult >= 2.5 ? 0.14 : 0.05; }
-    // 치명타는 "!" 없이 빨간색, 도트는 "독 " 없이 녹색
     const color = isDot ? "#4ade80" : (isCrit ? "#ef4444" : "#f8fafc");
     addPopupForMob(m, `${prefix}${fmt(dmg)}`, color, isCrit || mult >= 2.5);
     if (m.hp <= 0) {
@@ -407,9 +405,9 @@
       mp: Number(saved.mp ?? MAX_MP),
       lvAd: Math.max(1, Number(saved.lvAd) || 1),
       lvAs: Math.max(1, Number(saved.lvAs) || 1),
-      lvCritDmg: Math.max(1, Number(saved.lvCritDmg) || 1),
-      lvCrit: Math.max(1, Number(saved.lvCrit) || 1),
-      lvCdr: Number(saved.lvCdr) || 0,
+      lvCritDmg: Math.max(0, Number(saved.lvCritDmg) || 0),
+      lvCrit: Math.max(0, Number(saved.lvCrit) || 0),
+      lvCdr: Math.max(0, Number(saved.lvCdr) || 0),
       lvGold: Math.max(1, Number(saved.lvGold) || 1),
       skQ: Number(saved.skQ) || 0,
       skW: Number(saved.skW) || 0,
@@ -558,14 +556,60 @@
       }
     };
 
-    spawnDartHook = (targetMob, kind, dur) => {
-      const start = new THREE.Vector3(-3.3, 1.35, 0), entry = targetMob && mobEntries.get(targetMob.id);
-      const end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.9, 0)) : new THREE.Vector3(3.6, 0.9, 0);
-      const col = kind === "Q" ? 0x38bdf8 : (kind === "E" ? 0x22c55e : 0x84cc16);
-      const mesh = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.65, 8), new THREE.MeshBasicMaterial({ color: col }));
-      mesh.position.copy(start); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().sub(start).normalize());
-      projContainer.add(mesh); activeDarts.push({ mesh, start, end, t: 0, dur });
+    const createDartMesh = (kind) => {
+      const palette = {
+        BA: { body: 0x84cc16, tip: 0xfef08a, fin: 0x4d7c0f, scale: 1.0 },
+        Q:  { body: 0x38bdf8, tip: 0xe0f2fe, fin: 0x0284c7, scale: 1.35 },
+        E:  { body: 0x22c55e, tip: 0xdcfce7, fin: 0x15803d, scale: 1.15 }
+      };
+      const p = palette[kind] || palette.BA;
+      const g = new THREE.Group();
+
+      const shaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.065, 0.045, 0.68, 10),
+        new THREE.MeshStandardMaterial({ color: p.body, emissive: p.body, emissiveIntensity: 0.35, metalness: 0.3, roughness: 0.3 })
+      );
+      shaft.rotation.z = -Math.PI / 2;
+      shaft.position.x = -0.02;
+
+      const tip = new THREE.Mesh(
+        new THREE.ConeGeometry(0.14, 0.38, 10),
+        new THREE.MeshStandardMaterial({ color: p.tip, emissive: p.tip, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.2 })
+      );
+      tip.rotation.z = -Math.PI / 2;
+      tip.position.x = 0.48;
+
+      const finMat = new THREE.MeshStandardMaterial({ color: p.fin, emissive: p.fin, emissiveIntensity: 0.2, side: THREE.DoubleSide });
+      const finGeo = new THREE.BoxGeometry(0.28, 0.24, 0.03);
+      const finA = new THREE.Mesh(finGeo, finMat);
+      finA.position.x = -0.26;
+      const finB = new THREE.Mesh(finGeo, finMat);
+      finB.rotation.x = Math.PI / 2;
+      finB.position.x = -0.26;
+
+      const trail = new THREE.Mesh(
+        new THREE.ConeGeometry(0.11, 0.85, 8, 1, true),
+        new THREE.MeshBasicMaterial({ color: p.body, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+      );
+      trail.rotation.z = Math.PI / 2;
+      trail.position.x = -0.78;
+
+      g.add(shaft, tip, finA, finB, trail);
+      g.scale.setScalar(p.scale);
+      return g;
     };
+
+    spawnDartHook = (targetMob, kind, dur) => {
+      const start = new THREE.Vector3(-3.3, 1.35, 0);
+      const entry = targetMob && mobEntries.get(targetMob.id);
+      const end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.9, 0)) : new THREE.Vector3(3.6, 0.9, 0);
+      const mesh = createDartMesh(kind);
+      mesh.position.copy(start);
+      mesh.quaternion.copy(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), end.clone().sub(start).normalize()));
+      projContainer.add(mesh);
+      activeDarts.push({ mesh, start, end, t: 0, dur });
+    };
+
     throwTeemoRHook = (targetMob, dur) => {
       const mesh = teemoRTemplate ? skeletonClone(teemoRTemplate.scene) : new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), new THREE.MeshStandardMaterial({ color: 0x84cc16 }));
       if (teemoRTemplate) mesh.scale.setScalar(UNIT_SCALE.teemoR);
@@ -601,7 +645,6 @@
         group.position.set(m.isBoss ? 3.6 : (m.type === "siege" ? 4.6 : (m.type === "melee" ? 0.8 : 2.8)), 0, m.isBoss || m.type === "siege" ? 0 : ([-2.8, 0, 2.8][idx] ?? 0));
         group.rotation.y = MOB_FACE_Y; mobContainer.add(group);
 
-        // 독(도트) 상태 표시용 녹색 바닥 링
         const poisonRing = new THREE.Mesh(
           new THREE.TorusGeometry(m.isBoss ? 1.55 : 0.95, 0.08, 10, 28),
           new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.88 })
