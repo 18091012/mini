@@ -125,11 +125,12 @@
   <script>
     const TEEMO_URL = "/games/assets/models/티모.glb";
     const MINION_URL = "/games/assets/models/근접미니언_블루.glb";
+    const MINION_DEATH_URL = "/games/assets/models/근접미니언_블루_death.glb";
     const THREE_BASE = "https://cdn.jsdelivr.net/npm/three@0.169.0";
 
     const TEEMO_FACE_Y = Math.PI / 2;
-    // 미니언은 모델 자체 기준 정면이 반대일 때가 많으므로 Math.PI부터 테스트
     const MOB_FACE_Y = Math.PI;
+    const MOB_DEATH_EXTRA_Y = 0;
 
     const state = { gold: 0, wave: 1, cs: 0, lvAd: 1, lvAs: 1, lvCrit: 1, lvGold: 1 };
     let speedMul = 1, atkCd = 0, hitFlash = 0, shake = 0, wBuff = 0;
@@ -137,7 +138,7 @@
     const MAX_CD = { q: 4, w: 9, r: 14 };
     let mob = null, popups = [], darts = [];
     let teemoAttackHook = null, teemoSpeedHook = null, mobRespawnHook = null, mobDeathHook = null;
-    let mobDying = false, mobDeathTimer = 0;
+    let mobDying = false, mobDeathDuration = 0.75, mobDeathTimer = 0;
 
     const fmt = (n) => {
       n = Math.floor(Number(n) || 0);
@@ -175,10 +176,11 @@
       addPopup(prefix + (isCrit ? "!" : "") + fmt(dmg), forceCrit ? "#c084fc" : (isCrit ? "#facc15" : "#f8fafc"), isCrit || mult >= 2.5);
       if (mob.hp <= 0) {
         mobDying = true;
-        mobDeathTimer = 0.65;
         state.gold += mob.reward; state.cs += 1;
         addPopup(`+${fmt(mob.reward)}G`, "#fbbf24", true);
-        if (mobDeathHook) mobDeathHook();
+        const clipSec = mobDeathHook ? mobDeathHook() : 0;
+        mobDeathDuration = clipSec > 0.1 ? Math.min(2.0, clipSec) : 0.65;
+        mobDeathTimer = mobDeathDuration;
       }
     }
     function autoAttack(isClick = false) {
@@ -251,7 +253,7 @@
       fxCtx.fillStyle = "#22c55e"; fxCtx.beginPath(); fxCtx.arc(tx, ty, 28, 0, Math.PI * 2); fxCtx.fill();
       fxCtx.fillStyle = hitFlash > 0 ? "#ffffff" : "#3b82f6"; fxCtx.beginPath(); fxCtx.arc(mx, my, 28, 0, Math.PI * 2); fxCtx.fill();
       fxCtx.fillStyle = "#e2e8f0"; fxCtx.font = "700 12px sans-serif"; fxCtx.textAlign = "center";
-      fxCtx.fillText("티모(폴백)", tx, ty + 44); fxCtx.fillText("미니언(폴백)", mx, my + 44);
+      fxCtx.fillText("티모(폴백)", tx, ty + 44); fxCtx.fillText(mobDying ? "사망중" : "미니언(폴백)", mx, my + 44);
     }
     function loop(now) {
       const rawDt = Math.min(0.05, (now - prev) / 1000); prev = now; const dt = rawDt * speedMul;
@@ -335,18 +337,18 @@
       const teemoPivot = new THREE.Group(); teemoPivot.rotation.y = TEEMO_FACE_Y; teemoGroup.add(teemoPivot);
 
       const mobGroup = new THREE.Group(); mobGroup.position.set(3.1, 0, 0); mobGroup.rotation.y = MOB_FACE_Y; scene.add(mobGroup);
-      const mobHolder = new THREE.Group(); mobGroup.add(mobHolder);
+      const mobAliveSlot = new THREE.Group(); mobGroup.add(mobAliveSlot);
+      const mobDeathSlot = new THREE.Group(); mobDeathSlot.rotation.y = MOB_DEATH_EXTRA_Y; mobDeathSlot.visible = false; mobGroup.add(mobDeathSlot);
 
       let teemoMixer = null, teemoAtk = null;
-      let mobMixer = null, mobDeathAction = null, mobTpl = null, mobBaseScale = 1;
+      let mobMixer = null, mobTpl = null;
+      let mobDeathMixer = null, mobDeathTpl = null, mobDeathHasClip = false;
 
       const normalizeRoot = (root, h) => {
         const box = new THREE.Box3().setFromObject(root), s = new THREE.Vector3(); box.getSize(s);
-        const scale = h / Math.max(s.x, s.y, s.z, 0.001);
-        root.scale.setScalar(scale);
+        root.scale.setScalar(h / Math.max(s.x, s.y, s.z, 0.001));
         box.setFromObject(root); const c = new THREE.Vector3(); box.getCenter(c);
         root.position.set(-c.x, -box.min.y, -c.z);
-        return scale;
       };
 
       const stripQuaternionTracks = (clip) => {
@@ -356,8 +358,8 @@
       };
 
       const loader = new GLTFLoader();
-      const status = { teemo: "대기", mob: "대기", mobAnims: "" };
-      const syncLog = () => setLog(`3D 활성 · 티모:${status.teemo} / 미니언:${status.mob}${status.mobAnims ? ` [${status.mobAnims}]` : ""}`);
+      const status = { teemo: "대기", mob: "대기", death: "대기" };
+      const syncLog = () => setLog(`3D 활성 · 티모:${status.teemo} / 미니언:${status.mob} / 사망:${status.death}`);
 
       loader.load(encodeURI(TEEMO_URL), (gltf) => {
         teemoPivot.clear();
@@ -375,41 +377,49 @@
       }, undefined, (err) => { status.teemo = `ERR(${err?.message || "404"})`; syncLog(); });
 
       const mountMob = () => {
-        mobHolder.clear();
-        mobHolder.rotation.set(0, 0, 0);
-        mobHolder.scale.setScalar(1);
+        mobAliveSlot.clear();
+        mobDeathSlot.visible = false;
+        mobAliveSlot.visible = true;
         mobMixer = null;
-        mobDeathAction = null;
         if (!mobTpl) return;
         const clone = mobTpl.scene.clone(true);
-        mobBaseScale = normalizeRoot(clone, 2.2);
-        mobHolder.add(clone);
+        normalizeRoot(clone, 2.2);
+        mobAliveSlot.add(clone);
         if (mobTpl.animations?.length) {
-          const names = mobTpl.animations.map((a) => a.name || "(unnamed)");
-          status.mobAnims = names.join(",");
-          console.log("[MINION ANIMATIONS]", names);
+          const cleanIdle = stripQuaternionTracks(mobTpl.animations[0]);
           mobMixer = new THREE.AnimationMixer(clone);
-          const idleClip = mobTpl.animations.find((a) => /idle|run|walk/i.test(a.name)) || mobTpl.animations[0];
-          const cleanIdle = stripQuaternionTracks(idleClip);
           mobMixer.clipAction(cleanIdle).play();
-
-          const deathClip = mobTpl.animations.find((a) => /death|die/i.test(a.name));
-          if (deathClip) {
-            mobDeathAction = mobMixer.clipAction(deathClip);
-            mobDeathAction.setLoop(THREE.LoopOnce);
-            mobDeathAction.clampWhenFinished = true;
-          }
         }
-        syncLog();
       };
       mobRespawnHook = mountMob;
 
       mobDeathHook = () => {
-        if (mobDeathAction) {
-          mobMixer.stopAllAction();
-          mobDeathAction.reset();
-          mobDeathAction.play();
+        mobAliveSlot.visible = false;
+        mobDeathSlot.clear();
+        mobDeathSlot.rotation.set(0, MOB_DEATH_EXTRA_Y, 0);
+        mobDeathSlot.scale.setScalar(1);
+        mobDeathSlot.visible = true;
+        mobDeathMixer = null;
+        mobDeathHasClip = false;
+
+        const source = mobDeathTpl || mobTpl;
+        if (!source) return 0.65;
+        const clone = source.scene.clone(true);
+        normalizeRoot(clone, 2.2);
+        mobDeathSlot.add(clone);
+
+        if (source.animations?.length) {
+          const clip = source.animations.find((a) => /death|die/i.test(a.name)) || source.animations[0];
+          mobDeathMixer = new THREE.AnimationMixer(clone);
+          const action = mobDeathMixer.clipAction(clip);
+          action.setLoop(THREE.LoopOnce);
+          action.clampWhenFinished = true;
+          action.reset();
+          action.play();
+          mobDeathHasClip = true;
+          return clip.duration || 0.75;
         }
+        return 0.65;
       };
 
       teemoSpeedHook = (attacksPerSec) => {
@@ -423,8 +433,13 @@
         if (isSkill) teemoAtk.timeScale = Math.max(teemoAtk.timeScale, 1.8);
       };
 
-      loader.load(encodeURI(MINION_URL), (gltf) => { mobTpl = gltf; mountMob(); status.mob = "OK"; syncLog(); },
-        undefined, (err) => { status.mob = `ERR(${err?.message || "404"})`; syncLog(); });
+      loader.load(encodeURI(MINION_URL), (gltf) => {
+        mobTpl = gltf; mountMob(); status.mob = "OK"; syncLog();
+      }, undefined, (err) => { status.mob = `ERR(${err?.message || "404"})`; syncLog(); });
+
+      loader.load(encodeURI(MINION_DEATH_URL), (gltf) => {
+        mobDeathTpl = gltf; status.death = "OK"; syncLog();
+      }, undefined, (err) => { status.death = `ERR(${err?.message || "404"})`; syncLog(); });
 
       const resize = () => {
         const r = host.getBoundingClientRect(), w = Math.max(300, r.width), h = Math.max(200, r.height);
@@ -440,13 +455,13 @@
         p = now;
 
         if (teemoMixer) teemoMixer.update(dt);
-        if (mobMixer) mobMixer.update(dt);
+        if (mobMixer && !mobDying) mobMixer.update(dt);
+        if (mobDeathMixer && mobDying) mobDeathMixer.update(dt);
 
-        // death 클립이 없는 미니언용 쓰러짐/축소 폴백
-        if (mobDying && !mobDeathAction) {
-          const progress = Math.min(1, Math.max(0, 1 - mobDeathTimer / 0.65));
-          mobHolder.rotation.z = progress * (Math.PI / 2);
-          mobHolder.scale.setScalar(Math.max(0.05, 1 - progress * 0.85));
+        if (mobDying && !mobDeathHasClip) {
+          const progress = Math.min(1, Math.max(0, 1 - mobDeathTimer / Math.max(0.05, mobDeathDuration)));
+          mobDeathSlot.rotation.z = progress * (Math.PI / 2);
+          mobDeathSlot.scale.setScalar(Math.max(0.05, 1 - progress * 0.85));
         }
 
         camera.position.x = shake > 0 ? (Math.random() - 0.5) * 0.3 : 0;
