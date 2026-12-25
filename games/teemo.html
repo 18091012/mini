@@ -25,6 +25,7 @@
       --border: #2e2e36;
       --gold: #fbbf24;
       --blue: #38bdf8;
+      --stat-green: #4ade80;
     }
 
     * {
@@ -202,7 +203,6 @@
     .skill-btn .cd { color: #e2e8f0; font-weight: 800; font-size: 9.5px; }
     .skill-btn.ready { border-color: var(--blue); }
 
-    /* E스킬 활성화 시계방향 회전 이펙트 */
     .skill-btn.toggle-on {
       border-color: var(--gold);
       box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.85), 0 0 14px rgba(245, 158, 11, 0.55);
@@ -260,21 +260,21 @@
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 10px;
+      padding: 9px;
       display: flex;
-      gap: 10px;
+      gap: 8px;
       align-items: center;
       height: 100%;
     }
 
     .stat-icon {
-      width: 42px;
-      height: 42px;
+      width: 40px;
+      height: 40px;
       border-radius: 8px;
       border: 1px solid #3f3f4a;
       background: #121216;
       color: var(--gold);
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 900;
       display: flex;
       align-items: center;
@@ -283,8 +283,8 @@
     }
 
     .skill-card img {
-      width: 42px;
-      height: 42px;
+      width: 40px;
+      height: 40px;
       border-radius: 8px;
       object-fit: cover;
       border: 1px solid var(--border);
@@ -299,34 +299,32 @@
       justify-content: space-between;
       align-items: center;
       gap: 4px;
+      white-space: nowrap;
     }
 
-    .lv-tag, .skill-lv-tag { color: var(--blue); font-size: 11px; font-weight: 800; }
+    .lv-tag, .skill-lv-tag { color: var(--blue); font-size: 10.5px; font-weight: 800; }
 
-    .card-desc { font-size: 13.5px; font-weight: 900; margin-top: 3px; line-height: 1.25; }
-    .c-ad { color: #fb7185; }
-    .c-as { color: #38bdf8; }
-    .c-cdmg { color: #f97316; }
-    .c-crit { color: #facc15; }
-    .c-cdr { color: #c084fc; }
-    .c-gold { color: #4ade80; }
-
-    .skill-desc { font-size: 12.5px; font-weight: 800; margin-top: 3px; line-height: 1.25; }
-    .sk-q { color: #38bdf8; }
-    .sk-w { color: #facc15; }
-    .sk-e { color: #4ade80; }
-    .sk-r { color: #fb7185; }
+    .card-desc, .skill-desc {
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--stat-green);
+      margin-top: 3px;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
 
     .card-up-btn, .skill-lv-btn {
       background: #1f3350;
       color: var(--gold);
       border: 1px solid #38557d;
       border-radius: 8px;
-      padding: 7px 9px;
+      padding: 7px 8px;
       font-size: 11px;
       font-weight: 900;
       cursor: pointer;
-      min-width: 64px;
+      min-width: 62px;
       flex-shrink: 0;
     }
 
@@ -428,21 +426,21 @@
 
         <div class="tab-pane active" id="pane-stat">
           <div class="upg-grid">
-            <div class="stat-card"><div class="stat-icon">AD</div><div class="card-info"><div class="card-title"><span>공격력</span><span class="lv-tag" id="lv-ad">Lv.1</span></div><div class="card-desc c-ad" id="val-ad">AD 10</div></div><button class="card-up-btn" id="upg-ad" type="button">25 G</button></div>
-            <div class="stat-card"><div class="stat-icon">AS</div><div class="card-info"><div class="card-title"><span>공격속도</span><span class="lv-tag" id="lv-as">Lv.1</span></div><div class="card-desc c-as" id="val-as">AS 1.00</div></div><button class="card-up-btn" id="upg-as" type="button">35 G</button></div>
-            <div class="stat-card"><div class="stat-icon">CDMG</div><div class="card-info"><div class="card-title"><span>치명공격력</span><span class="lv-tag" id="lv-cdmg">Lv.1</span></div><div class="card-desc c-cdmg" id="val-cdmg">200%</div></div><button class="card-up-btn" id="upg-cdmg" type="button">55 G</button></div>
-            <div class="stat-card"><div class="stat-icon">CRIT</div><div class="card-info"><div class="card-title"><span>치명률</span><span class="lv-tag" id="lv-crit">Lv.1</span></div><div class="card-desc c-crit" id="val-crit">10%</div></div><button class="card-up-btn" id="upg-crit" type="button">50 G</button></div>
-            <div class="stat-card"><div class="stat-icon">CDR</div><div class="card-info"><div class="card-title"><span>스킬쿨감</span><span class="lv-tag" id="lv-cdr">Lv.0</span></div><div class="card-desc c-cdr" id="val-cdr">0%</div></div><button class="card-up-btn" id="upg-cdr" type="button">60 G</button></div>
-            <div class="stat-card"><div class="stat-icon">GOLD</div><div class="card-info"><div class="card-title"><span>골드수급</span><span class="lv-tag" id="lv-gold">Lv.1</span></div><div class="card-desc c-gold" id="val-gold">100%</div></div><button class="card-up-btn" id="upg-gold" type="button">45 G</button></div>
+            <div class="stat-card"><div class="stat-icon">AD</div><div class="card-info"><div class="card-title"><span>공격력</span><span class="lv-tag" id="lv-ad">Lv.1</span></div><div class="card-desc" id="val-ad">AD 10</div></div><button class="card-up-btn" id="upg-ad" type="button">25 G</button></div>
+            <div class="stat-card"><div class="stat-icon">AS</div><div class="card-info"><div class="card-title"><span>공격속도</span><span class="lv-tag" id="lv-as">Lv.1</span></div><div class="card-desc" id="val-as">AS 1.00</div></div><button class="card-up-btn" id="upg-as" type="button">35 G</button></div>
+            <div class="stat-card"><div class="stat-icon">CDMG</div><div class="card-info"><div class="card-title"><span>치명공격력</span><span class="lv-tag" id="lv-cdmg">Lv.0</span></div><div class="card-desc" id="val-cdmg">200%</div></div><button class="card-up-btn" id="upg-cdmg" type="button">55 G</button></div>
+            <div class="stat-card"><div class="stat-icon">CRIT</div><div class="card-info"><div class="card-title"><span>치명률</span><span class="lv-tag" id="lv-crit">Lv.0</span></div><div class="card-desc" id="val-crit">0%</div></div><button class="card-up-btn" id="upg-crit" type="button">50 G</button></div>
+            <div class="stat-card"><div class="stat-icon">CDR</div><div class="card-info"><div class="card-title"><span>스킬쿨감</span><span class="lv-tag" id="lv-cdr">Lv.0</span></div><div class="card-desc" id="val-cdr">0%</div></div><button class="card-up-btn" id="upg-cdr" type="button">60 G</button></div>
+            <div class="stat-card"><div class="stat-icon">GOLD</div><div class="card-info"><div class="card-title"><span>골드수급</span><span class="lv-tag" id="lv-gold">Lv.1</span></div><div class="card-desc" id="val-gold">100%</div></div><button class="card-up-btn" id="upg-gold" type="button">45 G</button></div>
           </div>
         </div>
 
         <div class="tab-pane" id="pane-skill">
           <div class="skill-list">
-            <div class="skill-card"><img src="/games/assets/skills/TeemoQ.png" alt="Q" onerror="this.style.display='none'" /><div class="skill-info"><div class="skill-title"><span>Q</span><span class="skill-lv-tag" id="sk-lv-q">Lv.0/5</span></div><div class="skill-desc sk-q">추가 대미지</div></div><button class="skill-lv-btn" id="sk-up-q" type="button">강화</button></div>
-            <div class="skill-card"><img src="/games/assets/skills/TeemoW.png" alt="W" onerror="this.style.display='none'" /><div class="skill-info"><div class="skill-title"><span>W</span><span class="skill-lv-tag" id="sk-lv-w">Lv.0/5</span></div><div class="skill-desc sk-w">추가 공격속도</div></div><button class="skill-lv-btn" id="sk-up-w" type="button">강화</button></div>
-            <div class="skill-card"><img src="/games/assets/skills/TeemoE.png" alt="E" onerror="this.style.display='none'" /><div class="skill-info"><div class="skill-title"><span>E</span><span class="skill-lv-tag" id="sk-lv-e">Lv.0/5</span></div><div class="skill-desc sk-e">도트 대미지</div></div><button class="skill-lv-btn" id="sk-up-e" type="button">강화</button></div>
-            <div class="skill-card"><img src="/games/assets/skills/TeemoR.png" alt="R" onerror="this.style.display='none'" /><div class="skill-info"><div class="skill-title"><span>R</span><span class="skill-lv-tag" id="sk-lv-r">Lv.0/3</span></div><div class="skill-desc sk-r">광역 대미지</div></div><button class="skill-lv-btn" id="sk-up-r" type="button">강화</button></div>
+            <div class="skill-card"><img src="/games/assets/skills/TeemoQ.png" alt="Q" onerror="this.style.display='none'" /><div class="skill-info"><div class="skill-title"><span>Q</span><span class="skill-lv-tag" id="sk-lv-q">Lv.0/5</span></div><div class="skill-desc">추가 대미지</div></div><button class="skill-lv-btn" id="sk-up-q" type="button">강화</button></div>
+            <div class="skill-card"><img src="/games/assets/skills/TeemoW.png" alt="W" onerror="this.style.display='none'" /><div class="skill-info"><div class="skill-title"><span>W</span><span class="skill-lv-tag" id="sk-lv-w">Lv.0/5</span></div><div class="skill-desc">추가 공격속도</div></div><button class="skill-lv-btn" id="sk-up-w" type="button">강화</button></div>
+            <div class="skill-card"><img src="/games/assets/skills/TeemoE.png" alt="E" onerror="this.style.display='none'" /><div class="skill-info"><div class="skill-title"><span>E</span><span class="skill-lv-tag" id="sk-lv-e">Lv.0/5</span></div><div class="skill-desc">도트 대미지</div></div><button class="skill-lv-btn" id="sk-up-e" type="button">강화</button></div>
+            <div class="skill-card"><img src="/games/assets/skills/TeemoR.png" alt="R" onerror="this.style.display='none'" /><div class="skill-info"><div class="skill-title"><span>R</span><span class="skill-lv-tag" id="sk-lv-r">Lv.0/3</span></div><div class="skill-desc">광역 대미지</div></div><button class="skill-lv-btn" id="sk-up-r" type="button">강화</button></div>
           </div>
         </div>
 
