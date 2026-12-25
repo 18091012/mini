@@ -6,13 +6,8 @@
   <title>티모키우기</title>
   <style>
     :root {
-      --bg: #070b12;
-      --panel: #101723;
-      --border: #233349;
-      --text: #e6eef8;
-      --muted: #8ea3bf;
-      --gold: #f59e0b;
-      --blue: #38bdf8;
+      --bg: #070b12; --panel: #101723; --border: #233349;
+      --text: #e6eef8; --muted: #8ea3bf; --gold: #f59e0b; --blue: #38bdf8;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
     body {
@@ -33,23 +28,17 @@
       border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
     button.chip.active { background: var(--gold); color: #090d14; border-color: var(--gold); }
-
     .hud { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
     .hud-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 8px; text-align: center; }
     .hud-label { font-size: 10px; color: var(--muted); }
     .hud-val { font-size: 14px; font-weight: 900; margin-top: 2px; }
-    .c-gold { color: #fbbf24; }
-    .c-wave { color: #38bdf8; }
-    .c-dps { color: #34d399; }
-    .c-cs { color: #c084fc; }
-
+    .c-gold { color: #fbbf24; } .c-wave { color: #38bdf8; } .c-dps { color: #34d399; } .c-cs { color: #c084fc; }
     .arena {
       position: relative; width: 100%; height: 350px; background: #060a11;
       border: 2px solid #293c56; border-radius: 16px; overflow: hidden; cursor: pointer;
     }
     #webgl-host { position: absolute; inset: 0; }
     #fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
-
     .target-bar {
       position: absolute; top: 10px; left: 12px; right: 12px; z-index: 3; pointer-events: none;
       display: flex; flex-direction: column; gap: 4px;
@@ -57,7 +46,6 @@
     .target-meta { display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; text-shadow: 0 2px 4px #000; }
     .hp-track { height: 11px; background: rgba(0,0,0,0.72); border: 1px solid rgba(255,255,255,0.2); border-radius: 999px; overflow: hidden; }
     .hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #2563eb, #38bdf8); transition: width 0.07s linear; }
-
     .skills { position: absolute; left: 12px; bottom: 10px; z-index: 4; display: flex; gap: 8px; }
     .skill-btn {
       width: 54px; height: 54px; border-radius: 12px; border: 2px solid #475569;
@@ -68,7 +56,6 @@
     .skill-btn span.cd { font-size: 10px; color: #cbd5e1; }
     .skill-btn.ready { border-color: #38bdf8; box-shadow: 0 0 12px rgba(56,189,248,0.35); }
     .skill-btn:disabled { opacity: 0.65; cursor: default; }
-
     .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
     .upg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .upg-btn {
@@ -79,7 +66,7 @@
     .upg-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 800; }
     .upg-lv { color: var(--blue); font-size: 11px; }
     .upg-cost { font-size: 12px; font-weight: 900; color: #fbbf24; }
-    .log { font-size: 11px; color: var(--muted); text-align: center; min-height: 16px; }
+    .log { font-size: 11px; color: var(--muted); text-align: center; min-height: 16px; word-break: break-all; }
   </style>
 </head>
 <body>
@@ -94,14 +81,12 @@
         <button class="chip" id="btn-reset">리셋</button>
       </div>
     </div>
-
     <div class="hud">
       <div class="hud-card"><div class="hud-label">골드</div><div class="hud-val c-gold" id="ui-gold">0</div></div>
       <div class="hud-card"><div class="hud-label">웨이브</div><div class="hud-val c-wave" id="ui-wave">1</div></div>
       <div class="hud-card"><div class="hud-label">DPS</div><div class="hud-val c-dps" id="ui-dps">0</div></div>
       <div class="hud-card"><div class="hud-label">처치</div><div class="hud-val c-cs" id="ui-cs">0</div></div>
     </div>
-
     <div class="arena" id="arena" title="클릭/터치로 평타">
       <div id="webgl-host"></div>
       <canvas id="fx-canvas"></canvas>
@@ -118,46 +103,25 @@
         <button class="skill-btn ready" id="sk-r"><span class="key">R</span><span class="cd" id="cd-r">READY</span></button>
       </div>
     </div>
-
     <div class="panel">
       <div class="upg-grid">
-        <button class="upg-btn" id="upg-ad">
-          <div class="upg-top"><span>공격력 (AD)</span><span class="upg-lv" id="lv-ad">Lv.1</span></div>
-          <div class="upg-cost" id="cost-ad">20 G</div>
-        </button>
-        <button class="upg-btn" id="upg-as">
-          <div class="upg-top"><span>공격속도 (AS)</span><span class="upg-lv" id="lv-as">Lv.1</span></div>
-          <div class="upg-cost" id="cost-as">30 G</div>
-        </button>
-        <button class="upg-btn" id="upg-crit">
-          <div class="upg-top"><span>치명타 (CRIT)</span><span class="upg-lv" id="lv-crit">Lv.1</span></div>
-          <div class="upg-cost" id="cost-crit">45 G</div>
-        </button>
-        <button class="upg-btn" id="upg-gold">
-          <div class="upg-top"><span>골드 수급</span><span class="upg-lv" id="lv-gold">Lv.1</span></div>
-          <div class="upg-cost" id="cost-gold">40 G</div>
-        </button>
+        <button class="upg-btn" id="upg-ad"><div class="upg-top"><span>공격력 (AD)</span><span class="upg-lv" id="lv-ad">Lv.1</span></div><div class="upg-cost" id="cost-ad">20 G</div></button>
+        <button class="upg-btn" id="upg-as"><div class="upg-top"><span>공격속도 (AS)</span><span class="upg-lv" id="lv-as">Lv.1</span></div><div class="upg-cost" id="cost-as">30 G</div></button>
+        <button class="upg-btn" id="upg-crit"><div class="upg-top"><span>치명타 (CRIT)</span><span class="upg-lv" id="lv-crit">Lv.1</span></div><div class="upg-cost" id="cost-crit">45 G</div></button>
+        <button class="upg-btn" id="upg-gold"><div class="upg-top"><span>골드 수급</span><span class="upg-lv" id="lv-gold">Lv.1</span></div><div class="upg-cost" id="cost-gold">40 G</div></button>
       </div>
-      <div class="log" id="ui-log">화면 클릭 또는 Q/W/R로 테스트하세요.</div>
+      <div class="log" id="ui-log">초기화 중...</div>
     </div>
   </div>
 
-  <script type="module">
-    import * as THREE from "https://unpkg.com/three@0.169.0/build/three.module.js";
-    import { GLTFLoader } from "https://unpkg.com/three@0.169.0/examples/jsm/loaders/GLTFLoader.js";
-
+  <script>
     const TEEMO_URL = "/games/assets/models/티모.glb";
     const MINION_URL = "/games/assets/models/근접미니언_블루.glb";
-
     const state = { gold: 0, wave: 1, cs: 0, lvAd: 1, lvAs: 1, lvCrit: 1, lvGold: 1 };
     let speedMul = 1, atkCd = 0, hitFlash = 0, shake = 0, wBuff = 0;
     let cd = { q: 0, w: 0, r: 0 };
     const MAX_CD = { q: 4, w: 9, r: 14 };
-    let mob = null, popups = [], darts = [];
-
-    let teemoMixer = null, teemoAttack = null, teemoFallback = null;
-    let mobMixer = null, mobFallback = null;
-    let mobTemplateGltf = null;
+    let mob = null, popups = [], darts = [], teemoAttackHook = null, mobRespawnHook = null;
 
     const fmt = (n) => {
       n = Math.floor(Number(n) || 0);
@@ -165,228 +129,51 @@
       if (n >= 1e4) return (n / 1e3).toFixed(1) + "K";
       return n.toLocaleString("ko-KR");
     };
-
+    const setLog = (m) => { document.getElementById("ui-log").textContent = m; };
     const getAd = () => Math.round(10 + (state.lvAd - 1) * 6 + (state.lvAd - 1) ** 2 * 1.1);
     const getAs = () => Math.min(4.5, 1.0 + (state.lvAs - 1) * 0.16);
     const getCrit = () => Math.min(75, 10 + (state.lvCrit - 1) * 4);
     const getGoldMult = () => (1 + (state.lvGold - 1) * 0.25) * (wBuff > 0 ? 1.5 : 1);
     const getDps = () => getAd() * getAs() * (1 + getCrit() / 100);
-
     const costAd = () => Math.floor(20 * 1.44 ** (state.lvAd - 1));
     const costAs = () => Math.floor(30 * 1.56 ** (state.lvAs - 1));
     const costCrit = () => Math.floor(45 * 1.62 ** (state.lvCrit - 1));
     const costGold = () => Math.floor(40 * 1.52 ** (state.lvGold - 1));
 
-    const host = document.getElementById("webgl-host");
-    const fxCanvas = document.getElementById("fx-canvas");
-    const fxCtx = fxCanvas.getContext("2d");
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = true;
-    host.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x091322, 0.032);
-
-    const camera = new THREE.PerspectiveCamera(35, 2, 0.1, 100);
-    camera.position.set(0, 5.8, 10.2);
-    camera.lookAt(0, 1.05, 0);
-
-    scene.add(new THREE.AmbientLight(0x93c5fd, 1.05));
-    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.8);
-    dirLight.position.set(6, 12, 7);
-    dirLight.castShadow = true;
-    scene.add(dirLight);
-
-    const ground = new THREE.Mesh(
-      new THREE.CylinderGeometry(11, 11, 0.4, 32),
-      new THREE.MeshStandardMaterial({ color: 0x132938, roughness: 0.85 })
-    );
-    ground.position.y = -0.2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-
-    function makeRing(color, radius) {
-      const m = new THREE.Mesh(
-        new THREE.RingGeometry(radius - 0.12, radius, 36),
-        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
-      );
-      m.rotation.x = -Math.PI / 2;
-      m.position.y = 0.04;
-      scene.add(m);
-      return m;
-    }
-    makeRing(0x38bdf8, 1.35);
-    makeRing(0x60a5fa, 1.35).position.x = 3.1;
-
-    const teemoGroup = new THREE.Group();
-    teemoGroup.position.set(-3.1, 0, 0);
-    scene.add(teemoGroup);
-
-    const teemoSlot = new THREE.Group();
-    teemoGroup.add(teemoSlot);
-
-    const mobGroup = new THREE.Group();
-    mobGroup.position.set(3.1, 0, 0);
-    scene.add(mobGroup);
-
-    const mobSlot = new THREE.Group();
-    mobGroup.add(mobSlot);
-
-    function setLog(msg) { document.getElementById("ui-log").textContent = msg; }
-
-    function normalizeModel(root, targetHeight) {
-      root.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
-        }
-      });
-      const box = new THREE.Box3().setFromObject(root);
-      const size = new THREE.Vector3();
-      box.getSize(size);
-      const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-      root.scale.setScalar(targetHeight / maxDim);
-
-      box.setFromObject(root);
-      const center = new THREE.Vector3();
-      box.getCenter(center);
-      root.position.x -= center.x;
-      root.position.z -= center.z;
-      root.position.y -= box.min.y;
-    }
-
-    function buildFallback(color) {
-      const m = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.45, 0.8, 6, 12),
-        new THREE.MeshStandardMaterial({ color })
-      );
-      m.position.y = 0.85;
-      return m;
-    }
-
-    const loader = new GLTFLoader();
-
-    loader.load(
-      encodeURI(TEEMO_URL),
-      (gltf) => {
-        while (teemoSlot.children.length) teemoSlot.remove(teemoSlot.children[0]);
-        normalizeModel(gltf.scene, 2.3);
-        teemoSlot.add(gltf.scene);
-        if (gltf.animations && gltf.animations.length) {
-          teemoMixer = new THREE.AnimationMixer(gltf.scene);
-          const clip = gltf.animations.find((a) => /attack/i.test(a.name)) || gltf.animations[0];
-          teemoAttack = teemoMixer.clipAction(clip);
-          teemoAttack.setLoop(THREE.LoopOnce);
-          teemoAttack.clampWhenFinished = true;
-        }
-        setLog("티모.glb 로드 완료");
-      },
-      undefined,
-      () => {
-        teemoFallback = buildFallback(0x22c55e);
-        teemoSlot.add(teemoFallback);
-        setLog("티모.glb 로드 실패 (임시 모델 표시 중)");
-      }
-    );
-
-    function mountMobModel() {
-      while (mobSlot.children.length) mobSlot.remove(mobSlot.children[0]);
-      mobMixer = null;
-      mobFallback = null;
-      if (mobTemplateGltf) {
-        const clone = mobTemplateGltf.scene.clone(true);
-        normalizeModel(clone, 2.2);
-        mobSlot.add(clone);
-        if (mobTemplateGltf.animations && mobTemplateGltf.animations.length) {
-          mobMixer = new THREE.AnimationMixer(clone);
-          const idle = mobMixer.clipAction(mobTemplateGltf.animations[0]);
-          idle.play();
-        }
-      } else {
-        mobFallback = buildFallback(0x3b82f6);
-        mobSlot.add(mobFallback);
-      }
-    }
-
-    loader.load(
-      encodeURI(MINION_URL),
-      (gltf) => {
-        mobTemplateGltf = gltf;
-        mountMobModel();
-      },
-      undefined,
-      () => {
-        mountMobModel();
-      }
-    );
-
-    function resize() {
-      const rect = host.getBoundingClientRect();
-      const w = Math.max(300, rect.width), h = Math.max(200, rect.height);
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      const dpr = window.devicePixelRatio || 1;
-      fxCanvas.width = w * dpr; fxCanvas.height = h * dpr;
-      fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    window.addEventListener("resize", resize);
-    resize();
-
     function spawnMob() {
       const maxHp = Math.round(25 * 1.28 ** (state.wave - 1));
-      const reward = Math.round((12 + state.wave * 3) * getGoldMult());
-      mob = { hp: maxHp, maxHp, reward };
-      mountMobModel();
+      mob = { hp: maxHp, maxHp, reward: Math.round((12 + state.wave * 3) * getGoldMult()) };
+      if (mobRespawnHook) mobRespawnHook();
     }
-
     function addPopup(text, color, big = false) {
-      const rect = fxCanvas.getBoundingClientRect();
-      popups.push({ x: rect.width * 0.66 + (Math.random() - 0.5) * 36, y: rect.height * 0.36, text, color, big, life: 0.72 });
+      const r = document.getElementById("fx-canvas").getBoundingClientRect();
+      popups.push({ x: (r.width || 600) * 0.66 + (Math.random() - 0.5) * 36, y: (r.height || 350) * 0.36, text, color, big, life: 0.72 });
     }
-
     function dealDamage(mult, prefix = "", forceCrit = false) {
       if (!mob) return;
       const isCrit = forceCrit || Math.random() * 100 < getCrit();
       const dmg = Math.max(1, Math.round(getAd() * mult * (isCrit ? 2 : 1)));
-      mob.hp -= dmg;
-      hitFlash = 0.12;
-      shake = isCrit || mult >= 2.5 ? 0.14 : 0.05;
+      mob.hp -= dmg; hitFlash = 0.12; shake = isCrit || mult >= 2.5 ? 0.14 : 0.05;
       addPopup(prefix + (isCrit ? "!" : "") + fmt(dmg), forceCrit ? "#c084fc" : (isCrit ? "#facc15" : "#f8fafc"), isCrit || mult >= 2.5);
       if (mob.hp <= 0) {
-        state.gold += mob.reward;
-        state.cs += 1;
+        state.gold += mob.reward; state.cs += 1;
         addPopup(`+${fmt(mob.reward)}G`, "#fbbf24", true);
         if (state.cs % 5 === 0) state.wave += 1;
         spawnMob();
       }
     }
-
     function autoAttack(isClick = false) {
-      if (teemoAttack) { teemoAttack.reset(); teemoAttack.play(); }
+      if (teemoAttackHook) teemoAttackHook();
       darts.push({ t: 0, dur: 0.16, color: "#a3e635" });
       dealDamage(isClick ? 1.2 : 1.0, isClick ? "평타 " : "");
     }
-
     function castSkill(key) {
       if (cd[key] > 0 || !mob) return;
       cd[key] = MAX_CD[key];
-      if (key === "q") {
-        if (teemoAttack) { teemoAttack.reset(); teemoAttack.play(); }
-        darts.push({ t: 0, dur: 0.16, color: "#38bdf8" });
-        dealDamage(2.4, "Q ");
-        setLog("실명 다트(Q) 적중");
-      } else if (key === "w") {
-        wBuff = 6;
-        setLog("신속한 이동(W) 발동 · 골드 +50%");
-      } else if (key === "r") {
-        dealDamage(5.2, "R ", true);
-        setLog("유독성 함정(R) 폭발");
-      }
+      if (key === "q") { if (teemoAttackHook) teemoAttackHook(); darts.push({ t: 0, dur: 0.16, color: "#38bdf8" }); dealDamage(2.4, "Q "); setLog("실명 다트(Q) 적중"); }
+      else if (key === "w") { wBuff = 6; setLog("신속한 이동(W) 발동 · 골드 +50%"); }
+      else if (key === "r") { dealDamage(5.2, "R ", true); setLog("유독성 함정(R) 폭발"); }
     }
-
     function updateUI() {
       document.getElementById("ui-gold").textContent = fmt(state.gold);
       document.getElementById("ui-wave").textContent = state.wave;
@@ -415,70 +202,125 @@
     document.getElementById("sk-w").addEventListener("click", () => castSkill("w"));
     document.getElementById("sk-r").addEventListener("click", () => castSkill("r"));
     window.addEventListener("keydown", (e) => { const k = e.key.toLowerCase(); if ("qwr".includes(k)) castSkill(k); });
-
     document.getElementById("upg-ad").addEventListener("click", () => { if (state.gold >= costAd()) { state.gold -= costAd(); state.lvAd += 1; updateUI(); } });
     document.getElementById("upg-as").addEventListener("click", () => { if (getAs() < 4.5 && state.gold >= costAs()) { state.gold -= costAs(); state.lvAs += 1; updateUI(); } });
     document.getElementById("upg-crit").addEventListener("click", () => { if (getCrit() < 75 && state.gold >= costCrit()) { state.gold -= costCrit(); state.lvCrit += 1; updateUI(); } });
     document.getElementById("upg-gold").addEventListener("click", () => { if (state.gold >= costGold()) { state.gold -= costGold(); state.lvGold += 1; updateUI(); } });
+    document.getElementById("btn-speed").addEventListener("click", (e) => { speedMul = speedMul === 1 ? 2 : 1; e.currentTarget.textContent = `${speedMul}x`; e.currentTarget.classList.toggle("active", speedMul === 2); });
+    document.getElementById("btn-reset").addEventListener("click", () => { Object.assign(state, { gold: 0, wave: 1, cs: 0, lvAd: 1, lvAs: 1, lvCrit: 1, lvGold: 1 }); spawnMob(); updateUI(); });
 
-    document.getElementById("btn-speed").addEventListener("click", (e) => {
-      speedMul = speedMul === 1 ? 2 : 1;
-      e.currentTarget.textContent = `${speedMul}x`;
-      e.currentTarget.classList.toggle("active", speedMul === 2);
-    });
-    document.getElementById("btn-reset").addEventListener("click", () => {
-      state.gold = 0; state.wave = 1; state.cs = 0; state.lvAd = 1; state.lvAs = 1; state.lvCrit = 1; state.lvGold = 1;
-      spawnMob(); updateUI();
-    });
+    spawnMob(); updateUI();
 
-    spawnMob();
-    updateUI();
-
-    let prev = performance.now();
+    let prev = performance.now(), use2dFallback = true;
+    const fxCanvas = document.getElementById("fx-canvas"), fxCtx = fxCanvas.getContext("2d");
+    function draw2dScene(rect, now) {
+      fxCtx.fillStyle = "#081221"; fxCtx.fillRect(0, 0, rect.width, rect.height);
+      fxCtx.fillStyle = "#122838"; fxCtx.fillRect(0, rect.height * 0.72, rect.width, rect.height * 0.28);
+      const tx = rect.width * 0.29, ty = rect.height * 0.63 + Math.sin(now * 0.004) * 5;
+      const mx = rect.width * 0.70, my = rect.height * 0.63 + Math.cos(now * 0.004) * 5;
+      fxCtx.fillStyle = "#22c55e"; fxCtx.beginPath(); fxCtx.arc(tx, ty, 28, 0, Math.PI * 2); fxCtx.fill();
+      fxCtx.fillStyle = hitFlash > 0 ? "#ffffff" : "#3b82f6"; fxCtx.beginPath(); fxCtx.arc(mx, my, 28, 0, Math.PI * 2); fxCtx.fill();
+      fxCtx.fillStyle = "#e2e8f0"; fxCtx.font = "700 12px sans-serif"; fxCtx.textAlign = "center";
+      fxCtx.fillText("티모(폴백)", tx, ty + 44); fxCtx.fillText("미니언(폴백)", mx, my + 44);
+    }
     function loop(now) {
-      const rawDt = Math.min(0.05, (now - prev) / 1000); prev = now;
-      const dt = rawDt * speedMul;
-
-      if (teemoMixer) teemoMixer.update(dt);
-      if (mobMixer) mobMixer.update(dt);
-      if (hitFlash > 0) hitFlash -= rawDt;
-      if (shake > 0) shake -= rawDt;
-      if (wBuff > 0) wBuff -= dt;
+      const rawDt = Math.min(0.05, (now - prev) / 1000); prev = now; const dt = rawDt * speedMul;
+      if (hitFlash > 0) hitFlash -= rawDt; if (shake > 0) shake -= rawDt; if (wBuff > 0) wBuff -= dt;
       for (const k of ["q", "w", "r"]) if (cd[k] > 0) cd[k] = Math.max(0, cd[k] - dt);
+      atkCd -= dt; if (atkCd <= 0) { autoAttack(false); atkCd = 1 / getAs(); }
 
-      atkCd -= dt;
-      if (atkCd <= 0) { autoAttack(false); atkCd = 1 / getAs(); }
+      const dpr = window.devicePixelRatio || 1, rect = fxCanvas.getBoundingClientRect();
+      const w = Math.max(300, rect.width || 600), h = Math.max(200, rect.height || 350);
+      if (fxCanvas.width !== Math.floor(w * dpr) || fxCanvas.height !== Math.floor(h * dpr)) {
+        fxCanvas.width = Math.floor(w * dpr); fxCanvas.height = Math.floor(h * dpr);
+      }
+      fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      fxCtx.clearRect(0, 0, w, h);
+      if (use2dFallback) draw2dScene({ width: w, height: h }, now);
 
-      if (mobFallback) mobFallback.rotation.y += rawDt * 0.8;
-      if (teemoFallback) teemoFallback.rotation.y = Math.sin(now * 0.003) * 0.25;
-      camera.position.x = shake > 0 ? (Math.random() - 0.5) * 0.3 : 0;
-
-      renderer.render(scene, camera);
-
-      const rect = fxCanvas.getBoundingClientRect();
-      fxCtx.clearRect(0, 0, rect.width, rect.height);
       for (let i = darts.length - 1; i >= 0; i--) {
-        const d = darts[i]; d.t += rawDt;
-        const k = Math.min(1, d.t / d.dur);
-        const x = rect.width * (0.29 + 0.42 * k), y = rect.height * 0.58;
-        fxCtx.fillStyle = d.color; fxCtx.beginPath(); fxCtx.arc(x, y, 6, 0, Math.PI * 2); fxCtx.fill();
+        const d = darts[i]; d.t += rawDt; const k = Math.min(1, d.t / d.dur);
+        fxCtx.fillStyle = d.color; fxCtx.beginPath(); fxCtx.arc(w * (0.29 + 0.41 * k), h * 0.61, 6, 0, Math.PI * 2); fxCtx.fill();
         if (k >= 1) darts.splice(i, 1);
       }
       for (let i = popups.length - 1; i >= 0; i--) {
-        const pop = popups[i]; pop.y -= 40 * rawDt; pop.life -= rawDt;
-        fxCtx.globalAlpha = Math.max(0, pop.life / 0.72);
-        fxCtx.font = pop.big ? "900 22px sans-serif" : "900 16px sans-serif";
-        fxCtx.textAlign = "center";
-        fxCtx.fillStyle = "#000"; fxCtx.fillText(pop.text, pop.x + 2, pop.y + 2);
-        fxCtx.fillStyle = pop.color; fxCtx.fillText(pop.text, pop.x, pop.y);
-        fxCtx.globalAlpha = 1;
-        if (pop.life <= 0) popups.splice(i, 1);
+        const p = popups[i]; p.y -= 40 * rawDt; p.life -= rawDt;
+        fxCtx.globalAlpha = Math.max(0, p.life / 0.72);
+        fxCtx.font = p.big ? "900 22px sans-serif" : "900 16px sans-serif";
+        fxCtx.textAlign = "center"; fxCtx.fillStyle = "#000"; fxCtx.fillText(p.text, p.x + 2, p.y + 2);
+        fxCtx.fillStyle = p.color; fxCtx.fillText(p.text, p.x, p.y); fxCtx.globalAlpha = 1;
+        if (p.life <= 0) popups.splice(i, 1);
       }
-
-      updateUI();
-      requestAnimationFrame(loop);
+      updateUI(); requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
+
+    window.__initTeemo3D = async () => {
+      const THREE = await import("https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js");
+      const { GLTFLoader } = await import("https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js");
+      const host = document.getElementById("webgl-host");
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      host.appendChild(renderer.domElement);
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(35, 2, 0.1, 100);
+      camera.position.set(0, 5.8, 10.2); camera.lookAt(0, 1.05, 0);
+      scene.add(new THREE.AmbientLight(0x93c5fd, 1.1));
+      const dir = new THREE.DirectionalLight(0xfffbeb, 1.8); dir.position.set(6, 12, 7); scene.add(dir);
+      const ground = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 0.4, 32), new THREE.MeshStandardMaterial({ color: 0x132938 }));
+      ground.position.y = -0.2; scene.add(ground);
+      const teemoGroup = new THREE.Group(); teemoGroup.position.set(-3.1, 0, 0); scene.add(teemoGroup);
+      const mobGroup = new THREE.Group(); mobGroup.position.set(3.1, 0, 0); scene.add(mobGroup);
+      let teemoMixer = null, teemoAtk = null, mobMixer = null, mobTpl = null;
+
+      const norm = (root, h) => {
+        const box = new THREE.Box3().setFromObject(root), s = new THREE.Vector3(); box.getSize(s);
+        root.scale.setScalar(h / Math.max(s.x, s.y, s.z, 0.001));
+        box.setFromObject(root); const c = new THREE.Vector3(); box.getCenter(c);
+        root.position.set(-c.x, -box.min.y, -c.z);
+      };
+      const loader = new GLTFLoader();
+      const status = { teemo: "대기", mob: "대기" };
+      const syncLog = () => setLog(`3D 활성 · 티모:${status.teemo} / 미니언:${status.mob}`);
+
+      loader.load(encodeURI(TEEMO_URL), (gltf) => {
+        teemoGroup.clear(); norm(gltf.scene, 2.3); teemoGroup.add(gltf.scene);
+        if (gltf.animations?.length) {
+          teemoMixer = new THREE.AnimationMixer(gltf.scene);
+          const clip = gltf.animations.find((a) => /attack/i.test(a.name)) || gltf.animations[0];
+          teemoAtk = teemoMixer.clipAction(clip); teemoAtk.setLoop(THREE.LoopOnce); teemoAtk.clampWhenFinished = true;
+        }
+        status.teemo = "OK"; syncLog();
+      }, undefined, (err) => { status.teemo = `ERR(${err?.message || "404"})`; syncLog(); });
+
+      const mountMob = () => {
+        mobGroup.clear(); mobMixer = null;
+        if (!mobTpl) return;
+        const clone = mobTpl.scene.clone(true); norm(clone, 2.2); mobGroup.add(clone);
+        if (mobTpl.animations?.length) { mobMixer = new THREE.AnimationMixer(clone); mobMixer.clipAction(mobTpl.animations[0]).play(); }
+      };
+      mobRespawnHook = mountMob;
+      teemoAttackHook = () => { if (teemoAtk) { teemoAtk.reset(); teemoAtk.play(); } };
+
+      loader.load(encodeURI(MINION_URL), (gltf) => { mobTpl = gltf; mountMob(); status.mob = "OK"; syncLog(); },
+        undefined, (err) => { status.mob = `ERR(${err?.message || "404"})`; syncLog(); });
+
+      const resize = () => {
+        const r = host.getBoundingClientRect(), w = Math.max(300, r.width), h = Math.max(200, r.height);
+        renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+      };
+      window.addEventListener("resize", resize); resize();
+      use2dFallback = false;
+
+      let p = performance.now();
+      (function rLoop(now) {
+        const dt = Math.min(0.05, (now - p) / 1000) * speedMul; p = now;
+        if (teemoMixer) teemoMixer.update(dt); if (mobMixer) mobMixer.update(dt);
+        camera.position.x = shake > 0 ? (Math.random() - 0.5) * 0.3 : 0;
+        renderer.render(scene, camera); requestAnimationFrame(rLoop);
+      })(p);
+    };
+    window.__initTeemo3D().catch((err) => setLog("Three.js 로드 실패(2D 폴백 유지): " + (err?.message || err)));
   </script>
 </body>
 </html>
