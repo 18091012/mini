@@ -15,7 +15,7 @@
   <style>
     :root {
       --bg: #070b12; --panel: #101723; --border: #233349;
-      --text: #e6eef8; --muted: #8ea3bf; --gold: #f59e0b; --blue: #38bdf8; --mp: #3b82f6;
+      --text: #e6eef8; --muted: #8ea3bf; --gold: #f59e0b; --blue: #38bdf8;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
     body {
@@ -54,9 +54,11 @@
       position: absolute; top: 10px; left: 12px; right: 12px; z-index: 3; pointer-events: none;
       display: flex; flex-direction: column; gap: 4px;
     }
-    .target-meta { display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; text-shadow: 0 2px 4px #000; }
+    .target-meta { display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; text-shadow: 0 2px 4px #000; gap: 8px; }
+    .boss-timer { color: #fca5a5; }
     .hp-track { height: 11px; background: rgba(0,0,0,0.72); border: 1px solid rgba(255,255,255,0.2); border-radius: 999px; overflow: hidden; }
     .hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #2563eb, #38bdf8); transition: width 0.07s linear; }
+    .hp-fill.boss { background: linear-gradient(90deg, #dc2626, #f97316); }
 
     .mp-bar-wrap { position: absolute; left: 12px; right: 76px; bottom: 72px; z-index: 4; pointer-events: none; }
     .mp-meta { display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; color: #bfdbfe; text-shadow: 0 1px 3px #000; margin-bottom: 2px; }
@@ -65,21 +67,44 @@
 
     .skills { position: absolute; left: 12px; bottom: 10px; z-index: 4; display: flex; gap: 8px; }
     .skill-btn {
-      position: relative; width: 56px; height: 56px; border-radius: 12px; border: 2px solid #475569;
+      position: relative; width: 58px; height: 58px; border-radius: 12px; border: 2px solid #475569;
       background: rgba(15, 23, 42, 0.92); color: #f8fafc; font-weight: 900; cursor: pointer;
       overflow: hidden; padding: 0; display: flex; align-items: flex-end; justify-content: space-between;
     }
     .skill-btn img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.92; }
+    .skill-btn.locked img { filter: grayscale(1) brightness(0.45); }
     .skill-btn .badge {
-      position: relative; z-index: 2; width: 100%; padding: 2px 4px;
-      background: linear-gradient(180deg, transparent, rgba(2, 6, 23, 0.92));
+      position: relative; z-index: 3; width: 100%; padding: 2px 4px;
+      background: linear-gradient(180deg, transparent, rgba(2, 6, 23, 0.94));
       display: flex; justify-content: space-between; align-items: center; font-size: 10px;
     }
     .skill-btn .key { color: #fbbf24; font-weight: 900; }
     .skill-btn .cd { color: #e2e8f0; font-weight: 800; }
     .skill-btn.ready { border-color: #38bdf8; }
-    .skill-btn.toggle-on { border-color: #22c55e; box-shadow: 0 0 0 2px rgba(34,197,94,0.65), 0 0 14px rgba(34,197,94,0.45); }
-    .skill-btn.disabled-cd { opacity: 0.72; }
+    .skill-btn.disabled-cd { opacity: 0.75; }
+
+    /* E스킬 활성화: 전체 금색 테두리 + 시계 방향 회전 링 */
+    .skill-btn.toggle-on {
+      border-color: #fbbf24;
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.85), 0 0 14px rgba(245, 158, 11, 0.55);
+    }
+    .skill-btn.toggle-on::before {
+      content: "";
+      position: absolute;
+      inset: -3px;
+      border-radius: 14px;
+      padding: 3px;
+      background: conic-gradient(from 0deg, #fde047 0deg 95deg, rgba(251, 191, 36, 0.25) 95deg 360deg);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      animation: spinGoldCW 1.4s linear infinite;
+      pointer-events: none;
+      z-index: 4;
+    }
+    @keyframes spinGoldCW {
+      to { transform: rotate(360deg); }
+    }
 
     .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
     .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -132,14 +157,14 @@
         <div class="sub">테스트 플레이 모드 (저장/랭킹 없음 · 자동 전투)</div>
       </div>
       <div class="top-actions">
-        <button class="chip" id="btn-speed">1x</button>
-        <button class="chip" id="btn-reset">리셋</button>
+        <button class="chip" id="btn-speed" type="button">1x</button>
+        <button class="chip" id="btn-reset" type="button">리셋</button>
       </div>
     </div>
 
     <div class="hud">
       <div class="hud-card"><div class="hud-label">골드</div><div class="hud-val c-gold" id="ui-gold">0</div></div>
-      <div class="hud-card"><div class="hud-label">웨이브</div><div class="hud-val c-wave" id="ui-wave">1</div></div>
+      <div class="hud-card"><div class="hud-label">웨이브</div><div class="hud-val c-wave" id="ui-wave">웨이브1-1</div></div>
       <div class="hud-card"><div class="hud-label">DPS</div><div class="hud-val c-dps" id="ui-dps">0</div></div>
       <div class="hud-card"><div class="hud-label">처치</div><div class="hud-val c-cs" id="ui-cs">0</div></div>
       <div class="hud-card"><div class="hud-label">마나</div><div class="hud-val c-mp" id="ui-mp">0</div></div>
@@ -150,7 +175,8 @@
       <canvas id="fx-canvas"></canvas>
       <div class="target-bar">
         <div class="target-meta">
-          <span id="ui-mob-name">웨이브 준비 중</span>
+          <span id="ui-mob-name">웨이브1-1</span>
+          <span class="boss-timer" id="ui-boss-timer"></span>
           <span id="ui-mob-hp">0 / 0</span>
         </div>
         <div class="hp-track"><div class="hp-fill" id="ui-hp-fill"></div></div>
@@ -160,21 +186,21 @@
         <div class="mp-track"><div class="mp-fill" id="ui-mp-fill"></div></div>
       </div>
       <div class="skills">
-        <button class="skill-btn ready" id="sk-q" type="button">
+        <button class="skill-btn locked" id="sk-q" type="button">
           <img src="/games/assets/skills/TeemoQ.png" alt="Q" onerror="this.style.display='none'" />
-          <span class="badge"><span class="key">Q</span><span class="cd" id="cd-q">READY</span></span>
+          <span class="badge"><span class="key">Q</span><span class="cd" id="cd-q">LOCK</span></span>
         </button>
-        <button class="skill-btn ready" id="sk-w" type="button">
+        <button class="skill-btn locked" id="sk-w" type="button">
           <img src="/games/assets/skills/TeemoW.png" alt="W" onerror="this.style.display='none'" />
-          <span class="badge"><span class="key">W</span><span class="cd" id="cd-w">READY</span></span>
+          <span class="badge"><span class="key">W</span><span class="cd" id="cd-w">LOCK</span></span>
         </button>
-        <button class="skill-btn ready" id="sk-e" type="button">
+        <button class="skill-btn locked" id="sk-e" type="button">
           <img src="/games/assets/skills/TeemoE.png" alt="E" onerror="this.style.display='none'" />
-          <span class="badge"><span class="key">E</span><span class="cd" id="cd-e">OFF</span></span>
+          <span class="badge"><span class="key">E</span><span class="cd" id="cd-e">LOCK</span></span>
         </button>
-        <button class="skill-btn ready" id="sk-r" type="button">
+        <button class="skill-btn locked" id="sk-r" type="button">
           <img src="/games/assets/skills/TeemoR.png" alt="R" onerror="this.style.display='none'" />
-          <span class="badge"><span class="key">R</span><span class="cd" id="cd-r">READY</span></span>
+          <span class="badge"><span class="key">R</span><span class="cd" id="cd-r">LOCK</span></span>
         </button>
       </div>
     </div>
@@ -227,15 +253,15 @@
           <div class="skill-card">
             <img src="/games/assets/skills/TeemoQ.png" alt="Q" onerror="this.style.display='none'" />
             <div class="skill-info">
-              <div class="skill-title">Q · 실명 다트 <span id="sk-lv-q">Lv.1</span></div>
-              <div class="skill-desc">CD 7s · MP 70/75/80/85/90 · AD 1.5~3.5배</div>
+              <div class="skill-title">Q · 실명 다트 <span id="sk-lv-q">Lv.0/5</span></div>
+              <div class="skill-desc">CD 7s · MP 70~90 · AD 1.5~3.5배</div>
             </div>
             <button class="skill-lv-btn" id="sk-up-q" type="button">강화</button>
           </div>
           <div class="skill-card">
             <img src="/games/assets/skills/TeemoW.png" alt="W" onerror="this.style.display='none'" />
             <div class="skill-info">
-              <div class="skill-title">W · 신속한 공격 <span id="sk-lv-w">Lv.1</span></div>
+              <div class="skill-title">W · 신속한 공격 <span id="sk-lv-w">Lv.0/5</span></div>
               <div class="skill-desc">CD 14s · MP 40 · 5초 AS +24~56%</div>
             </div>
             <button class="skill-lv-btn" id="sk-up-w" type="button">강화</button>
@@ -243,7 +269,7 @@
           <div class="skill-card">
             <img src="/games/assets/skills/TeemoE.png" alt="E" onerror="this.style.display='none'" />
             <div class="skill-info">
-              <div class="skill-title">E · 맹독 다트 <span id="sk-lv-e">Lv.1</span></div>
+              <div class="skill-title">E · 맹독 다트 <span id="sk-lv-e">Lv.0/5</span></div>
               <div class="skill-desc">ON/OFF · 초당 MP 1~5 · 4초 AD 0.1~0.5배/s</div>
             </div>
             <button class="skill-lv-btn" id="sk-up-e" type="button">강화</button>
@@ -251,7 +277,7 @@
           <div class="skill-card">
             <img src="/games/assets/skills/TeemoR.png" alt="R" onerror="this.style.display='none'" />
             <div class="skill-info">
-              <div class="skill-title">R · 유독성 함정 <span id="sk-lv-r">Lv.1</span></div>
+              <div class="skill-title">R · 유독성 함정 <span id="sk-lv-r">Lv.0/3</span></div>
               <div class="skill-desc">CD 35/30/25s · MP 75/55/35 · 3체 1.5~3.5배+도트</div>
             </div>
             <button class="skill-lv-btn" id="sk-up-r" type="button">강화</button>
@@ -277,7 +303,9 @@
     const THREE_BASE = "https://cdn.jsdelivr.net/npm/three@0.169.0";
 
     const TEEMO_FACE_Y = Math.PI / 2;
-    const MOB_FACE_Y = Math.PI;
+    // 첫 번째 캡처 기준 미니언이 뒤를 보고 있어 정면(0)으로 보정
+    const MOB_FACE_Y = 0;
+    const BOSS_TIME_LIMIT = 60;
 
     const FACTION_MODELS = {
       order: {
@@ -292,8 +320,8 @@
       },
     };
     const BOSS_MODELS = [
-      "boss_baron.glb",
-      "boss_dragon.glb",
+      { file: "boss_baron.glb", name: "바론" },
+      { file: "boss_dragon.glb", name: "드래곤" },
     ];
 
     const Q_MULT = [1.5, 2.0, 2.5, 3.0, 3.5];
@@ -307,17 +335,16 @@
     const R_DOT_MULT = [0.1, 0.2, 0.3, 0.4, 0.5];
 
     const state = {
-      gold: 0, wave: 1, cs: 0, mp: 200,
+      gold: 0, waveSet: 1, cs: 0, mp: 200,
       lvAd: 1, lvAs: 1, lvCrit: 1, lvGold: 1, lvMaxMp: 1, lvMpRegen: 1,
-      skQ: 1, skW: 1, skE: 1, skR: 1,
+      skQ: 0, skW: 0, skE: 0, skR: 0,
       eEnabled: false,
     };
 
     let speedMul = 1, atkCd = 0, hitFlash = 0, shake = 0;
-    let wBuffTimer = 0, eMpAcc = 0;
+    let wBuffTimer = 0, bossTimer = 0, activeBossName = "";
     let cd = { q: 0, w: 0, r: 0 };
 
-    // 사이클: 6(3m+3r) -> 6(3m+3r) -> 7(3m+3r+1s) -> boss
     const CYCLE_GROUPS = [
       ["melee", "melee", "melee", "ranged", "ranged", "ranged"],
       ["melee", "melee", "melee", "ranged", "ranged", "ranged"],
@@ -325,7 +352,7 @@
     ];
     let cycleFaction = Math.random() < 0.5 ? "order" : "chaos";
     let cycleStep = 0; // 0,1,2 = 미니언 그룹, 3 = 보스
-    let mobs = []; // { id, type, isBoss, file, hp, maxHp, reward, dots: [{ timer, dmgPerSec }] }
+    let mobs = [];
     let popups = [], darts = [];
 
     let teemoPlayAnimHook = null, teemoSpeedHook = null, syncMobs3DHook = null, mobDeath3DHook = null;
@@ -338,22 +365,20 @@
       return n.toLocaleString("ko-KR");
     };
     const setLog = (m) => { document.getElementById("ui-log").textContent = m; };
+    const getWaveLabel = () => cycleStep === 3 ? `웨이브${state.waveSet}-보스` : `웨이브${state.waveSet}-${cycleStep + 1}`;
 
     const getAd = () => Math.round(10 + (state.lvAd - 1) * 6 + (state.lvAd - 1) ** 1.35 * 2);
     const getBaseAs = () => 1.0 + (state.lvAs - 1) * 0.08;
-    const getAs = () => getBaseAs() * (wBuffTimer > 0 ? 1 + W_AS[state.skW - 1] : 1);
-    const getCritChance = () => 10 + (state.lvCrit - 1) * 4; // 무한 상승
-    const getCritDmgMult = () => {
-      const extra = Math.max(0, getCritChance() - 100) * 0.015;
-      return 2.0 + extra;
-    };
+    const getAs = () => getBaseAs() * (wBuffTimer > 0 ? 1 + W_AS[Math.max(0, state.skW - 1)] : 1);
+    const getCritChance = () => 10 + (state.lvCrit - 1) * 4;
+    const getCritDmgMult = () => 2.0 + Math.max(0, getCritChance() - 100) * 0.015;
     const getGoldMult = () => 1 + (state.lvGold - 1) * 0.2;
     const getMaxMp = () => 200 + (state.lvMaxMp - 1) * 35;
     const getMpRegen = () => 8 + (state.lvMpRegen - 1) * 2.5;
     const getDps = () => {
       const critProb = Math.min(1, getCritChance() / 100);
       const avgCrit = 1 + critProb * (getCritDmgMult() - 1);
-      const eDps = state.eEnabled ? getAd() * E_DOT_MULT[state.skE - 1] : 0;
+      const eDps = (state.eEnabled && state.skE > 0) ? getAd() * E_DOT_MULT[state.skE - 1] : 0;
       return getAd() * getAs() * avgCrit + eDps;
     };
 
@@ -363,8 +388,7 @@
     const costGold = () => Math.floor(40 * 1.36 ** (state.lvGold - 1));
     const costMaxMp = () => Math.floor(35 * 1.34 ** (state.lvMaxMp - 1));
     const costMpRegen = () => Math.floor(35 * 1.34 ** (state.lvMpRegen - 1));
-
-    const skillUpCost = (lv, maxLv, base) => (lv >= maxLv ? null : Math.floor(base * 2.4 ** (lv - 1)));
+    const skillUpCost = (lv, maxLv, base) => (lv >= maxLv ? null : Math.floor(base * 2.4 ** lv));
 
     const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
@@ -372,8 +396,10 @@
       if (cycleStep === 0) {
         cycleFaction = Math.random() < 0.5 ? "order" : "chaos";
       }
-      const scale = 1.24 ** (state.wave - 1);
+      const scale = 1.24 ** (state.waveSet - 1);
       mobs = [];
+      bossTimer = 0;
+      activeBossName = "";
 
       if (cycleStep < 3) {
         const types = CYCLE_GROUPS[cycleStep];
@@ -383,21 +409,25 @@
           const maxHp = Math.round(baseHp * scale);
           const reward = Math.round((type === "siege" ? 45 : 14) * getGoldMult());
           mobs.push({
-            id: `${state.wave}-${cycleStep}-${idx}-${Math.random()}`,
-            type, isBoss: false,
+            id: `${state.waveSet}-${cycleStep}-${idx}-${Math.random()}`,
+            type, isBoss: false, name: type,
             file: pickRandom(pool[type]),
             hp: maxHp, maxHp, reward, dots: [],
           });
         });
       } else {
+        const bossInfo = pickRandom(BOSS_MODELS);
+        activeBossName = bossInfo.name;
+        bossTimer = BOSS_TIME_LIMIT;
         const maxHp = Math.round(480 * scale);
         const reward = Math.round(180 * getGoldMult());
         mobs.push({
-          id: `${state.wave}-boss-${Math.random()}`,
-          type: "boss", isBoss: true,
-          file: pickRandom(BOSS_MODELS),
+          id: `${state.waveSet}-boss-${Math.random()}`,
+          type: "boss", isBoss: true, name: bossInfo.name,
+          file: bossInfo.file,
           hp: maxHp, maxHp, reward, dots: [],
         });
+        setLog(`보스 등장: ${bossInfo.name} (제한시간 ${BOSS_TIME_LIMIT}초)`);
       }
       if (syncMobs3DHook) syncMobs3DHook(mobs);
     }
@@ -433,8 +463,12 @@
     function checkWaveClear() {
       if (mobs.length > 0 && mobs.every((m) => m.hp <= 0)) {
         mobs = [];
-        state.wave += 1;
-        cycleStep = (cycleStep + 1) % 4;
+        if (cycleStep === 3) {
+          state.waveSet += 1;
+          cycleStep = 0;
+        } else {
+          cycleStep += 1;
+        }
         spawnWaveGroup();
       }
     }
@@ -444,15 +478,16 @@
       if (!target) return;
       if (teemoSpeedHook) teemoSpeedHook(getAs() * speedMul);
       if (teemoPlayAnimHook) teemoPlayAnimHook("attack");
-      darts.push({ t: 0, dur: 0.16, color: state.eEnabled ? "#4ade80" : "#a3e635" });
+      darts.push({ t: 0, dur: 0.16, color: (state.eEnabled && state.skE > 0) ? "#4ade80" : "#a3e635" });
       applyDamageToMob(target, 1.0, "");
-      if (state.eEnabled) {
+      if (state.eEnabled && state.skE > 0) {
         target.dots.push({ timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1] });
       }
       checkWaveClear();
     }
 
     function castQ() {
+      if (state.skQ <= 0) return;
       const mpCost = Q_MP[state.skQ - 1];
       const target = mobs.find((m) => m.hp > 0);
       if (cd.q > 0 || !target || state.mp < mpCost) return;
@@ -462,10 +497,10 @@
       darts.push({ t: 0, dur: 0.16, color: "#38bdf8" });
       applyDamageToMob(Q_MULT[state.skQ - 1], "Q ");
       checkWaveClear();
-      setLog("실명 다트(Q) 발동");
     }
 
     function castW() {
+      if (state.skW <= 0) return;
       const mpCost = 40;
       if (cd.w > 0 || state.mp < mpCost) return;
       state.mp -= mpCost;
@@ -476,12 +511,14 @@
     }
 
     function toggleE() {
+      if (state.skE <= 0) return;
       state.eEnabled = !state.eEnabled;
       setLog(state.eEnabled ? "맹독 다트(E) ON" : "맹독 다트(E) OFF");
       updateUI();
     }
 
     function castR() {
+      if (state.skR <= 0) return;
       const alive = mobs.filter((m) => m.hp > 0);
       const mpCost = R_MP[state.skR - 1];
       if (cd.r > 0 || !alive.length || state.mp < mpCost) return;
@@ -495,14 +532,13 @@
         m.dots.push({ timer: 4.0, dmgPerSec: getAd() * R_DOT_MULT[rIdx] });
       });
       checkWaveClear();
-      setLog(`유독성 함정(R) · ${targets.length}체 적중`);
     }
 
     function updateUI() {
       const maxMp = getMaxMp();
       state.mp = Math.min(maxMp, Math.max(0, state.mp));
       document.getElementById("ui-gold").textContent = fmt(state.gold);
-      document.getElementById("ui-wave").textContent = state.wave;
+      document.getElementById("ui-wave").textContent = getWaveLabel();
       document.getElementById("ui-dps").textContent = fmt(getDps());
       document.getElementById("ui-cs").textContent = fmt(state.cs);
       document.getElementById("ui-mp").textContent = fmt(state.mp);
@@ -510,35 +546,46 @@
       const alive = mobs.filter((m) => m.hp > 0);
       const sumHp = alive.reduce((a, b) => a + b.hp, 0);
       const sumMax = mobs.reduce((a, b) => a + b.maxHp, 0) || 1;
-      const phaseLabel = cycleStep === 3 ? "BOSS" : `${cycleFaction.toUpperCase()} ${cycleStep + 1}/3`;
-      document.getElementById("ui-mob-name").textContent = `W${state.wave} · ${phaseLabel} (잔여 ${alive.length})`;
+      const isBossWave = cycleStep === 3;
+      document.getElementById("ui-mob-name").textContent = isBossWave
+        ? `${getWaveLabel()} · 보스: ${activeBossName || "보스"}`
+        : `${getWaveLabel()} · ${cycleFaction.toUpperCase()} (잔여 ${alive.length})`;
+      document.getElementById("ui-boss-timer").textContent = isBossWave ? `제한 ${Math.max(0, bossTimer).toFixed(1)}s` : "";
       document.getElementById("ui-mob-hp").textContent = `${fmt(sumHp)} / ${fmt(sumMax)}`;
-      document.getElementById("ui-hp-fill").style.width = `${Math.max(0, Math.min(100, (sumHp / sumMax) * 100))}%`;
+      const hpFill = document.getElementById("ui-hp-fill");
+      hpFill.classList.toggle("boss", isBossWave);
+      hpFill.style.width = `${Math.max(0, Math.min(100, (sumHp / sumMax) * 100))}%`;
 
       document.getElementById("ui-mp-bar-text").textContent = `${Math.floor(state.mp)} / ${maxMp}`;
       document.getElementById("ui-mp-fill").style.width = `${Math.min(100, (state.mp / maxMp) * 100)}%`;
 
       const qBtn = document.getElementById("sk-q");
-      qBtn.disabled = cd.q > 0 || state.mp < Q_MP[state.skQ - 1];
+      qBtn.classList.toggle("locked", state.skQ <= 0);
+      qBtn.disabled = state.skQ <= 0 || cd.q > 0 || state.mp < Q_MP[state.skQ - 1];
       qBtn.classList.toggle("ready", !qBtn.disabled);
       qBtn.classList.toggle("disabled-cd", qBtn.disabled);
-      document.getElementById("cd-q").textContent = cd.q > 0 ? `${cd.q.toFixed(1)}s` : "READY";
+      document.getElementById("cd-q").textContent = state.skQ <= 0 ? "LOCK" : (cd.q > 0 ? `${cd.q.toFixed(1)}s` : "READY");
 
       const wBtn = document.getElementById("sk-w");
-      wBtn.disabled = cd.w > 0 || state.mp < 40;
+      wBtn.classList.toggle("locked", state.skW <= 0);
+      wBtn.disabled = state.skW <= 0 || cd.w > 0 || state.mp < 40;
       wBtn.classList.toggle("ready", !wBtn.disabled);
       wBtn.classList.toggle("disabled-cd", wBtn.disabled);
-      document.getElementById("cd-w").textContent = cd.w > 0 ? `${cd.w.toFixed(1)}s` : (wBuffTimer > 0 ? `${wBuffTimer.toFixed(1)}s` : "READY");
+      document.getElementById("cd-w").textContent = state.skW <= 0 ? "LOCK" : (cd.w > 0 ? `${cd.w.toFixed(1)}s` : (wBuffTimer > 0 ? `${wBuffTimer.toFixed(1)}s` : "READY"));
 
       const eBtn = document.getElementById("sk-e");
-      eBtn.classList.toggle("toggle-on", state.eEnabled);
-      document.getElementById("cd-e").textContent = state.eEnabled ? "ON" : "OFF";
+      eBtn.classList.toggle("locked", state.skE <= 0);
+      eBtn.disabled = state.skE <= 0;
+      const eOn = state.skE > 0 && state.eEnabled;
+      eBtn.classList.toggle("toggle-on", eOn);
+      document.getElementById("cd-e").textContent = state.skE <= 0 ? "LOCK" : (eOn ? "ON" : "OFF");
 
       const rBtn = document.getElementById("sk-r");
-      rBtn.disabled = cd.r > 0 || state.mp < R_MP[state.skR - 1];
+      rBtn.classList.toggle("locked", state.skR <= 0);
+      rBtn.disabled = state.skR <= 0 || cd.r > 0 || state.mp < R_MP[state.skR - 1];
       rBtn.classList.toggle("ready", !rBtn.disabled);
       rBtn.classList.toggle("disabled-cd", rBtn.disabled);
-      document.getElementById("cd-r").textContent = cd.r > 0 ? `${cd.r.toFixed(1)}s` : "READY";
+      document.getElementById("cd-r").textContent = state.skR <= 0 ? "LOCK" : (cd.r > 0 ? `${cd.r.toFixed(1)}s` : "READY");
 
       const statRows = [
         ["ad", state.lvAd, costAd(), `AD ${fmt(getAd())}`],
@@ -621,12 +668,12 @@
     });
     document.getElementById("btn-reset").addEventListener("click", () => {
       Object.assign(state, {
-        gold: 0, wave: 1, cs: 0, mp: 200,
+        gold: 0, waveSet: 1, cs: 0, mp: 200,
         lvAd: 1, lvAs: 1, lvCrit: 1, lvGold: 1, lvMaxMp: 1, lvMpRegen: 1,
-        skQ: 1, skW: 1, skE: 1, skR: 1, eEnabled: false,
+        skQ: 0, skW: 0, skE: 0, skR: 0, eEnabled: false,
       });
       cd = { q: 0, w: 0, r: 0 };
-      wBuffTimer = 0; eMpAcc = 0; cycleStep = 0;
+      wBuffTimer = 0; cycleStep = 0;
       spawnWaveGroup();
       updateUI();
     });
@@ -661,7 +708,15 @@
 
       state.mp = Math.min(getMaxMp(), state.mp + getMpRegen() * dt);
 
-      if (state.eEnabled && mobs.some((m) => m.hp > 0)) {
+      if (cycleStep === 3 && mobs.some((m) => m.hp > 0)) {
+        bossTimer -= dt;
+        if (bossTimer <= 0) {
+          setLog(`${activeBossName || "보스"} 제한시간 초과! 재도전합니다.`);
+          spawnWaveGroup();
+        }
+      }
+
+      if (state.eEnabled && state.skE > 0 && mobs.some((m) => m.hp > 0)) {
         const eCost = E_MP_PER_SEC[state.skE - 1] * dt;
         if (state.mp >= eCost) {
           state.mp -= eCost;
@@ -778,7 +833,7 @@
       const gltfCache = new Map();
 
       let teemoMixer = null, teemoClips = [], currentTeemoAction = null, currentTeemoKey = "";
-      const mobEntries = new Map(); // id -> { group, mixer, deathTimer }
+      const mobEntries = new Map();
 
       const normalizeRoot = (root, h) => {
         const box = new THREE.Box3().setFromObject(root), s = new THREE.Vector3(); box.getSize(s);
@@ -790,7 +845,10 @@
       const loadCachedGltf = (file) => {
         if (gltfCache.has(file)) return gltfCache.get(file);
         const p = new Promise((resolve) => {
-          loader.load(encodeURI(MINION_BASE + file), (g) => resolve(g), undefined, () => resolve(null));
+          loader.load(encodeURI(MINION_BASE + file), (g) => resolve(g), undefined, () => {
+            setLog(`모델 로드 실패: ${file}`);
+            resolve(null);
+          });
         });
         gltfCache.set(file, p);
         return p;
@@ -861,15 +919,15 @@
           const gltf = await loadCachedGltf(m.file);
           if (!gltf) {
             const fb = new THREE.Mesh(
-              new THREE.CapsuleGeometry(m.isBoss ? 0.85 : 0.4, m.isBoss ? 1.5 : 0.7, 4, 8),
-              new THREE.MeshStandardMaterial({ color: m.isBoss ? 0xa855f7 : 0x3b82f6 })
+              new THREE.BoxGeometry(m.isBoss ? 2.2 : 1.0, m.isBoss ? 2.4 : 1.2, m.isBoss ? 2.2 : 1.0),
+              new THREE.MeshStandardMaterial({ color: m.isBoss ? 0xef4444 : 0x3b82f6 })
             );
-            fb.position.y = m.isBoss ? 1.5 : 0.8;
+            fb.position.y = m.isBoss ? 1.2 : 0.6;
             group.add(fb);
             continue;
           }
           const clone = skeletonClone(gltf.scene);
-          normalizeRoot(clone, m.isBoss ? 3.5 : (m.type === "siege" ? 2.7 : 2.1));
+          normalizeRoot(clone, m.isBoss ? 3.6 : (m.type === "siege" ? 2.7 : 2.1));
           group.add(clone);
           entry.clips = gltf.animations || [];
           if (entry.clips.length) {
