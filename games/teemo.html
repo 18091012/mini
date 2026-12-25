@@ -687,8 +687,8 @@
       if (cycleStep === 3 && mobs.some((m) => m.hp > 0)) {
         bossTimer -= dt;
         if (bossTimer <= 0) {
-          cycleStep = 2;
-          setLog(`${activeBossName || "보스"} 제한시간 초과! 웨이브${state.waveSet}-3으로 복귀합니다.`);
+          cycleStep = 0;
+          setLog(`${activeBossName || "보스"} 제한시간 초과! 웨이브${state.waveSet}-1로 복귀합니다.`);
           spawnWaveGroup();
         }
       }
@@ -899,15 +899,13 @@
 
       // [M][R] / [M][R][S] / [M][R] 블록 배치 (x: 전후, z: 상하)
       const slotPos = (m, list) => {
-        if (m.isBoss) return [4.2, 0, 0];
-        const rowZ = { melee: -3.2, ranged: 0.0, siege: 3.2 };
-        const z = rowZ[m.type] ?? 0;
-        if (m.type === "siege") return [5.2, 0, z];
+        if (m.isBoss) return [3.2, 0, 0];
+        if (m.type === "siege") return [4.2, 0, 2.8];
         const same = list.filter((x) => x.type === m.type);
         const idx = same.findIndex((x) => x.id === m.id);
-        const baseX = m.type === "melee" ? 1.2 : 3.2;
-        const offset = (same.length === 3 ? idx - 1 : idx - 0.5) * 0.9;
-        return [baseX + offset * 0.35, 0, z];
+        const rowZ = [-2.8, 0.0, 2.8][idx] ?? 0;
+        const colX = m.type === "melee" ? 0.6 : 2.6;
+        return [colX, 0, rowZ];
       };
 
       syncMobs3DHook = async (list, seq = spawnSeq) => {
