@@ -65,7 +65,8 @@
     .hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #2563eb, #38bdf8); transition: width 0.07s linear; }
     .hp-fill.boss { background: linear-gradient(90deg, #dc2626, #f97316); }
 
-    .mp-bar-wrap { position: absolute; left: 12px; right: 76px; bottom: 72px; z-index: 4; pointer-events: none; }
+    /* Q~R 버튼 4개(58*4 + 8*3 = 256px)와 정확히 일치 */
+    .mp-bar-wrap { position: absolute; left: 12px; width: 256px; bottom: 74px; z-index: 4; pointer-events: none; }
     .mp-meta { display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; color: #bfdbfe; text-shadow: 0 1px 3px #000; margin-bottom: 2px; }
     .mp-track { height: 8px; background: rgba(0,0,0,0.75); border: 1px solid rgba(96,165,250,0.45); border-radius: 999px; overflow: hidden; }
     .mp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #1d4ed8, #60a5fa); transition: width 0.08s linear; }
@@ -111,29 +112,27 @@
     .tab-pane { display: none; }
     .tab-pane.active { display: flex; flex-direction: column; gap: 8px; }
 
+    /* 스탯 탭과 스킬 탭 카드 통일 */
     .upg-grid, .skill-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .upg-btn, .skill-card {
+    .stat-card, .skill-card {
       background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px;
-      color: var(--text);
+      color: var(--text); display: flex; gap: 10px; align-items: center;
     }
-    .upg-btn { text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
-    .upg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .upg-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 800; }
-    .upg-lv { color: var(--blue); font-size: 11px; }
-    .upg-sub { font-size: 11px; color: var(--muted); }
-    .upg-cost { font-size: 12px; font-weight: 900; color: var(--gold); }
-
-    .skill-card { display: flex; gap: 10px; align-items: center; }
+    .stat-icon {
+      width: 44px; height: 44px; border-radius: 8px; border: 1px solid #334a6b;
+      background: #0e1624; color: var(--gold); font-size: 12px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
     .skill-card img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; }
-    .skill-info { flex: 1; min-width: 0; }
-    .skill-title { font-size: 13px; font-weight: 900; display: flex; justify-content: space-between; gap: 6px; }
-    .skill-lv-tag { color: var(--blue); font-size: 11px; }
-    .skill-desc { font-size: 10px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
-    .skill-lv-btn {
+    .card-info, .skill-info { flex: 1; min-width: 0; }
+    .card-title, .skill-title { font-size: 13px; font-weight: 900; display: flex; justify-content: space-between; gap: 6px; }
+    .lv-tag, .skill-lv-tag { color: var(--blue); font-size: 11px; }
+    .card-desc, .skill-desc { font-size: 10px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+    .card-up-btn, .skill-lv-btn {
       background: #1f3350; color: var(--gold); border: 1px solid #38557d; border-radius: 8px;
-      padding: 6px 9px; font-size: 11px; font-weight: 900; cursor: pointer; flex-shrink: 0;
+      padding: 6px 9px; font-size: 11px; font-weight: 900; cursor: pointer; flex-shrink: 0; min-width: 66px; text-align: center;
     }
-    .skill-lv-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .card-up-btn:disabled, .skill-lv-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .placeholder-box {
       padding: 36px 16px; text-align: center; color: var(--muted);
@@ -176,7 +175,7 @@
         <div class="hp-track"><div class="hp-fill" id="ui-hp-fill"></div></div>
       </div>
       <div class="mp-bar-wrap">
-        <div class="mp-meta"><span>MP</span><span id="ui-mp-bar-text">0 / 0</span></div>
+        <div class="mp-meta"><span>MP</span><span id="ui-mp-bar-text">0 / 200</span></div>
         <div class="mp-track"><div class="mp-fill" id="ui-mp-fill"></div></div>
       </div>
       <div class="skills">
@@ -209,36 +208,54 @@
 
       <div class="tab-pane active" id="pane-stat">
         <div class="upg-grid">
-          <button class="upg-btn" id="upg-ad" type="button">
-            <div class="upg-top"><span>공격력</span><span class="upg-lv" id="lv-ad">Lv.1</span></div>
-            <div class="upg-sub" id="val-ad">AD 10</div>
-            <div class="upg-cost" id="cost-ad">25 G</div>
-          </button>
-          <button class="upg-btn" id="upg-as" type="button">
-            <div class="upg-top"><span>공격속도</span><span class="upg-lv" id="lv-as">Lv.1</span></div>
-            <div class="upg-sub" id="val-as">AS 1.00</div>
-            <div class="upg-cost" id="cost-as">35 G</div>
-          </button>
-          <button class="upg-btn" id="upg-crit" type="button">
-            <div class="upg-top"><span>치명타</span><span class="upg-lv" id="lv-crit">Lv.1</span></div>
-            <div class="upg-sub" id="val-crit">확률 10% · 피해 200%</div>
-            <div class="upg-cost" id="cost-crit">50 G</div>
-          </button>
-          <button class="upg-btn" id="upg-gold" type="button">
-            <div class="upg-top"><span>골드수급</span><span class="upg-lv" id="lv-gold">Lv.1</span></div>
-            <div class="upg-sub" id="val-gold">배율 100%</div>
-            <div class="upg-cost" id="cost-gold">45 G</div>
-          </button>
-          <button class="upg-btn" id="upg-maxmp" type="button">
-            <div class="upg-top"><span>최대마나</span><span class="upg-lv" id="lv-maxmp">Lv.1</span></div>
-            <div class="upg-sub" id="val-maxmp">최대 MP 200</div>
-            <div class="upg-cost" id="cost-maxmp">40 G</div>
-          </button>
-          <button class="upg-btn" id="upg-mpregen" type="button">
-            <div class="upg-top"><span>마나회복</span><span class="upg-lv" id="lv-mpregen">Lv.1</span></div>
-            <div class="upg-sub" id="val-mpregen">초당 +8 MP</div>
-            <div class="upg-cost" id="cost-mpregen">40 G</div>
-          </button>
+          <div class="stat-card">
+            <div class="stat-icon">AD</div>
+            <div class="card-info">
+              <div class="card-title"><span>공격력</span><span class="lv-tag" id="lv-ad">Lv.1</span></div>
+              <div class="card-desc" id="val-ad">AD 10</div>
+            </div>
+            <button class="card-up-btn" id="upg-ad" type="button">25 G</button>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">AS</div>
+            <div class="card-info">
+              <div class="card-title"><span>공격속도</span><span class="lv-tag" id="lv-as">Lv.1</span></div>
+              <div class="card-desc" id="val-as">AS 1.00</div>
+            </div>
+            <button class="card-up-btn" id="upg-as" type="button">35 G</button>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">CRIT</div>
+            <div class="card-info">
+              <div class="card-title"><span>치명타</span><span class="lv-tag" id="lv-crit">Lv.1</span></div>
+              <div class="card-desc" id="val-crit">확률 10% · 피해 200%</div>
+            </div>
+            <button class="card-up-btn" id="upg-crit" type="button">50 G</button>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">GOLD</div>
+            <div class="card-info">
+              <div class="card-title"><span>골드수급</span><span class="lv-tag" id="lv-gold">Lv.1</span></div>
+              <div class="card-desc" id="val-gold">배율 100%</div>
+            </div>
+            <button class="card-up-btn" id="upg-gold" type="button">45 G</button>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">MP+</div>
+            <div class="card-info">
+              <div class="card-title"><span>마나회복</span><span class="lv-tag" id="lv-mpregen">Lv.1</span></div>
+              <div class="card-desc" id="val-mpregen">초당 +8.0 MP</div>
+            </div>
+            <button class="card-up-btn" id="upg-mpregen" type="button">40 G</button>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon">CDR</div>
+            <div class="card-info">
+              <div class="card-title"><span>스킬쿨감</span><span class="lv-tag" id="lv-cdr">Lv.0</span></div>
+              <div class="card-desc" id="val-cdr">쿨감 0% (최대 45%)</div>
+            </div>
+            <button class="card-up-btn" id="upg-cdr" type="button">60 G</button>
+          </div>
         </div>
       </div>
 
@@ -295,8 +312,8 @@
     const TEEMO_FACE_Y = Math.PI / 2;
     const MOB_FACE_Y = -Math.PI / 2;
     const BOSS_TIME_LIMIT = 30;
+    const MAX_MP = 200;
 
-    // 롤 기준 체급 비율 보정 (티모 1.0 기준)
     const UNIT_SCALE = {
       teemo: 1.0,
       melee: 1.0,
@@ -332,8 +349,8 @@
     const R_DOT_MULT = [0.1, 0.2, 0.3, 0.4, 0.5];
 
     const state = {
-      gold: 0, waveSet: 1, cs: 0, mp: 200,
-      lvAd: 1, lvAs: 1, lvCrit: 1, lvGold: 1, lvMaxMp: 1, lvMpRegen: 1,
+      gold: 0, waveSet: 1, cs: 0, mp: MAX_MP,
+      lvAd: 1, lvAs: 1, lvCrit: 1, lvGold: 1, lvMpRegen: 1, lvCdr: 0,
       skQ: 0, skW: 0, skE: 0, skR: 0,
       eEnabled: false,
     };
@@ -349,7 +366,8 @@
     ];
     let cycleFaction = "order", cycleStep = 0;
     let mobs = [], popups = [];
-    let spawnSeq = 0;
+    let spawnSeq = 0, simTime = 0;
+    const pendingHits = [];
 
     let teemoPlayAnimHook = null, teemoSpeedHook = null, syncMobs3DHook = null, mobDeath3DHook = null;
     let spawnFxHook = null, syncWBuffHook = null;
@@ -370,8 +388,9 @@
     const getCritChance = () => 10 + (state.lvCrit - 1) * 4;
     const getCritDmgMult = () => 2.0 + Math.max(0, getCritChance() - 100) * 0.015;
     const getGoldMult = () => 1 + (state.lvGold - 1) * 0.18;
-    const getMaxMp = () => 200 + (state.lvMaxMp - 1) * 35;
     const getMpRegen = () => 8 + (state.lvMpRegen - 1) * 2.2;
+    const getCdrPct = () => Math.min(45, state.lvCdr * 3);
+    const getCdMul = () => 1 - getCdrPct() / 100;
     const getDps = () => {
       const critProb = Math.min(1, getCritChance() / 100);
       const avgCrit = 1 + critProb * (getCritDmgMult() - 1);
@@ -383,8 +402,8 @@
     const costAs = () => Math.floor(35 * 1.42 ** (state.lvAs - 1));
     const costCrit = () => Math.floor(50 * 1.44 ** (state.lvCrit - 1));
     const costGold = () => Math.floor(45 * 1.40 ** (state.lvGold - 1));
-    const costMaxMp = () => Math.floor(40 * 1.38 ** (state.lvMaxMp - 1));
     const costMpRegen = () => Math.floor(40 * 1.38 ** (state.lvMpRegen - 1));
+    const costCdr = () => (getCdrPct() >= 45 ? null : Math.floor(60 * 1.48 ** state.lvCdr));
     const skillUpCost = (lv, maxLv, base) => (lv >= maxLv ? null : Math.floor(base * 2.6 ** lv));
     const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
@@ -451,6 +470,10 @@
       });
     }
 
+    function queueHit(delaySec, mob, mult, prefix, isDot, tag, dotInfo = null) {
+      pendingHits.push({ at: simTime + Math.max(0, delaySec), mobId: mob.id, mult, prefix, isDot, tag, dotInfo });
+    }
+
     function applyDamageToMob(m, mult, prefix = "", isDot = false, tag = "BA") {
       if (!m || m.hp <= 0) return;
       const isCrit = !isDot && (Math.random() * 100 < getCritChance());
@@ -484,10 +507,9 @@
       if (teemoSpeedHook) teemoSpeedHook(getAs() * speedMul);
       if (teemoPlayAnimHook) teemoPlayAnimHook("attack");
       const eOn = state.eEnabled && state.skE > 0;
-      if (spawnFxHook) spawnFxHook(eOn ? "E_mis" : "BA_mis", target);
-      applyDamageToMob(target, 1.0, "", false, eOn ? "E" : "BA");
-      if (eOn) target.dots.push({ timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1], kind: "E" });
-      checkWaveClear();
+      const flightDur = 0.16;
+      if (spawnFxHook) spawnFxHook(eOn ? "E_mis" : "BA_mis", target, flightDur);
+      queueHit(flightDur, target, 1.0, "", false, eOn ? "E" : "BA", eOn ? { timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1], kind: "E" } : null);
     }
 
     function castQ() {
@@ -495,16 +517,19 @@
       const mpCost = Q_MP[state.skQ - 1];
       const target = mobs.find((m) => m.hp > 0);
       if (cd.q > 0 || !target || state.mp < mpCost) return;
-      state.mp -= mpCost; cd.q = 7;
+      state.mp -= mpCost;
+      cd.q = 7 * getCdMul();
       if (teemoPlayAnimHook) teemoPlayAnimHook("spell1");
-      if (spawnFxHook) spawnFxHook("Q_mis", target);
-      applyDamageToMob(target, Q_MULT[state.skQ - 1], "Q ", false, "Q");
-      checkWaveClear();
+      const flightDur = 0.14;
+      if (spawnFxHook) spawnFxHook("Q_mis", target, flightDur);
+      queueHit(flightDur, target, Q_MULT[state.skQ - 1], "Q ", false, "Q", null);
     }
 
     function castW() {
       if (state.skW <= 0 || cd.w > 0 || state.mp < 40) return;
-      state.mp -= 40; cd.w = 14; wBuffTimer = 5;
+      state.mp -= 40;
+      cd.w = 14 * getCdMul();
+      wBuffTimer = 5;
       if (teemoPlayAnimHook) teemoPlayAnimHook("spell2");
       if (syncWBuffHook) syncWBuffHook(true);
     }
@@ -520,21 +545,20 @@
       const alive = mobs.filter((m) => m.hp > 0);
       const mpCost = R_MP[state.skR - 1];
       if (cd.r > 0 || !alive.length || state.mp < mpCost) return;
-      state.mp -= mpCost; cd.r = R_CD[state.skR - 1];
+      state.mp -= mpCost;
+      cd.r = R_CD[state.skR - 1] * getCdMul();
       if (teemoPlayAnimHook) teemoPlayAnimHook("spell4");
       const targets = alive.slice(0, 3);
-      targets.forEach((m) => { if (spawnFxHook) spawnFxHook("R_Mis", m); });
       const rIdx = Math.min(state.skR - 1, R_MULT.length - 1);
-      targets.forEach((m) => {
-        applyDamageToMob(m, R_MULT[rIdx], "R ", false, "R");
-        m.dots.push({ timer: 4.0, dmgPerSec: getAd() * R_DOT_MULT[rIdx], kind: "R" });
+      targets.forEach((m, i) => {
+        const flightDur = 0.52 + i * 0.06;
+        if (spawnFxHook) spawnFxHook("R_Mis", m, flightDur);
+        queueHit(flightDur, m, R_MULT[rIdx], "R ", false, "R", { timer: 4.0, dmgPerSec: getAd() * R_DOT_MULT[rIdx], kind: "R" });
       });
-      checkWaveClear();
     }
 
     function updateUI() {
-      const maxMp = getMaxMp();
-      state.mp = Math.min(maxMp, Math.max(0, state.mp));
+      state.mp = Math.min(MAX_MP, Math.max(0, state.mp));
       const waveLabel = getWaveLabel();
       document.getElementById("ui-gold").textContent = fmt(state.gold);
       document.getElementById("ui-wave").textContent = waveLabel;
@@ -553,8 +577,8 @@
       hpFill.classList.toggle("boss", isBossWave);
       hpFill.style.width = `${Math.max(0, Math.min(100, (sumHp / sumMax) * 100))}%`;
 
-      document.getElementById("ui-mp-bar-text").textContent = `${Math.floor(state.mp)} / ${maxMp}`;
-      document.getElementById("ui-mp-fill").style.width = `${Math.min(100, (state.mp / maxMp) * 100)}%`;
+      document.getElementById("ui-mp-bar-text").textContent = `${Math.floor(state.mp)} / ${MAX_MP}`;
+      document.getElementById("ui-mp-fill").style.width = `${Math.min(100, (state.mp / MAX_MP) * 100)}%`;
 
       const qBtn = document.getElementById("sk-q");
       qBtn.classList.toggle("locked", state.skQ <= 0);
@@ -584,19 +608,21 @@
       rBtn.classList.toggle("disabled-cd", rBtn.disabled);
       document.getElementById("cd-r").textContent = state.skR <= 0 ? "LOCK" : (cd.r > 0 ? `${cd.r.toFixed(1)}s` : "READY");
 
+      const cdrCost = costCdr();
       const statRows = [
         ["ad", state.lvAd, costAd(), `AD ${fmt(getAd())}`],
         ["as", state.lvAs, costAs(), `AS ${getAs().toFixed(2)}`],
         ["crit", state.lvCrit, costCrit(), `확률 ${getCritChance()}% · 피해 ${Math.round(getCritDmgMult() * 100)}%`],
         ["gold", state.lvGold, costGold(), `배율 ${Math.round(getGoldMult() * 100)}%`],
-        ["maxmp", state.lvMaxMp, costMaxMp(), `최대 MP ${maxMp}`],
         ["mpregen", state.lvMpRegen, costMpRegen(), `초당 +${getMpRegen().toFixed(1)} MP`],
+        ["cdr", state.lvCdr, cdrCost, `쿨감 ${getCdrPct()}% (최대 45%)`],
       ];
       for (const [id, lv, cost, sub] of statRows) {
         document.getElementById("lv-" + id).textContent = `Lv.${lv}`;
         document.getElementById("val-" + id).textContent = sub;
-        document.getElementById("cost-" + id).textContent = `${fmt(cost)} G`;
-        document.getElementById("upg-" + id).disabled = state.gold < cost;
+        const btn = document.getElementById("upg-" + id);
+        btn.textContent = cost === null ? "MAX" : `${fmt(cost)} G`;
+        btn.disabled = cost === null || state.gold < cost;
       }
 
       const skMeta = [
@@ -634,11 +660,15 @@
     const bindStat = (id, key, costFn) => {
       document.getElementById("upg-" + id).addEventListener("click", () => {
         const c = costFn();
-        if (state.gold >= c) { state.gold -= c; state[key] += 1; if (key === "lvMaxMp") state.mp = getMaxMp(); updateUI(); }
+        if (c !== null && state.gold >= c) { state.gold -= c; state[key] += 1; updateUI(); }
       });
     };
-    bindStat("ad", "lvAd", costAd); bindStat("as", "lvAs", costAs); bindStat("crit", "lvCrit", costCrit);
-    bindStat("gold", "lvGold", costGold); bindStat("maxmp", "lvMaxMp", costMaxMp); bindStat("mpregen", "lvMpRegen", costMpRegen);
+    bindStat("ad", "lvAd", costAd);
+    bindStat("as", "lvAs", costAs);
+    bindStat("crit", "lvCrit", costCrit);
+    bindStat("gold", "lvGold", costGold);
+    bindStat("mpregen", "lvMpRegen", costMpRegen);
+    bindStat("cdr", "lvCdr", costCdr);
 
     const bindSkillUp = (k, key, maxLv, base) => {
       document.getElementById("sk-up-" + k).addEventListener("click", () => {
@@ -655,11 +685,11 @@
     });
     document.getElementById("btn-reset").addEventListener("click", () => {
       Object.assign(state, {
-        gold: 0, waveSet: 1, cs: 0, mp: 200,
-        lvAd: 1, lvAs: 1, lvCrit: 1, lvGold: 1, lvMaxMp: 1, lvMpRegen: 1,
+        gold: 0, waveSet: 1, cs: 0, mp: MAX_MP,
+        lvAd: 1, lvAs: 1, lvCrit: 1, lvGold: 1, lvMpRegen: 1, lvCdr: 0,
         skQ: 0, skW: 0, skE: 0, skR: 0, eEnabled: false,
       });
-      cd = { q: 0, w: 0, r: 0 }; wBuffTimer = 0; cycleStep = 0;
+      cd = { q: 0, w: 0, r: 0 }; wBuffTimer = 0; cycleStep = 0; pendingHits.length = 0;
       if (syncWBuffHook) syncWBuffHook(false);
       spawnWaveGroup(); updateUI();
     });
@@ -686,6 +716,7 @@
     function loop(now) {
       const rawDt = Math.min(0.05, (now - prev) / 1000); prev = now;
       const dt = rawDt * speedMul;
+      simTime += dt;
 
       if (hitFlash > 0) hitFlash -= rawDt;
       if (shake > 0) shake -= rawDt;
@@ -695,7 +726,7 @@
       }
       for (const k of ["q", "w", "r"]) if (cd[k] > 0) cd[k] = Math.max(0, cd[k] - dt);
 
-      state.mp = Math.min(getMaxMp(), state.mp + getMpRegen() * dt);
+      state.mp = Math.min(MAX_MP, state.mp + getMpRegen() * dt);
 
       if (cycleStep === 3 && mobs.some((m) => m.hp > 0)) {
         bossTimer -= dt;
@@ -711,6 +742,17 @@
         if (state.mp >= eCost) state.mp -= eCost;
         else { state.eEnabled = false; setLog("마나 부족으로 맹독 다트(E) 자동 OFF"); }
       }
+
+      for (let i = pendingHits.length - 1; i >= 0; i--) {
+        const h = pendingHits[i];
+        if (simTime < h.at) continue;
+        pendingHits.splice(i, 1);
+        const mob = mobs.find((m) => m.id === h.mobId && m.hp > 0);
+        if (!mob) continue;
+        applyDamageToMob(mob, h.mult, h.prefix, h.isDot, h.tag);
+        if (h.dotInfo) mob.dots.push({ ...h.dotInfo });
+      }
+      checkWaveClear();
 
       dotTickAcc += dt;
       if (dotTickAcc >= 1.0) {
@@ -814,7 +856,6 @@
       const loader = new GLTFLoader();
       const gltfCache = new Map();
 
-      // VFX 스크린샷 기준 메시 힌트 + 키 매핑
       const FX_MESH_HINTS = {
         BA_mis: ["BA_mis", "Cap", "Spit"],
         BA_tar: ["BA_tar", "flash1", "SolidBeams"],
@@ -947,7 +988,7 @@
         );
       };
 
-      spawnFxHook = (key, targetMob) => {
+      spawnFxHook = (key, targetMob, durOverride = null) => {
         const isMis = /_mis$/i.test(key);
         const start = new THREE.Vector3(-3.3, 1.3, 0);
         const entry = targetMob && mobEntries.get(targetMob.id);
@@ -973,7 +1014,7 @@
             mesh, mixer, start, end,
             peak: isArc ? 3.2 : 0.4,
             t: 0,
-            dur: isArc ? 0.55 : 0.14,
+            dur: durOverride ?? (isArc ? 0.55 : 0.14),
             spin: isArc ? 11 : 2,
           });
           return;
