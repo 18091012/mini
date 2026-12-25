@@ -1,5 +1,5 @@
 [
-  { "file": "garen.glb", "name": "가렌" },
-  { "file": "galio.glb", "name": "갈리오" },
-  { "file": "gangplank.glb", "name": "갱플랭크" }
+  "가렌.glb",
+  "갈리오.glb",
+  "갱플랭크.glb"
 ]
