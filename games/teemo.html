@@ -65,7 +65,6 @@
     .hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #2563eb, #38bdf8); transition: width 0.07s linear; }
     .hp-fill.boss { background: linear-gradient(90deg, #dc2626, #f97316); }
 
-    /* Q~R 버튼 4개(58*4 + 8*3 = 256px)와 정확히 일치 */
     .mp-bar-wrap { position: absolute; left: 12px; width: 256px; bottom: 74px; z-index: 4; pointer-events: none; }
     .mp-meta { display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; color: #bfdbfe; text-shadow: 0 1px 3px #000; margin-bottom: 2px; }
     .mp-track { height: 8px; background: rgba(0,0,0,0.75); border: 1px solid rgba(96,165,250,0.45); border-radius: 999px; overflow: hidden; }
@@ -112,7 +111,6 @@
     .tab-pane { display: none; }
     .tab-pane.active { display: flex; flex-direction: column; gap: 8px; }
 
-    /* 스탯 탭과 스킬 탭 카드 통일 */
     .upg-grid, .skill-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .stat-card, .skill-card {
       background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px;
@@ -233,12 +231,12 @@
             <button class="card-up-btn" id="upg-crit" type="button">50 G</button>
           </div>
           <div class="stat-card">
-            <div class="stat-icon">GOLD</div>
+            <div class="stat-icon">CDR</div>
             <div class="card-info">
-              <div class="card-title"><span>골드수급</span><span class="lv-tag" id="lv-gold">Lv.1</span></div>
-              <div class="card-desc" id="val-gold">배율 100%</div>
+              <div class="card-title"><span>스킬쿨감</span><span class="lv-tag" id="lv-cdr">Lv.0</span></div>
+              <div class="card-desc" id="val-cdr">쿨감 0% (최대 45%)</div>
             </div>
-            <button class="card-up-btn" id="upg-gold" type="button">45 G</button>
+            <button class="card-up-btn" id="upg-cdr" type="button">60 G</button>
           </div>
           <div class="stat-card">
             <div class="stat-icon">MP+</div>
@@ -249,12 +247,12 @@
             <button class="card-up-btn" id="upg-mpregen" type="button">40 G</button>
           </div>
           <div class="stat-card">
-            <div class="stat-icon">CDR</div>
+            <div class="stat-icon">GOLD</div>
             <div class="card-info">
-              <div class="card-title"><span>스킬쿨감</span><span class="lv-tag" id="lv-cdr">Lv.0</span></div>
-              <div class="card-desc" id="val-cdr">쿨감 0% (최대 45%)</div>
+              <div class="card-title"><span>골드수급</span><span class="lv-tag" id="lv-gold">Lv.1</span></div>
+              <div class="card-desc" id="val-gold">배율 100%</div>
             </div>
-            <button class="card-up-btn" id="upg-cdr" type="button">60 G</button>
+            <button class="card-up-btn" id="upg-gold" type="button">45 G</button>
           </div>
         </div>
       </div>
@@ -304,6 +302,7 @@
 
   <script>
     const TEEMO_URL = "/games/assets/models/티모.glb";
+    const TEEMO_R_URL = "/games/assets/models/티모R.glb";
     const MODEL_BASE = "/games/assets/models/";
     const BG_IMAGE_URL = "/games/assets/bg/lane_bg.png";
     const BOSS_MANIFEST_URL = "/games/assets/models/bosses.json";
@@ -316,6 +315,7 @@
 
     const UNIT_SCALE = {
       teemo: 1.0,
+      teemoR: 1.0,
       melee: 1.0,
       ranged: 1.0,
       siege: 1.15,
@@ -350,7 +350,7 @@
 
     const state = {
       gold: 0, waveSet: 1, cs: 0, mp: MAX_MP,
-      lvAd: 1, lvAs: 1, lvCrit: 1, lvGold: 1, lvMpRegen: 1, lvCdr: 0,
+      lvAd: 1, lvAs: 1, lvCrit: 1, lvCdr: 0, lvMpRegen: 1, lvGold: 1,
       skQ: 0, skW: 0, skE: 0, skR: 0,
       eEnabled: false,
     };
@@ -366,11 +366,11 @@
     ];
     let cycleFaction = "order", cycleStep = 0;
     let mobs = [], popups = [];
-    let spawnSeq = 0, simTime = 0;
+    let spawnSeq = 0, simTime = 0, lastAttackSimTime = -999;
     const pendingHits = [];
 
-    let teemoPlayAnimHook = null, teemoSpeedHook = null, syncMobs3DHook = null, mobDeath3DHook = null;
-    let spawnFxHook = null, syncWBuffHook = null;
+    let teemoPlayAnimHook = null, syncMobs3DHook = null, mobDeath3DHook = null;
+    let spawnDartHook = null, throwTeemoRHook = null, syncWBuffHook = null;
 
     const fmt = (n) => {
       n = Math.floor(Number(n) || 0);
@@ -401,9 +401,9 @@
     const costAd = () => Math.floor(25 * 1.38 ** (state.lvAd - 1));
     const costAs = () => Math.floor(35 * 1.42 ** (state.lvAs - 1));
     const costCrit = () => Math.floor(50 * 1.44 ** (state.lvCrit - 1));
-    const costGold = () => Math.floor(45 * 1.40 ** (state.lvGold - 1));
-    const costMpRegen = () => Math.floor(40 * 1.38 ** (state.lvMpRegen - 1));
     const costCdr = () => (getCdrPct() >= 45 ? null : Math.floor(60 * 1.48 ** state.lvCdr));
+    const costMpRegen = () => Math.floor(40 * 1.38 ** (state.lvMpRegen - 1));
+    const costGold = () => Math.floor(45 * 1.40 ** (state.lvGold - 1));
     const skillUpCost = (lv, maxLv, base) => (lv >= maxLv ? null : Math.floor(base * 2.6 ** lv));
     const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
@@ -474,17 +474,13 @@
       pendingHits.push({ at: simTime + Math.max(0, delaySec), mobId: mob.id, mult, prefix, isDot, tag, dotInfo });
     }
 
-    function applyDamageToMob(m, mult, prefix = "", isDot = false, tag = "BA") {
+    function applyDamageToMob(m, mult, prefix = "", isDot = false) {
       if (!m || m.hp <= 0) return;
       const isCrit = !isDot && (Math.random() * 100 < getCritChance());
       const dmg = Math.max(1, Math.round(getAd() * mult * (isCrit ? getCritDmgMult() : 1)));
       m.hp -= dmg;
       if (!isDot) { hitFlash = 0.1; shake = mult >= 2.5 ? 0.14 : 0.05; }
       addPopup(`${prefix}${isCrit ? "!" : ""}${fmt(dmg)}`, isDot ? "#4ade80" : (isCrit ? "#facc15" : "#f8fafc"), isCrit || mult >= 2.5);
-      if (spawnFxHook) {
-        if (isDot) spawnFxHook(tag === "R" ? "R_Debuff" : "E_Poison", m);
-        else spawnFxHook(tag === "Q" ? "Q_tar" : (tag === "R" ? "R_tar" : (tag === "E" ? "E_tar" : "BA_tar")), m);
-      }
       if (m.hp <= 0) {
         m.hp = 0; state.gold += m.reward; state.cs += 1;
         addPopup(`+${fmt(m.reward)}G`, "#fbbf24", true);
@@ -504,12 +500,15 @@
     function performAutoAttack() {
       const target = mobs.find((m) => m.hp > 0);
       if (!target) return;
-      if (teemoSpeedHook) teemoSpeedHook(getAs() * speedMul);
+      const minGap = 0.85 / Math.max(0.2, getAs());
+      if (simTime - lastAttackSimTime < minGap) return;
+      lastAttackSimTime = simTime;
+
       if (teemoPlayAnimHook) teemoPlayAnimHook("attack");
       const eOn = state.eEnabled && state.skE > 0;
-      const flightDur = 0.16;
-      if (spawnFxHook) spawnFxHook(eOn ? "E_mis" : "BA_mis", target, flightDur);
-      queueHit(flightDur, target, 1.0, "", false, eOn ? "E" : "BA", eOn ? { timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1], kind: "E" } : null);
+      const flightDur = 0.14;
+      if (spawnDartHook) spawnDartHook(target, eOn ? "E" : "BA", flightDur);
+      queueHit(flightDur, target, 1.0, "", false, eOn ? "E" : "BA", eOn ? { timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1] } : null);
     }
 
     function castQ() {
@@ -520,8 +519,8 @@
       state.mp -= mpCost;
       cd.q = 7 * getCdMul();
       if (teemoPlayAnimHook) teemoPlayAnimHook("spell1");
-      const flightDur = 0.14;
-      if (spawnFxHook) spawnFxHook("Q_mis", target, flightDur);
+      const flightDur = 0.13;
+      if (spawnDartHook) spawnDartHook(target, "Q", flightDur);
       queueHit(flightDur, target, Q_MULT[state.skQ - 1], "Q ", false, "Q", null);
     }
 
@@ -552,8 +551,8 @@
       const rIdx = Math.min(state.skR - 1, R_MULT.length - 1);
       targets.forEach((m, i) => {
         const flightDur = 0.52 + i * 0.06;
-        if (spawnFxHook) spawnFxHook("R_Mis", m, flightDur);
-        queueHit(flightDur, m, R_MULT[rIdx], "R ", false, "R", { timer: 4.0, dmgPerSec: getAd() * R_DOT_MULT[rIdx], kind: "R" });
+        if (throwTeemoRHook) throwTeemoRHook(m, flightDur);
+        queueHit(flightDur, m, R_MULT[rIdx], "R ", false, "R", { timer: 4.0, dmgPerSec: getAd() * R_DOT_MULT[rIdx] });
       });
     }
 
@@ -613,9 +612,9 @@
         ["ad", state.lvAd, costAd(), `AD ${fmt(getAd())}`],
         ["as", state.lvAs, costAs(), `AS ${getAs().toFixed(2)}`],
         ["crit", state.lvCrit, costCrit(), `확률 ${getCritChance()}% · 피해 ${Math.round(getCritDmgMult() * 100)}%`],
-        ["gold", state.lvGold, costGold(), `배율 ${Math.round(getGoldMult() * 100)}%`],
-        ["mpregen", state.lvMpRegen, costMpRegen(), `초당 +${getMpRegen().toFixed(1)} MP`],
         ["cdr", state.lvCdr, cdrCost, `쿨감 ${getCdrPct()}% (최대 45%)`],
+        ["mpregen", state.lvMpRegen, costMpRegen(), `초당 +${getMpRegen().toFixed(1)} MP`],
+        ["gold", state.lvGold, costGold(), `배율 ${Math.round(getGoldMult() * 100)}%`],
       ];
       for (const [id, lv, cost, sub] of statRows) {
         document.getElementById("lv-" + id).textContent = `Lv.${lv}`;
@@ -666,9 +665,9 @@
     bindStat("ad", "lvAd", costAd);
     bindStat("as", "lvAs", costAs);
     bindStat("crit", "lvCrit", costCrit);
-    bindStat("gold", "lvGold", costGold);
-    bindStat("mpregen", "lvMpRegen", costMpRegen);
     bindStat("cdr", "lvCdr", costCdr);
+    bindStat("mpregen", "lvMpRegen", costMpRegen);
+    bindStat("gold", "lvGold", costGold);
 
     const bindSkillUp = (k, key, maxLv, base) => {
       document.getElementById("sk-up-" + k).addEventListener("click", () => {
@@ -686,10 +685,10 @@
     document.getElementById("btn-reset").addEventListener("click", () => {
       Object.assign(state, {
         gold: 0, waveSet: 1, cs: 0, mp: MAX_MP,
-        lvAd: 1, lvAs: 1, lvCrit: 1, lvGold: 1, lvMpRegen: 1, lvCdr: 0,
+        lvAd: 1, lvAs: 1, lvCrit: 1, lvCdr: 0, lvMpRegen: 1, lvGold: 1,
         skQ: 0, skW: 0, skE: 0, skR: 0, eEnabled: false,
       });
-      cd = { q: 0, w: 0, r: 0 }; wBuffTimer = 0; cycleStep = 0; pendingHits.length = 0;
+      cd = { q: 0, w: 0, r: 0 }; wBuffTimer = 0; cycleStep = 0; pendingHits.length = 0; lastAttackSimTime = -999;
       if (syncWBuffHook) syncWBuffHook(false);
       spawnWaveGroup(); updateUI();
     });
@@ -749,7 +748,7 @@
         pendingHits.splice(i, 1);
         const mob = mobs.find((m) => m.id === h.mobId && m.hp > 0);
         if (!mob) continue;
-        applyDamageToMob(mob, h.mult, h.prefix, h.isDot, h.tag);
+        applyDamageToMob(mob, h.mult, h.prefix, h.isDot);
         if (h.dotInfo) mob.dots.push({ ...h.dotInfo });
       }
       checkWaveClear();
@@ -759,14 +758,13 @@
         dotTickAcc -= 1.0;
         for (const m of mobs) {
           if (m.hp <= 0 || !m.dots.length) continue;
-          let dotSum = 0, lastKind = "E";
+          let dotSum = 0;
           for (let i = m.dots.length - 1; i >= 0; i--) {
             dotSum += m.dots[i].dmgPerSec;
-            lastKind = m.dots[i].kind || "E";
             m.dots[i].timer -= 1;
             if (m.dots[i].timer <= 0) m.dots.splice(i, 1);
           }
-          if (dotSum > 0) applyDamageToMob(m, dotSum / Math.max(1, getAd()), "독 ", true, lastKind);
+          if (dotSum > 0) applyDamageToMob(m, dotSum / Math.max(1, getAd()), "독 ", true);
         }
         checkWaveClear();
       }
@@ -848,32 +846,23 @@
 
       const teemoGroup = new THREE.Group(); teemoGroup.position.set(-4.2, 0, 0); scene.add(teemoGroup);
       const teemoPivot = new THREE.Group(); teemoPivot.rotation.y = TEEMO_FACE_Y; teemoGroup.add(teemoPivot);
-      const wBuffGroup = new THREE.Group(); wBuffGroup.position.set(0, 1.1, 0); wBuffGroup.visible = false; teemoGroup.add(wBuffGroup);
+      const wRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.08, 10, 28),
+        new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.72 })
+      );
+      wRing.rotation.x = Math.PI / 2;
+      wRing.position.set(0, 0.25, 0);
+      wRing.visible = false;
+      teemoGroup.add(wRing);
 
       const mobContainer = new THREE.Group(); scene.add(mobContainer);
       const projContainer = new THREE.Group(); scene.add(projContainer);
-      const fxContainer = new THREE.Group(); scene.add(fxContainer);
       const loader = new GLTFLoader();
       const gltfCache = new Map();
+      let teemoRTemplate = null;
 
-      const FX_MESH_HINTS = {
-        BA_mis: ["BA_mis", "Cap", "Spit"],
-        BA_tar: ["BA_tar", "flash1", "SolidBeams"],
-        Q_mis:  ["Q_mis", "dart", "Cap", "Conemesh_END"],
-        Q_tar:  ["Q_tar", "Spikes", "HotSpikes", "CenterFlare"],
-        W_buf2: ["W_buf2", "Pierce_L", "Pierce_R", "Pierce_L1", "Pierce_R1"],
-        E_mis:  ["E_mis", "dart"],
-        E_tar:  ["E_tar", "CenterFlare", "SolidBeams"],
-        E_Poison: ["E_Poison", "poisonBall_fade"],
-        R_Mis:  ["R_Mis", "grenade", "grenade1"],
-        R_tar:  ["R_tar", "Cone", "poolRes"],
-        R_Debuff: ["R_Debuff", "greengas"],
-      };
-
-      const teemoFxNodes = new Map();
-      const teemoFxClips = new Map();
+      const activeDarts = [];
       const activeArcs = [];
-      const activeFx = [];
 
       let teemoMixer = null, teemoClips = [], currentTeemoAction = null, currentTeemoKey = "";
       const mobEntries = new Map();
@@ -910,134 +899,49 @@
         return p;
       };
 
-      const cloneFxNodeSafe = (node) => {
-        if (!node) return null;
-        try {
-          const c = skeletonClone(node);
-          c.traverse((o) => { o.visible = true; });
-          return c;
-        } catch (_) {
-          const c = node.clone(true);
-          c.traverse((o) => { o.visible = true; });
-          return c;
-        }
+      const createDartMesh = (kind) => {
+        const color = kind === "Q" ? 0x38bdf8 : (kind === "E" ? 0x4ade80 : 0xa3e635);
+        const g = new THREE.Group();
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.52, 8), new THREE.MeshBasicMaterial({ color }));
+        tip.rotation.z = -Math.PI / 2;
+        tip.position.x = 0.22;
+        const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.36, 6), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+        tail.rotation.z = -Math.PI / 2;
+        tail.position.x = -0.18;
+        g.add(tip, tail);
+        return g;
       };
 
-      const indexTeemoEffects = (gltf) => {
-        teemoFxNodes.clear();
-        teemoFxClips.clear();
-        const lowerMap = new Map();
-        gltf.scene.traverse((obj) => {
-          if (obj.name) lowerMap.set(obj.name.toLowerCase(), obj);
-        });
-        for (const [key, hints] of Object.entries(FX_MESH_HINTS)) {
-          let found = null;
-          for (const h of hints) {
-            found = lowerMap.get(h.toLowerCase()) || gltf.scene.getObjectByName(h) || null;
-            if (found) break;
-          }
-          if (found) teemoFxNodes.set(key, found);
-        }
-        for (const clip of (gltf.animations || [])) {
-          const cname = (clip.name || "").toLowerCase();
-          for (const key of Object.keys(FX_MESH_HINTS)) {
-            if (cname.includes(key.toLowerCase())) teemoFxClips.set(key, clip);
-          }
-        }
-
-        wBuffGroup.clear();
-        const wNode = teemoFxNodes.get("W_buf2");
-        if (wNode) {
-          const clone = cloneFxNodeSafe(wNode);
-          if (clone) wBuffGroup.add(clone);
-        } else {
-          const ring = new THREE.Mesh(
-            new THREE.TorusGeometry(0.95, 0.08, 10, 28),
-            new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.72 })
-          );
-          ring.rotation.x = Math.PI / 2;
-          wBuffGroup.add(ring);
-        }
-      };
-
-      syncWBuffHook = (on) => { wBuffGroup.visible = Boolean(on); };
-
-      const makeFallbackFxMesh = (key, isMis) => {
-        const palette = {
-          BA_mis: 0xa3e635, BA_tar: 0xfef08a,
-          Q_mis: 0x38bdf8,  Q_tar: 0x7dd3fc,
-          E_mis: 0x4ade80,  E_tar: 0x22c55e, E_Poison: 0x16a34a,
-          R_Mis: 0x84cc16,  R_tar: 0xa3e635, R_Debuff: 0x65a30d,
-        };
-        const col = palette[key] ?? 0x4ade80;
-        if (isMis) {
-          if (key === "R_Mis") {
-            return new THREE.Mesh(
-              new THREE.DodecahedronGeometry(0.42, 0),
-              new THREE.MeshStandardMaterial({ color: col, emissive: 0x3f6212 })
-            );
-          }
-          return new THREE.Mesh(
-            new THREE.SphereGeometry(0.18, 10, 10),
-            new THREE.MeshBasicMaterial({ color: col })
-          );
-        }
-        return new THREE.Mesh(
-          new THREE.RingGeometry(0.28, 0.65, 18),
-          new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
-        );
-      };
-
-      spawnFxHook = (key, targetMob, durOverride = null) => {
-        const isMis = /_mis$/i.test(key);
-        const start = new THREE.Vector3(-3.3, 1.3, 0);
+      spawnDartHook = (targetMob, kind = "BA", dur = 0.14) => {
+        const start = new THREE.Vector3(-3.3, 1.35, 0);
         const entry = targetMob && mobEntries.get(targetMob.id);
-        const end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.85, 0)) : new THREE.Vector3(3.6, 0.85, 0);
-
-        if (isMis) {
-          const mesh = teemoFxNodes.has(key)
-            ? cloneFxNodeSafe(teemoFxNodes.get(key)) || makeFallbackFxMesh(key, true)
-            : makeFallbackFxMesh(key, true);
-          mesh.position.copy(start);
-          projContainer.add(mesh);
-
-          let mixer = null;
-          const clip = teemoFxClips.get(key);
-          if (clip) {
-            mixer = new THREE.AnimationMixer(mesh);
-            const act = mixer.clipAction(clip);
-            act.setLoop(THREE.LoopRepeat, Infinity);
-            act.play();
-          }
-          const isArc = key === "R_Mis";
-          activeArcs.push({
-            mesh, mixer, start, end,
-            peak: isArc ? 3.2 : 0.4,
-            t: 0,
-            dur: durOverride ?? (isArc ? 0.55 : 0.14),
-            spin: isArc ? 11 : 2,
-          });
-          return;
-        }
-
-        const obj = teemoFxNodes.has(key)
-          ? cloneFxNodeSafe(teemoFxNodes.get(key)) || makeFallbackFxMesh(key, false)
-          : makeFallbackFxMesh(key, false);
-        if (obj.geometry?.type === "RingGeometry") obj.rotation.x = -Math.PI / 2;
-        obj.position.copy(end);
-        fxContainer.add(obj);
-
-        let mixer = null;
-        const clip = teemoFxClips.get(key);
-        if (clip) {
-          mixer = new THREE.AnimationMixer(obj);
-          const act = mixer.clipAction(clip);
-          act.setLoop(THREE.LoopOnce);
-          act.play();
-        }
-        const isDebuff = key === "E_Poison" || key === "R_Debuff";
-        activeFx.push({ obj, mixer, t: 0, dur: isDebuff ? 0.7 : 0.25, followMobId: targetMob?.id || null });
+        const end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.9, 0)) : new THREE.Vector3(3.6, 0.9, 0);
+        const mesh = createDartMesh(kind);
+        mesh.position.copy(start);
+        const dirVec = end.clone().sub(start).normalize();
+        mesh.lookAt(start.clone().add(dirVec));
+        mesh.rotateY(Math.PI / 2);
+        projContainer.add(mesh);
+        activeDarts.push({ mesh, start, end, t: 0, dur });
       };
+
+      throwTeemoRHook = (targetMob, dur = 0.55) => {
+        const mesh = teemoRTemplate
+          ? skeletonClone(teemoRTemplate.scene)
+          : new THREE.Mesh(
+              new THREE.DodecahedronGeometry(0.42, 0),
+              new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x3f6212 })
+            );
+        if (teemoRTemplate) mesh.scale.setScalar(UNIT_SCALE.teemoR);
+        const entry = targetMob && mobEntries.get(targetMob.id);
+        const end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.75, 0)) : new THREE.Vector3(3.8, 0.75, 0);
+        const start = new THREE.Vector3(-3.3, 1.35, 0);
+        mesh.position.copy(start);
+        projContainer.add(mesh);
+        activeArcs.push({ mesh, start, end, peak: 3.2, t: 0, dur });
+      };
+
+      syncWBuffHook = (on) => { wRing.visible = Boolean(on); };
 
       const playTeemoClip = (mode) => {
         if (!teemoMixer || !teemoClips.length) return;
@@ -1052,26 +956,31 @@
           clip = candidates[0] || findClip(teemoClips, [/attack/i]);
         }
         if (!clip) return;
-        const key = `${mode}:${clip.name}`;
+
         const isAttack = mode === "attack";
+        const key = `${mode}:${clip.name}`;
         if (!isAttack && currentTeemoKey === key && currentTeemoAction?.isRunning()) return;
-        currentTeemoKey = key;
-        if (currentTeemoAction && currentTeemoAction !== teemoMixer.clipAction(clip)) {
-          currentTeemoAction.stop();
-        }
+
+        if (currentTeemoAction && currentTeemoAction.getClip() !== clip) currentTeemoAction.stop();
         const act = teemoMixer.clipAction(clip);
         act.enabled = true; act.setEffectiveWeight(1); act.paused = false;
-        act.setLoop(THREE.LoopRepeat, Infinity);
-        act.reset().play();
+
+        if (isAttack) {
+          const intervalSec = 1 / Math.max(0.2, getAs());
+          const clipDur = Math.max(0.08, clip.duration || 0.4);
+          act.setLoop(THREE.LoopOnce, 1);
+          act.clampWhenFinished = false;
+          act.setEffectiveTimeScale(Math.max(1.0, clipDur / Math.min(intervalSec, clipDur * 1.15)));
+          act.reset().play();
+        } else {
+          act.setLoop(THREE.LoopRepeat, Infinity);
+          if (currentTeemoKey !== key) act.reset().play();
+        }
         currentTeemoAction = act;
+        currentTeemoKey = key;
       };
 
       teemoPlayAnimHook = playTeemoClip;
-      teemoSpeedHook = (aps) => {
-        if (!currentTeemoAction) return;
-        const dur = Math.max(0.05, currentTeemoAction.getClip().duration || 1);
-        currentTeemoAction.setEffectiveTimeScale(Math.max(0.75, dur * aps));
-      };
 
       loader.load(encodeURI(TEEMO_URL), (gltf) => {
         teemoPivot.clear();
@@ -1079,9 +988,10 @@
         teemoPivot.add(gltf.scene);
         teemoClips = gltf.animations || [];
         teemoMixer = new THREE.AnimationMixer(gltf.scene);
-        indexTeemoEffects(gltf);
         playTeemoClip("attack");
       }, undefined, () => setLog("티모.glb 로드 실패"));
+
+      tryLoadUrl(TEEMO_R_URL).then((gltf) => { teemoRTemplate = gltf; });
 
       const slotPos = (m, list) => {
         if (m.isBoss) return [3.6, 0, 0];
@@ -1168,34 +1078,24 @@
       (function rLoop(now) {
         const dt = Math.min(0.05, (now - p) / 1000) * speedMul; p = now;
         if (teemoMixer) teemoMixer.update(dt);
-        if (wBuffGroup.visible) wBuffGroup.rotation.y += dt * 3.5;
+        if (wRing.visible) wRing.rotation.z += dt * 3.5;
+
+        for (let i = activeDarts.length - 1; i >= 0; i--) {
+          const d = activeDarts[i];
+          d.t += dt;
+          const k = Math.min(1, d.t / d.dur);
+          d.mesh.position.lerpVectors(d.start, d.end, k);
+          if (k >= 1) { projContainer.remove(d.mesh); activeDarts.splice(i, 1); }
+        }
 
         for (let i = activeArcs.length - 1; i >= 0; i--) {
           const a = activeArcs[i];
           a.t += dt;
-          if (a.mixer) a.mixer.update(dt);
           const k = Math.min(1, a.t / a.dur);
           a.mesh.position.lerpVectors(a.start, a.end, k);
           a.mesh.position.y += 4 * a.peak * k * (1 - k);
-          a.mesh.rotation.z -= dt * a.spin;
-          if (k >= 1) {
-            projContainer.remove(a.mesh);
-            activeArcs.splice(i, 1);
-          }
-        }
-
-        for (let i = activeFx.length - 1; i >= 0; i--) {
-          const f = activeFx[i];
-          if (f.mixer) f.mixer.update(dt);
-          f.t += dt;
-          if (f.followMobId) {
-            const entry = mobEntries.get(f.followMobId);
-            if (entry) f.obj.position.copy(entry.group.position).add(new THREE.Vector3(0, 0.9, 0));
-          }
-          if (f.t >= f.dur) {
-            fxContainer.remove(f.obj);
-            activeFx.splice(i, 1);
-          }
+          a.mesh.rotation.z -= dt * 11;
+          if (k >= 1) { projContainer.remove(a.mesh); activeArcs.splice(i, 1); }
         }
 
         for (const [id, entry] of mobEntries.entries()) {
