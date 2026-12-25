@@ -287,7 +287,6 @@
 
   <script>
     const TEEMO_URL = "/games/assets/models/티모.glb";
-    const TEEMO_R_URL = "/games/assets/models/티모R.glb";
     const MODEL_BASE = "/games/assets/models/";
     const BG_IMAGE_URL = "/games/assets/bg/lane_bg.png";
     const BOSS_MANIFEST_URL = "/games/assets/models/bosses.json";
@@ -297,6 +296,7 @@
     const MOB_FACE_Y = -Math.PI / 2;
     const BOSS_TIME_LIMIT = 30;
 
+    // 롤 기준 체급 비율 보정 (티모 1.0 기준)
     const UNIT_SCALE = {
       teemo: 1.0,
       melee: 1.0,
@@ -813,12 +813,24 @@
       const fxContainer = new THREE.Group(); scene.add(fxContainer);
       const loader = new GLTFLoader();
       const gltfCache = new Map();
-      let teemoRTemplate = null;
+
+      // VFX 스크린샷 기준 메시 힌트 + 키 매핑
+      const FX_MESH_HINTS = {
+        BA_mis: ["BA_mis", "Cap", "Spit"],
+        BA_tar: ["BA_tar", "flash1", "SolidBeams"],
+        Q_mis:  ["Q_mis", "dart", "Cap", "Conemesh_END"],
+        Q_tar:  ["Q_tar", "Spikes", "HotSpikes", "CenterFlare"],
+        W_buf2: ["W_buf2", "Pierce_L", "Pierce_R", "Pierce_L1", "Pierce_R1"],
+        E_mis:  ["E_mis", "dart"],
+        E_tar:  ["E_tar", "CenterFlare", "SolidBeams"],
+        E_Poison: ["E_Poison", "poisonBall_fade"],
+        R_Mis:  ["R_Mis", "grenade", "grenade1"],
+        R_tar:  ["R_tar", "Cone", "poolRes"],
+        R_Debuff: ["R_Debuff", "greengas"],
+      };
 
       const teemoFxNodes = new Map();
       const teemoFxClips = new Map();
-      const FX_KEYS = ["BA_mis", "BA_tar", "Q_mis", "Q_tar", "W_buf2", "E_mis", "E_tar", "E_Poison", "R_Mis", "R_tar", "R_Debuff"];
-
       const activeArcs = [];
       const activeFx = [];
 
@@ -874,25 +886,23 @@
         teemoFxNodes.clear();
         teemoFxClips.clear();
         const lowerMap = new Map();
-        const allNames = [];
         gltf.scene.traverse((obj) => {
-          if (obj.name) {
-            allNames.push(obj.name);
-            lowerMap.set(obj.name.toLowerCase(), obj);
-          }
+          if (obj.name) lowerMap.set(obj.name.toLowerCase(), obj);
         });
-        for (const k of FX_KEYS) {
-          const found = lowerMap.get(k.toLowerCase()) || gltf.scene.getObjectByName(k) || null;
-          if (found) teemoFxNodes.set(k, found);
+        for (const [key, hints] of Object.entries(FX_MESH_HINTS)) {
+          let found = null;
+          for (const h of hints) {
+            found = lowerMap.get(h.toLowerCase()) || gltf.scene.getObjectByName(h) || null;
+            if (found) break;
+          }
+          if (found) teemoFxNodes.set(key, found);
         }
-        const clipNames = (gltf.animations || []).map((c) => c.name || "");
         for (const clip of (gltf.animations || [])) {
           const cname = (clip.name || "").toLowerCase();
-          for (const k of FX_KEYS) {
-            if (cname.includes(k.toLowerCase())) teemoFxClips.set(k, clip);
+          for (const key of Object.keys(FX_MESH_HINTS)) {
+            if (cname.includes(key.toLowerCase())) teemoFxClips.set(key, clip);
           }
         }
-        console.info("[Teemo FX nodes]", [...teemoFxNodes.keys()], "clips:", clipNames, "sample names:", allNames.slice(0, 25));
 
         wBuffGroup.clear();
         const wNode = teemoFxNodes.get("W_buf2");
@@ -902,7 +912,7 @@
         } else {
           const ring = new THREE.Mesh(
             new THREE.TorusGeometry(0.95, 0.08, 10, 28),
-            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 })
+            new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.72 })
           );
           ring.rotation.x = Math.PI / 2;
           wBuffGroup.add(ring);
@@ -920,14 +930,20 @@
         };
         const col = palette[key] ?? 0x4ade80;
         if (isMis) {
+          if (key === "R_Mis") {
+            return new THREE.Mesh(
+              new THREE.DodecahedronGeometry(0.42, 0),
+              new THREE.MeshStandardMaterial({ color: col, emissive: 0x3f6212 })
+            );
+          }
           return new THREE.Mesh(
-            new THREE.SphereGeometry(key === "R_Mis" ? 0.35 : 0.18, 10, 10),
+            new THREE.SphereGeometry(0.18, 10, 10),
             new THREE.MeshBasicMaterial({ color: col })
           );
         }
         return new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.32, 0),
-          new THREE.MeshBasicMaterial({ color: col, wireframe: true })
+          new THREE.RingGeometry(0.28, 0.65, 18),
+          new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
         );
       };
 
@@ -938,15 +954,9 @@
         const end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.85, 0)) : new THREE.Vector3(3.6, 0.85, 0);
 
         if (isMis) {
-          let mesh = null;
-          if (key === "R_Mis" && teemoRTemplate) {
-            mesh = cloneFxNodeSafe(teemoRTemplate.scene);
-            if (mesh) mesh.scale.setScalar(UNIT_SCALE.teemo);
-          } else if (teemoFxNodes.has(key)) {
-            mesh = cloneFxNodeSafe(teemoFxNodes.get(key));
-          }
-          if (!mesh) mesh = makeFallbackFxMesh(key, true);
-
+          const mesh = teemoFxNodes.has(key)
+            ? cloneFxNodeSafe(teemoFxNodes.get(key)) || makeFallbackFxMesh(key, true)
+            : makeFallbackFxMesh(key, true);
           mesh.position.copy(start);
           projContainer.add(mesh);
 
@@ -961,16 +971,18 @@
           const isArc = key === "R_Mis";
           activeArcs.push({
             mesh, mixer, start, end,
-            peak: isArc ? 3.2 : 0.45,
+            peak: isArc ? 3.2 : 0.4,
             t: 0,
-            dur: isArc ? 0.55 : 0.16,
+            dur: isArc ? 0.55 : 0.14,
             spin: isArc ? 11 : 2,
           });
           return;
         }
 
-        let obj = teemoFxNodes.has(key) ? cloneFxNodeSafe(teemoFxNodes.get(key)) : null;
-        if (!obj) obj = makeFallbackFxMesh(key, false);
+        const obj = teemoFxNodes.has(key)
+          ? cloneFxNodeSafe(teemoFxNodes.get(key)) || makeFallbackFxMesh(key, false)
+          : makeFallbackFxMesh(key, false);
+        if (obj.geometry?.type === "RingGeometry") obj.rotation.x = -Math.PI / 2;
         obj.position.copy(end);
         fxContainer.add(obj);
 
@@ -983,26 +995,33 @@
           act.play();
         }
         const isDebuff = key === "E_Poison" || key === "R_Debuff";
-        activeFx.push({ obj, mixer, t: 0, dur: isDebuff ? 0.75 : 0.28, followMobId: targetMob?.id || null });
+        activeFx.push({ obj, mixer, t: 0, dur: isDebuff ? 0.7 : 0.25, followMobId: targetMob?.id || null });
       };
 
       const playTeemoClip = (mode) => {
         if (!teemoMixer || !teemoClips.length) return;
         let clip = null;
         if (mode === "idle") clip = findClip(teemoClips, [/idle/i]);
-        else if (mode === "spell1") clip = findClip(teemoClips, [/spell1/i, /attack1/i]);
+        else if (mode === "spell1") clip = findClip(teemoClips, [/spell1/i, /attack/i]);
         else if (mode === "spell2") clip = findClip(teemoClips, [/spell2/i, /attack/i]);
         else if (mode === "spell4") clip = findClip(teemoClips, [/spell4/i, /attack/i]);
-        else clip = findClip(teemoClips, [/attack1/i, /attack/i]);
+        else {
+          const candidates = teemoClips.filter((c) => /attack/i.test(c.name || "") && (c.tracks?.length || 0) > 0);
+          candidates.sort((a, b) => (a.duration || 99) - (b.duration || 99));
+          clip = candidates[0] || findClip(teemoClips, [/attack/i]);
+        }
         if (!clip) return;
         const key = `${mode}:${clip.name}`;
-        if (currentTeemoKey === key && currentTeemoAction?.isRunning()) return;
+        const isAttack = mode === "attack";
+        if (!isAttack && currentTeemoKey === key && currentTeemoAction?.isRunning()) return;
         currentTeemoKey = key;
-        if (currentTeemoAction) currentTeemoAction.fadeOut(0.12);
+        if (currentTeemoAction && currentTeemoAction !== teemoMixer.clipAction(clip)) {
+          currentTeemoAction.stop();
+        }
         const act = teemoMixer.clipAction(clip);
         act.enabled = true; act.setEffectiveWeight(1); act.paused = false;
         act.setLoop(THREE.LoopRepeat, Infinity);
-        act.reset().fadeIn(0.12).play();
+        act.reset().play();
         currentTeemoAction = act;
       };
 
@@ -1010,7 +1029,7 @@
       teemoSpeedHook = (aps) => {
         if (!currentTeemoAction) return;
         const dur = Math.max(0.05, currentTeemoAction.getClip().duration || 1);
-        currentTeemoAction.setEffectiveTimeScale(Math.max(0.6, dur * aps));
+        currentTeemoAction.setEffectiveTimeScale(Math.max(0.75, dur * aps));
       };
 
       loader.load(encodeURI(TEEMO_URL), (gltf) => {
@@ -1022,8 +1041,6 @@
         indexTeemoEffects(gltf);
         playTeemoClip("attack");
       }, undefined, () => setLog("티모.glb 로드 실패"));
-
-      tryLoadUrl(TEEMO_R_URL).then((gltf) => { teemoRTemplate = gltf; });
 
       const slotPos = (m, list) => {
         if (m.isBoss) return [3.6, 0, 0];
