@@ -288,8 +288,8 @@
   <script>
     const TEEMO_URL = "/games/assets/models/티모.glb";
     const TEEMO_R_URL = "/games/assets/models/티모R.glb";
-    const MINION_BASE = "/games/assets/models/";
-    const BG_IMAGE_URL = "/games/assets/bg/lane_bg.png"; // 업로드한 배경 이미지 경로
+    const MODEL_BASE = "/games/assets/models/";
+    const BG_IMAGE_URL = "/games/assets/bg/lane_bg.png";
     const BOSS_MANIFEST_URL = "/games/assets/models/bosses.json";
     const THREE_BASE = "https://cdn.jsdelivr.net/npm/three@0.169.0";
 
@@ -647,7 +647,6 @@
       spawnWaveGroup(); updateUI();
     });
 
-    // 배경 이미지 로드 확인 후 스크롤 적용
     const bgEl = document.getElementById("bg-scroll");
     const bgProbe = new Image();
     bgProbe.onload = () => { bgEl.style.backgroundImage = `url("${encodeURI(BG_IMAGE_URL)}")`; };
@@ -679,7 +678,6 @@
 
       state.mp = Math.min(getMaxMp(), state.mp + getMpRegen() * dt);
 
-      // 티모 전진 느낌의 배경 스크롤 (전투 중 빠르고, 대기 중 완만)
       const bgSpeed = mobs.some((m) => m.hp > 0) ? 42 : 14;
       bgOffset = (bgOffset - bgSpeed * dt) % 2048;
       if (bgProbe.complete && bgProbe.naturalWidth) {
@@ -689,7 +687,8 @@
       if (cycleStep === 3 && mobs.some((m) => m.hp > 0)) {
         bossTimer -= dt;
         if (bossTimer <= 0) {
-          setLog(`${activeBossName || "보스"} 제한시간(30초) 초과! 재도전합니다.`);
+          cycleStep = 2;
+          setLog(`${activeBossName || "보스"} 제한시간 초과! 웨이브${state.waveSet}-3으로 복귀합니다.`);
           spawnWaveGroup();
         }
       }
@@ -805,7 +804,6 @@
       const projContainer = new THREE.Group(); scene.add(projContainer);
       const loader = new GLTFLoader();
       const gltfCache = new Map();
-      const missingBossFiles = new Set();
       let teemoRTemplate = null;
       const activeArcs = [];
 
@@ -821,24 +819,26 @@
       };
 
       const tryLoadUrl = (url) => new Promise((resolve) => {
-        loader.load(encodeURI(url), (g) => resolve(g), undefined, () => resolve(null));
+        const encoded = encodeURI(url);
+        loader.load(encoded, (g) => resolve(g), undefined, () => {
+          console.warn("[GLTF 404]", url, "->", encoded);
+          resolve(null);
+        });
       });
 
       const loadCachedGltf = async (file, isBoss = false) => {
         const key = `${isBoss ? "boss:" : "mob:"}${file}`;
         if (gltfCache.has(key)) return gltfCache.get(key);
-        if (isBoss && missingBossFiles.has(file)) return null;
         const p = (async () => {
-          const url = MINION_BASE + file; // 실제 업로드 위치에 맞춰 단일 경로 조회(404 반복 방지)
+          const url = MODEL_BASE + file;
           const g = await tryLoadUrl(url);
           if (!g) {
-            if (isBoss) missingBossFiles.add(file);
-            setLog(`모델 없음: ${file} (보스 폴더 업로드 확인 필요)`);
+            setLog(`모델 로드 실패: ${url}`);
             return null;
           }
           return g;
         })();
-        gltfCache.set(key, p);
+        if (!isBoss) gltfCache.set(key, p);
         return p;
       };
 
@@ -897,7 +897,7 @@
         activeArcs.push({ mesh, start, end, peak: 3.2, t: 0, dur: 0.55 });
       };
 
-      // [M][R] / [M][R][S] / [M][R] 3행 블록 배치
+      // [M][R] / [M][R][S] / [M][R] 블록 배치 (x: 전후, z: 상하)
       const slotPos = (m, list) => {
         if (m.isBoss) return [4.2, 0, 0];
         const rowZ = { melee: -3.2, ranged: 0.0, siege: 3.2 };
@@ -905,9 +905,9 @@
         if (m.type === "siege") return [5.2, 0, z];
         const same = list.filter((x) => x.type === m.type);
         const idx = same.findIndex((x) => x.id === m.id);
-        const baseX = m.type === "melee" ? 1.0 : 3.1;
-        const offset = (same.length === 3 ? idx - 1 : idx - 0.5) * 1.1;
-        return [baseX + offset * 0.45, 0, z];
+        const baseX = m.type === "melee" ? 1.2 : 3.2;
+        const offset = (same.length === 3 ? idx - 1 : idx - 0.5) * 0.9;
+        return [baseX + offset * 0.35, 0, z];
       };
 
       syncMobs3DHook = async (list, seq = spawnSeq) => {
@@ -929,7 +929,7 @@
           mobEntries.set(m.id, entry);
 
           const gltf = await loadCachedGltf(m.file, m.isBoss);
-          if (seq !== latestSeq) return; // 웨이브 전환 경합 방지
+          if (seq !== latestSeq) return;
           if (!gltf) {
             const fb = new THREE.Mesh(
               new THREE.BoxGeometry(m.isBoss ? 2.2 : 1.0, m.isBoss ? 2.4 : 1.2, m.isBoss ? 2.2 : 1.0),
@@ -977,7 +977,6 @@
       window.addEventListener("resize", resize); resize();
       use2dFallback = false;
 
-      // 초기화 완료 후 웨이브1-1 스폰
       await loadBossManifest();
       spawnWaveGroup();
       updateUI();
