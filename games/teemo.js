@@ -34,21 +34,21 @@
     "t1_갈리오", "t1_신_짜오", "승리의_렝가"
   ];
 
-  const UNIT_SCALE = { melee: 1.0, ranged: 1.0, siege: 1.15, teemoR: 1.2, bossDefault: 1.8 };
+  const UNIT_SCALE = { melee: 0.9, ranged: 0.9, siege: 1.02, teemoR: 1.05, bossDefault: 1.45 };
   const UNIT_SCALE_BY_NAME = {
-    티모: 1.2, 산타_요릭: 1.85, 겨울_동화_나미: 1.75, 눈싸움_대장_볼리베어: 2.0,
-    승리의_리븐: 1.8, dj_소나_얼티밋_리믹스: 1.75, 귀염둥이_카페_니코: 1.7,
-    k_da_firestarter_카이사: 1.75, 프레스티지_true_damage_know_my_name_에코: 1.75,
-    true_damage_know_my_name_키아나: 1.75, true_damage_know_my_name_세나: 1.75,
-    true_damage_know_my_name_야스오: 1.8, 프레스티지_heartsteel_live_my_life_세트: 1.9,
-    heartsteel_live_my_life_이즈리얼: 1.75, heartsteel_live_my_life_크산테: 1.95,
-    heartsteel_live_my_life_케인: 1.85, heartsteel_live_my_life_요네: 1.85,
-    프레스티지_클래식_코그모_남작: 1.65, 악의_여단_멜: 1.8, 고대_신_우르곳: 2.05,
-    고대_신_애니비아: 2.0, 떠오른_전설_오리아나: 1.75, 떠오른_전설_트리스타나: 1.25,
-    바다의_노래_징크스: 1.75, 바다의_노래_소라카: 1.75, 요정_왕국_그웬: 1.7,
-    요정_왕국_룰루: 1.2, 프레스티지_마그마_전당_잭스: 1.85, 프레스티지_마그마_전당_베이가: 1.25,
-    더욱_녹슨_블리츠크랭크: 1.95, 더더욱_녹슨_블리츠크랭크: 1.95, 고스족_애니_모던: 1.6,
-    검은_알리스타_모던: 2.0, 람머스_남작: 1.85, t1_갈리오: 2.15, t1_신_짜오: 1.85, 승리의_렝가: 1.85
+    티모: 1.05, 산타_요릭: 1.45, 겨울_동화_나미: 1.4, 눈싸움_대장_볼리베어: 1.55,
+    승리의_리븐: 1.42, dj_소나_얼티밋_리믹스: 1.4, 귀염둥이_카페_니코: 1.35,
+    k_da_firestarter_카이사: 1.4, 프레스티지_true_damage_know_my_name_에코: 1.4,
+    true_damage_know_my_name_키아나: 1.4, true_damage_know_my_name_세나: 1.4,
+    true_damage_know_my_name_야스오: 1.42, 프레스티지_heartsteel_live_my_life_세트: 1.5,
+    heartsteel_live_my_life_이즈리얼: 1.4, heartsteel_live_my_life_크산테: 1.52,
+    heartsteel_live_my_life_케인: 1.45, heartsteel_live_my_life_요네: 1.45,
+    프레스티지_클래식_코그모_남작: 1.35, 악의_여단_멜: 1.42, 고대_신_우르곳: 1.55,
+    고대_신_애니비아: 1.52, 떠오른_전설_오리아나: 1.4, 떠오른_전설_트리스타나: 1.1,
+    바다의_노래_징크스: 1.4, 바다의_노래_소라카: 1.4, 요정_왕국_그웬: 1.38,
+    요정_왕국_룰루: 1.05, 프레스티지_마그마_전당_잭스: 1.45, 프레스티지_마그마_전당_베이가: 1.1,
+    더욱_녹슨_블리츠크랭크: 1.52, 더더욱_녹슨_블리츠크랭크: 1.52, 고스족_애니_모던: 1.3,
+    검은_알리스타_모던: 1.55, 람머스_남작: 1.45, t1_갈리오: 1.6, t1_신_짜오: 1.45, 승리의_렝가: 1.45
   };
 
   const FACTION_MODELS = {
@@ -85,6 +85,7 @@
     skE: 0,
     skR: 0,
     eEnabled: false,
+    bossEnabled: true,
     lastActiveAt: 0,
     updatedAt: 0
   };
@@ -156,9 +157,7 @@
     const wallBoost = (waveSet % 3 === 0) ? 1.35 : 1.0;
     const scale = (1.36 ** (waveSet - 1)) * wallBoost;
     const gMul = getGoldMult();
-    let kills = 0;
-    let totalHp = 0;
-    let totalGold = 0;
+    let kills = 0, totalHp = 0, totalGold = 0;
     for (let step = 0; step < 3; step++) {
       for (const type of CYCLE_GROUPS[step]) {
         const hp = Math.round((type === "siege" ? 130 : type === "ranged" ? 42 : 56) * scale);
@@ -289,8 +288,8 @@
     const proj = mob && projectMobHeadHook ? projectMobHeadHook(mob.id) : null;
     popups.push({
       mobId: mob?.id || null,
-      x: (proj ? proj.x * w : w * 0.68) + (Math.random() - 0.5) * 18,
-      y: (proj ? proj.y * h : h * 0.34) - (big ? 10 : 0),
+      x: (proj ? proj.x * w : w * 0.65) + (Math.random() - 0.5) * 16,
+      y: (proj ? proj.y * h : h * 0.42) - (big ? 8 : 0),
       text, color, big, life: 0.72
     });
   }
@@ -307,11 +306,7 @@
     const next = { source: src, timer: dotInfo.timer, dmgPerSec: dotInfo.dmgPerSec };
     if (idx >= 0) {
       const prev = mob.dots[idx];
-      mob.dots[idx] = {
-        source: src,
-        timer: Math.max(prev.timer, next.timer),
-        dmgPerSec: Math.max(prev.dmgPerSec, next.dmgPerSec)
-      };
+      mob.dots[idx] = { source: src, timer: Math.max(prev.timer, next.timer), dmgPerSec: Math.max(prev.dmgPerSec, next.dmgPerSec) };
     } else {
       mob.dots.push(next);
     }
@@ -336,11 +331,31 @@
   function checkWaveClear() {
     if (mobs.length > 0 && mobs.every((m) => m.hp <= 0)) {
       mobs = [];
-      if (cycleStep === 3) { state.waveSet += 1; cycleStep = 0; }
-      else { cycleStep += 1; }
+      if (cycleStep === 3) {
+        state.waveSet += 1;
+        cycleStep = 0;
+      } else if (cycleStep === 2 && !state.bossEnabled) {
+        state.waveSet += 1;
+        cycleStep = 0;
+      } else {
+        cycleStep += 1;
+      }
       spawnWaveGroup();
       schedulePersist();
     }
+  }
+
+  function toggleBossChallenge() {
+    state.bossEnabled = !state.bossEnabled;
+    if (!state.bossEnabled && cycleStep === 3) {
+      cycleStep = 0;
+      spawnWaveGroup();
+      setLog("보스도전 OFF — 미니언 웨이브로 복귀했습니다.");
+    } else {
+      setLog(state.bossEnabled ? "보스도전 ON" : "보스도전 OFF");
+    }
+    renderUI();
+    schedulePersist();
   }
 
   function performAutoAttack() {
@@ -352,14 +367,7 @@
     teemoPlayAnimHook?.("attack");
     const eOn = state.eEnabled && state.skE > 0;
     spawnDartHook?.(target, eOn ? "E" : "BA", 0.14);
-    queueHit(
-      0.14,
-      target,
-      1.0,
-      "",
-      false,
-      eOn ? { timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1], source: "E" } : null
-    );
+    queueHit(0.14, target, 1.0, "", false, eOn ? { timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1], source: "E" } : null);
   }
 
   function castQ() {
@@ -390,11 +398,7 @@
     alive.slice(0, 3).forEach((m, i) => {
       const dur = 0.52 + i * 0.06;
       throwTeemoRHook?.(m, dur);
-      queueHit(dur, m, R_MULT[rIdx], "", false, {
-        timer: 4.0,
-        dmgPerSec: getAd() * R_DOT_MULT[rIdx],
-        source: "R"
-      });
+      queueHit(dur, m, R_MULT[rIdx], "", false, { timer: 4.0, dmgPerSec: getAd() * R_DOT_MULT[rIdx], source: "R" });
     });
   }
 
@@ -414,6 +418,12 @@
     setT("ui-mp-bar-text", `${Math.floor(state.mp)} / ${MAX_MP}`);
     const mpFill = document.getElementById("ui-mp-fill");
     if (mpFill) mpFill.style.width = `${(state.mp / MAX_MP) * 100}%`;
+
+    const bossBtn = document.getElementById("btn-boss-toggle");
+    if (bossBtn) {
+      bossBtn.classList.toggle("is-on", Boolean(state.bossEnabled));
+      bossBtn.textContent = state.bossEnabled ? "보스 ON" : "보스 OFF";
+    }
 
     setT("mp-q", state.skQ > 0 ? Q_MP[state.skQ - 1] : 70);
     setT("mp-w", 40);
@@ -478,6 +488,7 @@
       skE: Number(saved.skE) || 0,
       skR: Number(saved.skR) || 0,
       eEnabled: Boolean(saved.eEnabled),
+      bossEnabled: saved.bossEnabled === undefined ? true : Boolean(saved.bossEnabled),
       lastActiveAt: Number(saved.lastActiveAt || 0),
       updatedAt: hub.parseTs(saved.updatedAt) || Date.now()
     });
@@ -536,10 +547,7 @@
       for (let i = pendingHits.length - 1; i >= 0; i--) {
         const h = pendingHits[i]; if (simTime < h.at) continue; pendingHits.splice(i, 1);
         const mob = mobs.find((m) => m.id === h.mobId && m.hp > 0);
-        if (mob) {
-          applyDamageToMob(mob, h.mult, h.prefix, h.isDot);
-          if (h.dotInfo) upsertMobDot(mob, h.dotInfo);
-        }
+        if (mob) { applyDamageToMob(mob, h.mult, h.prefix, h.isDot); if (h.dotInfo) upsertMobDot(mob, h.dotInfo); }
       }
       checkWaveClear();
 
@@ -568,9 +576,9 @@
         const p = popups[i];
         const proj = p.mobId && projectMobHeadHook ? projectMobHeadHook(p.mobId) : null;
         if (proj) p.x = proj.x * w;
-        p.y -= 40 * rawDt; p.life -= rawDt;
+        p.y -= 36 * rawDt; p.life -= rawDt;
         fxCtx.globalAlpha = Math.max(0, p.life / 0.72);
-        fxCtx.font = p.big ? "900 20px sans-serif" : "900 15px sans-serif";
+        fxCtx.font = p.big ? "900 18px sans-serif" : "900 14px sans-serif";
         fxCtx.textAlign = "center"; fxCtx.fillStyle = "#000"; fxCtx.fillText(p.text, p.x + 2, p.y + 2);
         fxCtx.fillStyle = p.color; fxCtx.fillText(p.text, p.x, p.y); fxCtx.globalAlpha = 1;
         if (p.life <= 0) popups.splice(i, 1);
@@ -586,15 +594,16 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     host.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(38, 2, 0.1, 100);
-    camera.position.set(0.4, 8.2, 11.4); camera.lookAt(1.3, 0.7, 0);
-    scene.add(new THREE.AmbientLight(0x93c5fd, 1.15));
-    const dir = new THREE.DirectionalLight(0xfffbeb, 1.85); dir.position.set(6, 12, 7); scene.add(dir);
+    const camera = new THREE.PerspectiveCamera(44, 2, 0.1, 100);
+    camera.position.set(0.2, 4.3, 8.2);
+    camera.lookAt(0.2, 0.7, 0);
+    scene.add(new THREE.AmbientLight(0x93c5fd, 1.25));
+    const dir = new THREE.DirectionalLight(0xfffbeb, 1.9); dir.position.set(5, 10, 7); scene.add(dir);
 
-    const teemoGroup = new THREE.Group(); teemoGroup.position.set(-4.2, 0, 0); scene.add(teemoGroup);
+    const teemoGroup = new THREE.Group(); teemoGroup.position.set(-2.3, 0, 0); scene.add(teemoGroup);
     const teemoPivot = new THREE.Group(); teemoPivot.rotation.y = TEEMO_FACE_Y; teemoGroup.add(teemoPivot);
-    const wBuffGroup = new THREE.Group(); wBuffGroup.position.set(0, 0.25, 0); wBuffGroup.visible = false;
-    const wRingOuter = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.085, 12, 32), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85 }));
+    const wBuffGroup = new THREE.Group(); wBuffGroup.position.set(0, 0.2, 0); wBuffGroup.visible = false;
+    const wRingOuter = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 12, 32), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85 }));
     wRingOuter.rotation.x = Math.PI / 2;
     wBuffGroup.add(wRingOuter); teemoGroup.add(wBuffGroup);
 
@@ -613,7 +622,7 @@
     };
     const tryLoad = (url) => new Promise((res) => loader.load(encodeURI(url), (g) => res(g), undefined, () => res(null)));
 
-    projectMobHeadHook = (id) => { const e = mobEntries.get(id); if (!e) return null; e.group.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(e.group); const v = new THREE.Vector3(e.group.position.x, (Number.isFinite(b.max.y) ? b.max.y : 1.5) + 0.35, e.group.position.z).project(camera); return { x: v.x * 0.5 + 0.5, y: -v.y * 0.5 + 0.5 }; };
+    projectMobHeadHook = (id) => { const e = mobEntries.get(id); if (!e) return null; e.group.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(e.group); const v = new THREE.Vector3(e.group.position.x, (Number.isFinite(b.max.y) ? b.max.y : 1.3) + 0.25, e.group.position.z).project(camera); return { x: v.x * 0.5 + 0.5, y: -v.y * 0.5 + 0.5 }; };
     syncWBuffHook = (on) => { wBuffGroup.visible = Boolean(on); };
 
     syncPoisonAuraHook = (list) => {
@@ -625,65 +634,43 @@
 
     const createDartMesh = (kind) => {
       const palette = {
-        BA: { body: 0x84cc16, tip: 0xfef08a, fin: 0x4d7c0f, scale: 1.0 },
-        Q:  { body: 0x38bdf8, tip: 0xe0f2fe, fin: 0x0284c7, scale: 1.35 },
-        E:  { body: 0x22c55e, tip: 0xdcfce7, fin: 0x15803d, scale: 1.15 }
+        BA: { body: 0x84cc16, tip: 0xfef08a, fin: 0x4d7c0f, scale: 0.9 },
+        Q:  { body: 0x38bdf8, tip: 0xe0f2fe, fin: 0x0284c7, scale: 1.2 },
+        E:  { body: 0x22c55e, tip: 0xdcfce7, fin: 0x15803d, scale: 1.05 }
       };
       const p = palette[kind] || palette.BA;
       const g = new THREE.Group();
-
-      const shaft = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.065, 0.045, 0.68, 10),
-        new THREE.MeshStandardMaterial({ color: p.body, emissive: p.body, emissiveIntensity: 0.35, metalness: 0.3, roughness: 0.3 })
-      );
-      shaft.rotation.z = -Math.PI / 2;
-      shaft.position.x = -0.02;
-
-      const tip = new THREE.Mesh(
-        new THREE.ConeGeometry(0.14, 0.38, 10),
-        new THREE.MeshStandardMaterial({ color: p.tip, emissive: p.tip, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.2 })
-      );
-      tip.rotation.z = -Math.PI / 2;
-      tip.position.x = 0.48;
-
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.62, 10), new THREE.MeshStandardMaterial({ color: p.body, emissive: p.body, emissiveIntensity: 0.35, metalness: 0.3, roughness: 0.3 }));
+      shaft.rotation.z = -Math.PI / 2; shaft.position.x = -0.02;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.34, 10), new THREE.MeshStandardMaterial({ color: p.tip, emissive: p.tip, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.2 }));
+      tip.rotation.z = -Math.PI / 2; tip.position.x = 0.44;
       const finMat = new THREE.MeshStandardMaterial({ color: p.fin, emissive: p.fin, emissiveIntensity: 0.2, side: THREE.DoubleSide });
-      const finGeo = new THREE.BoxGeometry(0.28, 0.24, 0.03);
-      const finA = new THREE.Mesh(finGeo, finMat);
-      finA.position.x = -0.26;
-      const finB = new THREE.Mesh(finGeo, finMat);
-      finB.rotation.x = Math.PI / 2;
-      finB.position.x = -0.26;
-
-      const trail = new THREE.Mesh(
-        new THREE.ConeGeometry(0.11, 0.85, 8, 1, true),
-        new THREE.MeshBasicMaterial({ color: p.body, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
-      );
-      trail.rotation.z = Math.PI / 2;
-      trail.position.x = -0.78;
-
-      g.add(shaft, tip, finA, finB, trail);
-      g.scale.setScalar(p.scale);
+      const finGeo = new THREE.BoxGeometry(0.24, 0.2, 0.03);
+      const finA = new THREE.Mesh(finGeo, finMat); finA.position.x = -0.24;
+      const finB = new THREE.Mesh(finGeo, finMat); finB.rotation.x = Math.PI / 2; finB.position.x = -0.24;
+      const trail = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.72, 8, 1, true), new THREE.MeshBasicMaterial({ color: p.body, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
+      trail.rotation.z = Math.PI / 2; trail.position.x = -0.7;
+      g.add(shaft, tip, finA, finB, trail); g.scale.setScalar(p.scale);
       return g;
     };
 
     spawnDartHook = (targetMob, kind, dur) => {
-      const start = new THREE.Vector3(-3.3, 1.35, 0);
+      const start = new THREE.Vector3(-1.6, 1.05, 0);
       const entry = targetMob && mobEntries.get(targetMob.id);
-      const end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.9, 0)) : new THREE.Vector3(3.6, 0.9, 0);
+      const end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.75, 0)) : new THREE.Vector3(2.2, 0.75, 0);
       const mesh = createDartMesh(kind);
       mesh.position.copy(start);
       mesh.quaternion.copy(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), end.clone().sub(start).normalize()));
-      projContainer.add(mesh);
-      activeDarts.push({ mesh, start, end, t: 0, dur });
+      projContainer.add(mesh); activeDarts.push({ mesh, start, end, t: 0, dur });
     };
 
     throwTeemoRHook = (targetMob, dur) => {
-      const mesh = teemoRTemplate ? skeletonClone(teemoRTemplate.scene) : new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), new THREE.MeshStandardMaterial({ color: 0x84cc16 }));
+      const mesh = teemoRTemplate ? skeletonClone(teemoRTemplate.scene) : new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 0), new THREE.MeshStandardMaterial({ color: 0x84cc16 }));
       if (teemoRTemplate) mesh.scale.setScalar(UNIT_SCALE.teemoR);
       const entry = targetMob && mobEntries.get(targetMob.id);
-      const end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.75, 0)) : new THREE.Vector3(3.8, 0.75, 0);
-      const start = new THREE.Vector3(-3.3, 1.35, 0); mesh.position.copy(start); projContainer.add(mesh);
-      activeArcs.push({ mesh, start, end, peak: 3.2, t: 0, dur });
+      const end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.65, 0)) : new THREE.Vector3(2.2, 0.65, 0);
+      const start = new THREE.Vector3(-1.6, 1.05, 0); mesh.position.copy(start); projContainer.add(mesh);
+      activeArcs.push({ mesh, start, end, peak: 2.3, t: 0, dur });
     };
 
     teemoPlayAnimHook = (mode) => {
@@ -709,16 +696,14 @@
         if (mobEntries.has(m.id)) continue;
         const group = new THREE.Group();
         const same = list.filter((x) => x.type === m.type), idx = same.findIndex((x) => x.id === m.id);
-        group.position.set(m.isBoss ? 3.6 : (m.type === "siege" ? 4.6 : (m.type === "melee" ? 0.8 : 2.8)), 0, m.isBoss || m.type === "siege" ? 0 : ([-2.8, 0, 2.8][idx] ?? 0));
+        group.position.set(m.isBoss ? 2.1 : (m.type === "siege" ? 2.7 : (m.type === "melee" ? 0.5 : 1.9)), 0, m.isBoss || m.type === "siege" ? 0 : ([-1.8, 0, 1.8][idx] ?? 0));
         group.rotation.y = MOB_FACE_Y; mobContainer.add(group);
 
         const poisonRing = new THREE.Mesh(
-          new THREE.TorusGeometry(m.isBoss ? 1.55 : 0.95, 0.08, 10, 28),
+          new THREE.TorusGeometry(m.isBoss ? 1.3 : 0.85, 0.075, 10, 28),
           new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.88 })
         );
-        poisonRing.rotation.x = Math.PI / 2;
-        poisonRing.position.y = 0.15;
-        poisonRing.visible = false;
+        poisonRing.rotation.x = Math.PI / 2; poisonRing.position.y = 0.14; poisonRing.visible = false;
         group.add(poisonRing);
 
         const entry = { group, poisonRing, mixer: null, clips: [], deathTimer: 0 };
@@ -726,9 +711,9 @@
 
         let p = gltfCache.get(m.file); if (!p) { p = tryLoad(MODEL_BASE + m.file); if (!m.isBoss) gltfCache.set(m.file, p); }
         const g = await p; if (seq !== latestSeq) return;
-        if (!g) { const fb = new THREE.Mesh(new THREE.BoxGeometry(1, 1.2, 1), new THREE.MeshStandardMaterial({ color: m.isBoss ? 0xef4444 : 0x3b82f6 })); fb.position.y = 0.6; group.add(fb); continue; }
+        if (!g) { const fb = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.9), new THREE.MeshStandardMaterial({ color: m.isBoss ? 0xef4444 : 0x3b82f6 })); fb.position.y = 0.55; group.add(fb); continue; }
         const clone = skeletonClone(g.scene);
-        groundWithScale(clone, m.isBoss ? Math.max(1.2, UNIT_SCALE_BY_NAME[m.key] ?? UNIT_SCALE.bossDefault) : (UNIT_SCALE[m.type] ?? 1.0));
+        groundWithScale(clone, m.isBoss ? Math.max(1.1, UNIT_SCALE_BY_NAME[m.key] ?? UNIT_SCALE.bossDefault) : (UNIT_SCALE[m.type] ?? 0.9));
         group.add(clone); entry.clips = g.animations || [];
         if (entry.clips.length) { entry.mixer = new THREE.AnimationMixer(clone); const c = pickMobClip(entry.clips); if (c) { const a = entry.mixer.clipAction(c); a.setLoop(THREE.LoopRepeat, Infinity); a.play(); } }
       }
@@ -751,7 +736,7 @@
         if (e.poisonRing?.visible) e.poisonRing.rotation.z += dt * 4.2;
         if (e.deathTimer > 0) { e.deathTimer -= dt; e.group.scale.setScalar(Math.max(0.05, e.deathTimer / 0.7)); if (e.deathTimer <= 0) { mobContainer.remove(e.group); mobEntries.delete(id); } }
       }
-      camera.position.x = 0.4 + (shake > 0 ? (Math.random() - 0.5) * 0.3 : 0);
+      camera.position.x = 0.2 + (shake > 0 ? (Math.random() - 0.5) * 0.25 : 0);
       renderer.render(scene, camera); requestAnimationFrame(rLoop);
     })(p);
   }
@@ -766,6 +751,7 @@
     document.getElementById("sk-w")?.addEventListener("click", castW);
     document.getElementById("sk-e")?.addEventListener("click", toggleE);
     document.getElementById("sk-r")?.addEventListener("click", castR);
+    document.getElementById("btn-boss-toggle")?.addEventListener("click", toggleBossChallenge);
     window.addEventListener("keydown", (e) => {
       const k = e.key.toLowerCase();
       if (k === "q") castQ(); else if (k === "w") castW(); else if (k === "e") toggleE(); else if (k === "r") castR();
@@ -826,7 +812,7 @@
     needsForfeit: () => false,
     getHelpContent: () => ({
       title: "티모키우기 규칙",
-      html: "<p>처음부터 초기화되지 않는 방치형 3D 자동전투 게임입니다.</p><p>비활성화 시 최대 6시간 동안 현재 웨이브 평타 기준 골드가 지급되며, 5분마다 웨이브/처치가 랭킹에 동기화됩니다.</p>"
+      html: "<p>처음부터 초기화되지 않는 방치형 3D 자동전투 게임입니다.</p><p>비활성화 시 최대 6시간 동안 현재 웨이브 평타 기준 골드가 지급되며, 보스도전 ON/OFF로 보스 진입을 제어할 수 있습니다.</p>"
     })
   });
 })();
