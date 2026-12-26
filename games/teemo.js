@@ -103,6 +103,7 @@
   const fmt = (n) => Math.floor(Number(n) || 0).toLocaleString("ko-KR");
   const setLog = (m) => { const el = document.getElementById("ui-log"); if (el) el.textContent = m; };
   const getWaveLabel = () => (cycleStep === 3 ? `웨이브${state.waveSet}-보스` : `웨이브${state.waveSet}-${cycleStep + 1}`);
+  const getWaveShort = () => (cycleStep === 3 ? `${state.waveSet}-보스` : `${state.waveSet}-${cycleStep + 1}`);
   const getAd = () => Math.round(10 + (state.lvAd - 1) * 5.5 + (state.lvAd - 1) ** 1.3 * 1.8);
   const getBaseAs = () => 1.0 + (state.lvAs - 1) * 0.07;
   const getAs = () => getBaseAs() * (wBuffTimer > 0 ? 1 + W_AS[Math.max(0, state.skW - 1)] : 1);
@@ -402,7 +403,7 @@
     state.mp = Math.min(MAX_MP, Math.max(0, state.mp));
     const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
 
-    setT("ui-gold", fmt(state.gold)); setT("ui-wave", getWaveLabel()); setT("ui-dps", fmt(getDps())); setT("ui-cs", fmt(state.cs));
+    setT("ui-gold", fmt(state.gold)); setT("ui-wave", getWaveShort()); setT("ui-dps", fmt(getDps())); setT("ui-cs", fmt(state.cs));
     const alive = mobs.filter((m) => m.hp > 0), sumHp = alive.reduce((a, b) => a + b.hp, 0), sumMax = mobs.reduce((a, b) => a + b.maxHp, 0) || 1;
     const isBoss = cycleStep === 3;
     setT("ui-mob-name", isBoss ? `${getWaveLabel()} : ${activeBossName}` : getWaveLabel());
