@@ -591,11 +591,15 @@
     const host = document.getElementById("webgl-host");
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
     host.appendChild(renderer.domElement);
+
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(44, 2, 0.1, 100);
-    camera.position.set(0.2, 4.3, 8.2);
-    camera.lookAt(0.2, 0.7, 0);
+    camera.position.set(0.2, 4.4, 8.4);
+    camera.lookAt(0.2, 0.25, 0);
     scene.add(new THREE.AmbientLight(0x93c5fd, 1.25));
     const dir = new THREE.DirectionalLight(0xfffbeb, 1.9); dir.position.set(5, 10, 7); scene.add(dir);
 
@@ -707,18 +711,24 @@
         group.rotation.y = MOB_FACE_Y; mobContainer.add(group);
 
         const baseR = m.isBoss ? 1.3 : 0.85;
+        const innerR = baseR * 0.78;
+        const innerTube = 0.065;
+        const outerTube = 0.07;
+        const ringGap = 0.025;
+        const outerR = innerR + innerTube + outerTube + ringGap;
+
         const poisonRingE = new THREE.Mesh(
-          new THREE.TorusGeometry(baseR * 0.78, 0.065, 10, 28),
+          new THREE.TorusGeometry(innerR, innerTube, 10, 28),
           new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.92 })
         );
         poisonRingE.rotation.x = Math.PI / 2; poisonRingE.position.y = 0.12; poisonRingE.visible = false;
         group.add(poisonRingE);
 
         const poisonRingR = new THREE.Mesh(
-          new THREE.TorusGeometry(baseR * 1.16, 0.075, 10, 28),
+          new THREE.TorusGeometry(outerR, outerTube, 10, 28),
           new THREE.MeshBasicMaterial({ color: 0xa3e635, transparent: true, opacity: 0.88 })
         );
-        poisonRingR.rotation.x = Math.PI / 2; poisonRingR.position.y = 0.16; poisonRingR.visible = false;
+        poisonRingR.rotation.x = Math.PI / 2; poisonRingR.position.y = 0.13; poisonRingR.visible = false;
         group.add(poisonRingR);
 
         const entry = { group, poisonRingE, poisonRingR, mixer: null, clips: [], deathTimer: 0 };
@@ -742,8 +752,27 @@
       }
     };
 
-    const resize = () => { const r = host.getBoundingClientRect(), w = Math.max(300, r.width), h = Math.max(200, r.height); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
-    window.addEventListener("resize", resize); resize();
+    const resize = () => {
+      const r = host.getBoundingClientRect();
+      if (r.width < 10 || r.height < 10) return;
+      const w = Math.floor(r.width);
+      const h = Math.floor(r.height);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      if (camera.aspect < 1.45) {
+        camera.position.set(0.2, 4.9, 9.2);
+        camera.lookAt(0.2, -0.25, 0);
+      } else {
+        camera.position.set(0.2, 4.4, 8.4);
+        camera.lookAt(0.2, 0.25, 0);
+      }
+      camera.updateProjectionMatrix();
+    };
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(() => resize()).observe(host);
+    }
+    window.addEventListener("resize", resize);
+    resize();
     spawnWaveGroup(); renderUI(); showOfflineRewardModalIfAny();
 
     let p = performance.now();
