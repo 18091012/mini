@@ -519,11 +519,37 @@
     const owned = (state.ownedSkins || []).includes(skinId), equipped = state.equippedSkin === skinId;
     const unlocked = state.waveSet >= skin.unlockWave, canAfford = state.gold >= skin.price;
     card.classList.toggle("equipped", equipped); btn.classList.toggle("equipped", equipped);
-    if (equipped) { card.classList.remove("locked"); badge.textContent = "착용 중"; badge.className = "skin-badge equipped"; btn.textContent = "해제"; btn.disabled = false; }
-    else if (owned) { card.classList.remove("locked"); badge.textContent = "보유 중"; badge.className = "skin-badge"; btn.textContent = "착용"; btn.disabled = false; }
-    else if (!unlocked) { card.classList.add("locked"); badge.textContent = `웨이브 ${skin.unlockWave}-1 필요`; badge.className = "skin-badge"; btn.textContent = `${fmt(skin.price)} G`; btn.disabled = true; }
-    else if (!canAfford) { card.classList.add("locked"); badge.textContent = "골드 부족"; badge.className = "skin-badge"; btn.textContent = `${fmt(skin.price)} G`; btn.disabled = true; }
-    else { card.classList.remove("locked"); badge.textContent = "구매 가능"; badge.className = "skin-badge"; btn.textContent = `${fmt(skin.price)} G`; btn.disabled = false; }
+    if (equipped) {
+      card.classList.remove("locked");
+      badge.textContent = "착용 중";
+      badge.className = "skin-badge equipped";
+      btn.textContent = "해제";
+      btn.disabled = false;
+    } else if (owned) {
+      card.classList.remove("locked");
+      badge.textContent = "보유 중";
+      badge.className = "skin-badge";
+      btn.textContent = "착용";
+      btn.disabled = false;
+    } else if (!unlocked) {
+      card.classList.add("locked");
+      badge.textContent = `웨이브 ${skin.unlockWave}-1 필요`;
+      badge.className = "skin-badge";
+      btn.textContent = `${fmt(skin.price)} G`;
+      btn.disabled = true;
+    } else if (!canAfford) {
+      card.classList.remove("locked");
+      badge.textContent = "골드 부족";
+      badge.className = "skin-badge";
+      btn.textContent = `${fmt(skin.price)} G`;
+      btn.disabled = true;
+    } else {
+      card.classList.remove("locked");
+      badge.textContent = "구매 가능";
+      badge.className = "skin-badge";
+      btn.textContent = `${fmt(skin.price)} G`;
+      btn.disabled = false;
+    }
   }
 
   function renderUI() {
