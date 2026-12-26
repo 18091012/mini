@@ -593,22 +593,42 @@
         <div class="tab-pane" id="pane-item"><div class="text-center text-zinc-500 py-8 text-xs font-bold border border-dashed border-zinc-800 rounded-xl">추후 업데이트</div></div>
 
         <div class="tab-pane" id="pane-skin">
-          <div class="skin-card" id="skin-card-happy_elf">
-            <img
-              class="skin-thumb"
-              src="/games/assets/skins/행복한_엘프_티모.png"
-              alt="행복한 엘프 티모"
-              onerror="this.style.display='none'"
-            />
-            <div class="skin-info">
-              <div class="skin-header">
-                <span class="skin-title">행복한 엘프 티모</span>
-                <span class="skin-badge" id="skin-badge-happy_elf">미보유</span>
+          <div class="flex flex-col gap-2">
+            <div class="skin-card" id="skin-card-happy_elf">
+              <img
+                class="skin-thumb"
+                src="/games/assets/skins/행복한_엘프_티모.png"
+                alt="행복한 엘프 티모"
+                onerror="this.style.display='none'"
+              />
+              <div class="skin-info">
+                <div class="skin-header">
+                  <span class="skin-title">행복한 엘프 티모</span>
+                  <span class="skin-badge" id="skin-badge-happy_elf">미보유</span>
+                </div>
+                <div class="skin-meta">웨이브 11-1 도달 시 구매 가능 · 가격 : 1,000,000 G</div>
+                <div class="skin-effect">보유 효과 : 공격력 100</div>
               </div>
-              <div class="skin-meta">웨이브 11-1 도달 시 구매 가능 · 가격 : 1,000,000 G</div>
-              <div class="skin-effect">보유 효과 : 공격력 100</div>
+              <button class="skin-action-btn" id="btn-skin-happy_elf" type="button">1,000,000 G</button>
             </div>
-            <button class="skin-action-btn" id="btn-skin-happy_elf" type="button">1,000,000 G</button>
+
+            <div class="skin-card" id="skin-card-recon_squad">
+              <img
+                class="skin-thumb"
+                src="/games/assets/skins/정찰부대_티모.png"
+                alt="정찰부대 티모"
+                onerror="this.style.display='none'"
+              />
+              <div class="skin-info">
+                <div class="skin-header">
+                  <span class="skin-title">정찰부대 티모</span>
+                  <span class="skin-badge" id="skin-badge-recon_squad">미보유</span>
+                </div>
+                <div class="skin-meta">웨이브 21-1 도달 시 구매 가능 · 가격 : 20,000,000 G</div>
+                <div class="skin-effect">보유 효과 : 공격속도 1.00</div>
+              </div>
+              <button class="skin-action-btn" id="btn-skin-recon_squad" type="button">20,000,000 G</button>
+            </div>
           </div>
         </div>
 
