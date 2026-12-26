@@ -15,7 +15,8 @@
       rModelUrl: `${MODEL_BASE}티모R.glb`,
       price: 0,
       unlockWave: 1,
-      bonusAd: 0
+      bonusAd: 0,
+      bonusAs: 0
     },
     happy_elf: {
       id: "happy_elf",
@@ -25,7 +26,19 @@
       rModelUrl: `${MODEL_BASE}행복한_엘프_티모R.glb`,
       price: 1000000,
       unlockWave: 11,
-      bonusAd: 100
+      bonusAd: 100,
+      bonusAs: 0
+    },
+    recon_squad: {
+      id: "recon_squad",
+      name: "정찰부대 티모",
+      imageUrl: `${SKIN_IMG_BASE}정찰부대_티모.png`,
+      modelUrl: `${MODEL_BASE}정찰부대_티모.glb`,
+      rModelUrl: `${MODEL_BASE}정찰부대_티모R.glb`,
+      price: 20000000,
+      unlockWave: 21,
+      bonusAd: 0,
+      bonusAs: 1.0
     }
   };
 
@@ -57,7 +70,8 @@
 
   const UNIT_SCALE = { melee: 0.9, ranged: 0.9, siege: 1.02, teemoR: 1.05, bossDefault: 1.45 };
   const UNIT_SCALE_BY_NAME = {
-    티모: 1.05, 행복한_엘프_티모: 1.05, 산타_요릭: 1.45, 겨울_동화_나미: 1.4, 눈싸움_대장_볼리베어: 1.55,
+    티모: 1.05, 행복한_엘프_티모: 1.05, 정찰부대_티모: 1.05,
+    산타_요릭: 1.45, 겨울_동화_나미: 1.4, 눈싸움_대장_볼리베어: 1.55,
     승리의_리븐: 1.42, dj_소나_얼티밋_리믹스: 1.4, 귀염둥이_카페_니코: 1.35,
     k_da_firestarter_카이사: 1.4, 프레스티지_true_damage_know_my_name_에코: 1.4,
     true_damage_know_my_name_키아나: 1.4, true_damage_know_my_name_세나: 1.4,
@@ -129,8 +143,9 @@
   const getWaveLabel = () => (cycleStep === 3 ? `웨이브${state.waveSet}-보스` : `웨이브${state.waveSet}-${cycleStep + 1}`);
   const getWaveShort = () => (cycleStep === 3 ? `${state.waveSet}-보스` : `${state.waveSet}-${cycleStep + 1}`);
   const getSkinBonusAd = () => (state.ownedSkins || []).reduce((acc, id) => acc + (SKINS[id]?.bonusAd || 0), 0);
+  const getSkinBonusAs = () => (state.ownedSkins || []).reduce((acc, id) => acc + (SKINS[id]?.bonusAs || 0), 0);
   const getAd = () => Math.round(10 + (state.lvAd - 1) * 5.5 + (state.lvAd - 1) ** 1.3 * 1.8) + getSkinBonusAd();
-  const getBaseAs = () => 1.0 + (state.lvAs - 1) * 0.07;
+  const getBaseAs = () => 1.0 + (state.lvAs - 1) * 0.07 + getSkinBonusAs();
   const getAs = () => getBaseAs() * (wBuffTimer > 0 ? 1 + W_AS[Math.max(0, state.skW - 1)] : 1);
   const getCritChance = () => Math.min(100, Math.max(0, state.lvCrit * 1));
   const getCritDmgMult = () => 2.0 + Math.max(0, state.lvCritDmg) * 0.1;
@@ -188,7 +203,11 @@
       state.ownedSkins = Array.from(new Set([...(state.ownedSkins || ["default"]), skinId]));
       state.equippedSkin = skinId;
       applySkin3DHook?.(skinId);
-      setLog(`${skin.name} 구매 및 착용 완료! (보유 효과: 공격력 +${skin.bonusAd})`);
+      const effects = [
+        skin.bonusAd ? `공격력 +${skin.bonusAd}` : "",
+        skin.bonusAs ? `공격속도 +${skin.bonusAs.toFixed(2)}` : ""
+      ].filter(Boolean).join(", ");
+      setLog(`${skin.name} 구매 및 착용 완료! (보유 효과: ${effects})`);
       renderUI();
       schedulePersist();
       return;
@@ -457,15 +476,15 @@
     });
   }
 
-  function renderSkinUI() {
-    const skin = SKINS.happy_elf;
-    const card = document.getElementById("skin-card-happy_elf");
-    const badge = document.getElementById("skin-badge-happy_elf");
-    const btn = document.getElementById("btn-skin-happy_elf");
-    if (!card || !badge || !btn) return;
+  function renderSkinCard(skinId) {
+    const skin = SKINS[skinId];
+    const card = document.getElementById(`skin-card-${skinId}`);
+    const badge = document.getElementById(`skin-badge-${skinId}`);
+    const btn = document.getElementById(`btn-skin-${skinId}`);
+    if (!skin || !card || !badge || !btn) return;
 
-    const owned = (state.ownedSkins || []).includes(skin.id);
-    const equipped = state.equippedSkin === skin.id;
+    const owned = (state.ownedSkins || []).includes(skinId);
+    const equipped = state.equippedSkin === skinId;
     const unlocked = state.waveSet >= skin.unlockWave;
 
     card.classList.toggle("equipped", equipped);
@@ -492,6 +511,11 @@
       btn.textContent = `${fmt(skin.price)} G`;
       btn.disabled = state.gold < skin.price;
     }
+  }
+
+  function renderSkinUI() {
+    renderSkinCard("happy_elf");
+    renderSkinCard("recon_squad");
   }
 
   function renderUI() {
@@ -947,6 +971,7 @@
     document.getElementById("sk-r")?.addEventListener("click", castR);
     document.getElementById("btn-boss-toggle")?.addEventListener("click", toggleBossChallenge);
     document.getElementById("btn-skin-happy_elf")?.addEventListener("click", () => handleSkinButtonClick("happy_elf"));
+    document.getElementById("btn-skin-recon_squad")?.addEventListener("click", () => handleSkinButtonClick("recon_squad"));
     window.addEventListener("keydown", (e) => {
       const k = e.key.toLowerCase();
       if (k === "q") castQ(); else if (k === "w") castW(); else if (k === "e") toggleE(); else if (k === "r") castR();
