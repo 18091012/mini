@@ -477,8 +477,20 @@
       min-width: 0;
       transition: opacity 0.15s ease, border-color 0.15s ease;
     }
-    .skin-card.locked { opacity: 0.52; border-color: #26262d; }
-    .skin-card.locked .skin-thumb { filter: grayscale(0.75) brightness(0.7); }
+    .skin-card.locked {
+      opacity: 0.52;
+      border-color: #26262d;
+      background: #17171b;
+    }
+    .skin-card.locked .skin-thumb { filter: grayscale(0.85) brightness(0.65); }
+    .skin-card.locked .skin-action-btn,
+    .skin-card.locked .skin-action-btn:disabled {
+      background: #18181b;
+      color: #71717a;
+      border-color: #27272a;
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
     .skin-card.equipped { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.45); }
     .skin-thumb {
       width: 64px;
@@ -518,7 +530,7 @@
       min-width: 84px;
     }
     .skin-action-btn.equipped { background: #27272f; color: #e4e4e7; border-color: #52525b; }
-    .skin-action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .skin-action-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
     @media (max-width: 480px) {
       .arena { height: 300px; }
@@ -648,9 +660,9 @@
         <div class="tab-pane" id="pane-item">
           <div class="item-section-title">장착 슬롯 (6칸 · 클릭 시 판매 70%)</div>
           <div class="inv-grid" id="item-slots"></div>
-          <div class="item-section-title">코어 아이템 (하위템 보유 시 자동 차감)</div>
+          <div class="item-section-title">코어 아이템 (하위템 보유 시 자동 차감 · 중복 불가)</div>
           <div class="flex flex-col gap-2" id="core-item-list"></div>
-          <div class="item-section-title">하위템 (조합 재료)</div>
+          <div class="item-section-title">조합 재료 (가격 낮은 순)</div>
           <div class="flex flex-col gap-2" id="comp-item-list"></div>
         </div>
 
@@ -664,7 +676,7 @@
                   <span class="skin-badge" id="skin-badge-happy_elf">미보유</span>
                 </div>
                 <div class="skin-meta">웨이브 11-1 도달 시 구매 가능 · 가격 : 1,000,000 G</div>
-                <div class="skin-effect">보유 효과 : 공격력 +100</div>
+                <div class="skin-effect">보유 효과 : 공격력 100</div>
               </div>
               <button class="skin-action-btn" id="btn-skin-happy_elf" type="button">1,000,000 G</button>
             </div>
@@ -677,7 +689,7 @@
                   <span class="skin-badge" id="skin-badge-recon_squad">미보유</span>
                 </div>
                 <div class="skin-meta">웨이브 21-1 도달 시 구매 가능 · 가격 : 20,000,000 G</div>
-                <div class="skin-effect">보유 효과 : 공격속도 +1.00</div>
+                <div class="skin-effect">보유 효과 : 공격속도 1.00</div>
               </div>
               <button class="skin-action-btn" id="btn-skin-recon_squad" type="button">20,000,000 G</button>
             </div>
