@@ -30,62 +30,82 @@
   };
 
   const ITEMS = {
-    // 하위템 (조합 재료)
-    amplifying_tome: {
-      id: "amplifying_tome", name: "증폭의 고서", tier: "comp", price: 4350000,
-      ad: 20, as: 0, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
-      effectText: "AD +20 (코어 조합 재료)"
-    },
+    // Tier 1: 기초 재료
     dagger: {
-      id: "dagger", name: "단검", tier: "comp", price: 3000000,
+      id: "dagger", name: "단검", tier: "base", price: 3000000,
       ad: 0, as: 0.12, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
-      effectText: "AS +0.12 (스태틱 재료)"
+      effectText: "AS +0.12"
+    },
+    amplifying_tome: {
+      id: "amplifying_tome", name: "증폭의 고서", tier: "base", price: 4350000,
+      ad: 20, as: 0, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
+      effectText: "AD +20"
     },
     blasting_wand: {
-      id: "blasting_wand", name: "방출의 마법봉", tier: "comp", price: 8500000,
+      id: "blasting_wand", name: "방출의 마법봉", tier: "base", price: 8500000,
       ad: 45, as: 0, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
-      effectText: "AD +45 (그림자불꽃 재료)"
+      effectText: "AD +45"
     },
     needlessly_large_rod: {
-      id: "needlessly_large_rod", name: "쓸데없이 큰 지팡이", tier: "comp", price: 12500000,
+      id: "needlessly_large_rod", name: "쓸데없이 큰 지팡이", tier: "base", price: 12500000,
       ad: 60, as: 0, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
-      effectText: "AD +60 (라바돈/존야 재료)"
+      effectText: "AD +60"
     },
 
-    // 코어 6종 (실제 롤 원가 × 10,000 기준)
+    // Tier 2: 중간 조합템
+    scout_slingshot: {
+      id: "scout_slingshot", name: "정찰병의 새총", tier: "mid", price: 6000000,
+      components: ["dagger", "dagger"],
+      ad: 0, as: 0.20, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
+      effectText: "AS +0.20"
+    },
+    fiendish_codex: {
+      id: "fiendish_codex", name: "악마의 마법서", tier: "mid", price: 9000000,
+      components: ["amplifying_tome"],
+      ad: 35, as: 0, mp: 0, cdr: 3, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
+      effectText: "AD +35, CDR +3%"
+    },
+    seeker_armguard: {
+      id: "seeker_armguard", name: "탐구자의 팔 보호구", tier: "mid", price: 11000000,
+      components: ["amplifying_tome", "dagger"],
+      ad: 40, as: 0, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
+      effectText: "AD +40"
+    },
+
+    // Tier 3: 코어 6종
     statikk_shiv: {
       id: "statikk_shiv", name: "스태틱의 단검", tier: "core", price: 27000000,
-      components: ["amplifying_tome", "dagger"],
+      components: ["scout_slingshot", "amplifying_tome"],
       ad: 90, as: 0.30, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
       effectText: "AD +90, AS +0.30 · 10타 연쇄 번개(AD 50% + E독)"
     },
     liandrys_torment: {
       id: "liandrys_torment", name: "리안드리의 고통", tier: "core", price: 30000000,
-      components: ["amplifying_tome"],
+      components: ["fiendish_codex", "amplifying_tome"],
       ad: 100, as: 0, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
       effectText: "AD +100 · Q/E/R 5초간 최대HP 1%/s (파란 링)"
     },
     malignance: {
       id: "malignance", name: "악의", tier: "core", price: 28000000,
-      components: ["amplifying_tome"],
+      components: ["fiendish_codex", "amplifying_tome"],
       ad: 90, as: 0, mp: 50, cdr: 5, adMul: 0, critDmgAdd: 0, rDotMul: 1.5, bossSec: 0,
       effectText: "AD +90, MP +50, CDR +5%, R도트 1.5배"
     },
     rabadons_deathcap: {
       id: "rabadons_deathcap", name: "라바돈의 죽음모자", tier: "core", price: 35000000,
-      components: ["needlessly_large_rod"],
+      components: ["needlessly_large_rod", "blasting_wand"],
       ad: 130, as: 0, mp: 0, cdr: 0, adMul: 0.30, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
       effectText: "AD +130 · 총 공격력 +30%"
     },
     shadowflame: {
       id: "shadowflame", name: "그림자불꽃", tier: "core", price: 32000000,
-      components: ["blasting_wand"],
+      components: ["blasting_wand", "fiendish_codex"],
       ad: 110, as: 0, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 1.0, rDotMul: 1, bossSec: 0,
       effectText: "AD +110 · HP 50% 이하 치명피해 +100%"
     },
     zhonyas_hourglass: {
       id: "zhonyas_hourglass", name: "존야의 모래시계", tier: "core", price: 32500000,
-      components: ["needlessly_large_rod"],
+      components: ["seeker_armguard", "needlessly_large_rod"],
       ad: 105, as: 0, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 5,
       effectText: "AD +105 · 보스 도전 시간 +5초"
     }
@@ -206,9 +226,7 @@
   const getCritChance = () => Math.min(100, Math.max(0, state.lvCrit * 1));
   const getCritDmgMult = (mob = null) => {
     let m = 2.0 + Math.max(0, state.lvCritDmg) * 0.1;
-    if (hasItem("shadowflame") && mob && mob.maxHp > 0 && mob.hp / mob.maxHp <= 0.5) {
-      m += ITEMS.shadowflame.critDmgAdd;
-    }
+    if (hasItem("shadowflame") && mob && mob.maxHp > 0 && mob.hp / mob.maxHp <= 0.5) m += ITEMS.shadowflame.critDmgAdd;
     return m;
   };
   const getGoldMult = () => 1 + (state.lvGold - 1) * 0.18;
@@ -233,41 +251,39 @@
   const skillUpCost = (lv, maxLv, base) => (lv >= maxLv ? null : Math.floor(base * 2.6 ** lv));
   const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-  function touchLastActive() {
-    if (!state.hasEntered) return;
-    const now = Date.now();
-    state.lastActiveAt = now; state.updatedAt = now;
-  }
-  function schedulePersist() {
-    touchLastActive();
-    clearTimeout(persistTimer);
-    persistTimer = setTimeout(() => hub.persistActiveBundle(), 400);
-  }
+  function touchLastActive() { if (!state.hasEntered) return; const now = Date.now(); state.lastActiveAt = now; state.updatedAt = now; }
+  function schedulePersist() { touchLastActive(); clearTimeout(persistTimer); persistTimer = setTimeout(() => hub.persistActiveBundle(), 400); }
 
   function getItemEffectiveCost(itemId) {
     const item = ITEMS[itemId];
     if (!item) return null;
-    const slots = state.equippedItems || [];
+    const slots = [...(state.equippedItems || [])];
+    const usedIndices = [];
+    const matchedNames = [];
+    const missingNames = [];
     let discount = 0;
-    const usedCompIds = [];
+
     for (const compId of item.components || []) {
-      const idx = slots.indexOf(compId);
-      if (idx !== -1 && !usedCompIds.includes(compId)) {
+      const idx = slots.findIndex((id, i) => id === compId && !usedIndices.includes(i));
+      if (idx !== -1) {
+        usedIndices.push(idx);
         discount += ITEMS[compId]?.price || 0;
-        usedCompIds.push(compId);
+        matchedNames.push(ITEMS[compId]?.name || compId);
+      } else {
+        missingNames.push(ITEMS[compId]?.name || compId);
       }
     }
-    return { cost: Math.max(0, item.price - discount), discount, usedCompIds };
+    return { cost: Math.max(0, item.price - discount), discount, usedIndices, matchedNames, missingNames };
   }
 
   function buyItem(itemId) {
     const item = ITEMS[itemId];
     if (!item) return;
     const slots = [...(state.equippedItems || [])];
-    if (slots.includes(itemId)) return;
+    if (item.tier === "core" && slots.includes(itemId)) return;
 
-    const { cost, usedCompIds } = getItemEffectiveCost(itemId);
-    const neededExtraSlots = (item.tier === "core" ? 1 : 1) - usedCompIds.length;
+    const { cost, usedIndices } = getItemEffectiveCost(itemId);
+    const neededExtraSlots = 1 - usedIndices.length;
     if (slots.length + Math.max(0, neededExtraSlots) > ITEM_SLOTS_MAX) {
       setLog("아이템 슬롯 6칸이 가득 찼습니다.");
       return;
@@ -277,14 +293,15 @@
       return;
     }
 
-    state.gold -= cost;
-    const nextSlots = slots.filter((id) => !usedCompIds.includes(id));
+    const usedSet = new Set(usedIndices);
+    const nextSlots = slots.filter((_, i) => !usedSet.has(i));
     nextSlots.push(itemId);
+
+    state.gold -= cost;
     state.equippedItems = nextSlots.slice(0, ITEM_SLOTS_MAX);
     state.mp = Math.min(getMaxMp(), state.mp);
-    setLog(usedCompIds.length ? `${item.name} 조합 완료!` : `${item.name} 구매 완료!`);
-    renderUI();
-    schedulePersist();
+    setLog(usedIndices.length ? `${item.name} 조합 완료!` : `${item.name} 구매 완료!`);
+    renderUI(); schedulePersist();
   }
 
   function sellItemAtSlot(index) {
@@ -297,47 +314,36 @@
     state.gold += refund;
     state.mp = Math.min(getMaxMp(), state.mp);
     setLog(`${ITEMS[id].name} 판매 (+${fmt(refund)} G)`);
-    renderUI();
-    schedulePersist();
+    renderUI(); schedulePersist();
   }
 
   function handleSkinButtonClick(skinId) {
-    const skin = SKINS[skinId];
-    if (!skin || skinId === "default") return;
-    const owned = (state.ownedSkins || []).includes(skinId);
-    const equipped = state.equippedSkin === skinId;
+    const skin = SKINS[skinId]; if (!skin || skinId === "default") return;
+    const owned = (state.ownedSkins || []).includes(skinId), equipped = state.equippedSkin === skinId;
     if (!owned) {
       if (state.waveSet < skin.unlockWave) return setLog(`웨이브 ${skin.unlockWave}-1 도달 후 구매할 수 있습니다.`);
       if (state.gold < skin.price) return setLog(`골드가 부족합니다. (${fmt(skin.price)} G 필요)`);
       state.gold -= skin.price;
       state.ownedSkins = Array.from(new Set([...(state.ownedSkins || ["default"]), skinId]));
-      state.equippedSkin = skinId;
-      applySkin3DHook?.(skinId);
-      setLog(`${skin.name} 구매 및 착용 완료!`);
-      renderUI(); schedulePersist(); return;
+      state.equippedSkin = skinId; applySkin3DHook?.(skinId);
+      setLog(`${skin.name} 구매 및 착용 완료!`); renderUI(); schedulePersist(); return;
     }
     state.equippedSkin = equipped ? "default" : skinId;
-    applySkin3DHook?.(state.equippedSkin);
-    renderUI(); schedulePersist();
+    applySkin3DHook?.(state.equippedSkin); renderUI(); schedulePersist();
   }
 
   function formatDurationKo(sec) {
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
-    if (h > 0) return `${h}시간 ${m}분`;
-    if (m > 0) return `${m}분`;
-    return `${Math.max(1, Math.floor(sec))}초`;
+    return h > 0 ? `${h}시간 ${m}분` : (m > 0 ? `${m}분` : `${Math.max(1, Math.floor(sec))}초`);
   }
 
   function getWaveCycleTotals(waveSet) {
-    const wallBoost = (waveSet % 3 === 0) ? 1.35 : 1.0;
-    const scale = (1.36 ** (waveSet - 1)) * wallBoost;
-    const gMul = getGoldMult();
+    const wallBoost = (waveSet % 3 === 0) ? 1.35 : 1.0, scale = (1.36 ** (waveSet - 1)) * wallBoost, gMul = getGoldMult();
     let kills = 0, totalHp = 0, totalGold = 0;
     for (let step = 0; step < 3; step++) {
       for (const type of CYCLE_GROUPS[step]) {
         const hp = Math.round((type === "siege" ? 130 : type === "ranged" ? 42 : 56) * scale);
-        const reward = Math.round((type === "siege" ? 42 : 13) * gMul * scale);
-        kills += 1; totalHp += hp; totalGold += reward;
+        totalHp += hp; totalGold += Math.round((type === "siege" ? 42 : 13) * gMul * scale); kills += 1;
       }
     }
     return { kills, totalHp, totalGold };
@@ -349,12 +355,9 @@
     if (!last) { touchLastActive(); return; }
     if (now - lastOfflineClaimAt < 2000) return;
     const elapsedSec = Math.min(MAX_OFFLINE_SEC, Math.max(0, Math.floor((now - last) / 1000)));
-    touchLastActive();
-    if (elapsedSec < OFFLINE_MIN_SEC) return;
+    touchLastActive(); if (elapsedSec < OFFLINE_MIN_SEC) return;
     const { kills: cycleKills, totalHp, totalGold } = getWaveCycleTotals(state.waveSet);
-    const baDps = Math.max(1, getBasicAttackDps());
-    const cycleTimeSec = Math.max(1, totalHp / baDps);
-    const activeGoldPerSec = totalGold / cycleTimeSec;
+    const baDps = Math.max(1, getBasicAttackDps()), cycleTimeSec = Math.max(1, totalHp / baDps), activeGoldPerSec = totalGold / cycleTimeSec;
     const effectiveSec = elapsedSec * IDLE_EFFICIENCY;
     const kills = Math.max(0, Math.floor((effectiveSec / cycleTimeSec) * cycleKills));
     const goldGain = Math.max(0, Math.floor(Math.min(effectiveSec * activeGoldPerSec, elapsedSec * activeGoldPerSec * 0.65)));
@@ -368,9 +371,7 @@
     if (!pendingOfflineReward || hub.pageType !== "teemo") return;
     const r = pendingOfflineReward; pendingOfflineReward = null;
     const emoji = document.getElementById("result-emoji"), title = document.getElementById("result-title"), subtitle = document.getElementById("result-subtitle"), box = document.getElementById("result-extra-box"), nextBtn = document.getElementById("btn-modal-next");
-    if (emoji) emoji.textContent = "💰";
-    if (title) title.textContent = "방치 골드 지급";
-    if (subtitle) subtitle.textContent = `웨이브${r.waveSet}-1~3 평타 기준 보상 (최대 6시간)`;
+    if (emoji) emoji.textContent = "💰"; if (title) title.textContent = "방치 골드 지급"; if (subtitle) subtitle.textContent = `웨이브${r.waveSet}-1~3 평타 기준 보상 (최대 6시간)`;
     if (box) { box.classList.remove("hidden"); box.innerHTML = `<div class="text-xs text-zinc-400">획득 골드</div><div class="text-2xl font-black text-amber-400 mt-0.5">+${fmt(r.gold)} G</div>`; }
     const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     setT("res-lbl1", "방치시간"); setT("res-col1", formatDurationKo(r.elapsedSec));
@@ -393,21 +394,15 @@
   }
 
   function spawnWaveGroup() {
-    const pool = FACTION_MODELS[(state.waveSet % 2 === 1) ? "order" : "chaos"];
-    const wallBoost = (state.waveSet % 3 === 0) ? 1.35 : 1.0;
-    const scale = (1.36 ** (state.waveSet - 1)) * wallBoost;
-    const seq = ++spawnSeq;
-    mobs = []; bossTimer = 0; activeBossName = "";
-
+    const pool = FACTION_MODELS[(state.waveSet % 2 === 1) ? "order" : "chaos"], wallBoost = (state.waveSet % 3 === 0) ? 1.35 : 1.0, scale = (1.36 ** (state.waveSet - 1)) * wallBoost;
+    const seq = ++spawnSeq; mobs = []; bossTimer = 0; activeBossName = "";
     if (cycleStep < 3) {
       CYCLE_GROUPS[cycleStep].forEach((type, idx) => {
         const hp = Math.round((type === "siege" ? 130 : type === "ranged" ? 42 : 56) * scale);
         mobs.push({ id: `${seq}-${type}-${idx}`, type, isBoss: false, name: type, key: type, file: pickRandom(pool[type]), hp, maxHp: hp, reward: Math.round((type === "siege" ? 42 : 13) * getGoldMult() * scale), dots: [] });
       });
     } else {
-      const key = pickRandom(BOSS_NAMES);
-      activeBossName = key.replace(/_/g, " ");
-      bossTimer = getBossLimit();
+      const key = pickRandom(BOSS_NAMES); activeBossName = key.replace(/_/g, " "); bossTimer = getBossLimit();
       const hp = Math.round(920 * scale);
       mobs.push({ id: `${seq}-boss`, type: "boss", isBoss: true, name: activeBossName, key, file: `${key}.glb`, hp, maxHp: hp, reward: Math.round(190 * getGoldMult() * scale), dots: [] });
     }
@@ -415,43 +410,29 @@
   }
 
   function addPopupForMob(mob, text, color, big = false) {
-    const fxCanvas = document.getElementById("fx-canvas");
-    if (!fxCanvas) return;
-    const r = fxCanvas.getBoundingClientRect(), w = r.width || 600, h = r.height || 340;
-    const proj = mob && projectMobHeadHook ? projectMobHeadHook(mob.id) : null;
+    const fxCanvas = document.getElementById("fx-canvas"); if (!fxCanvas) return;
+    const r = fxCanvas.getBoundingClientRect(), w = r.width || 600, h = r.height || 340, proj = mob && projectMobHeadHook ? projectMobHeadHook(mob.id) : null;
     popups.push({ mobId: mob?.id || null, x: (proj ? proj.x * w : w * 0.65) + (Math.random() - 0.5) * 16, y: (proj ? proj.y * h : h * 0.42) - (big ? 8 : 0), text, color, big, life: 0.72 });
   }
 
-  function queueHit(delaySec, mob, mult, prefix, isDot, dotInfo = null, chainSource = null) {
-    pendingHits.push({ at: simTime + Math.max(0, delaySec), mobId: mob.id, mult, prefix, isDot, dotInfo, chainSource });
-  }
+  function queueHit(delaySec, mob, mult, prefix, isDot, dotInfo = null, chainSource = null) { pendingHits.push({ at: simTime + Math.max(0, delaySec), mobId: mob.id, mult, prefix, isDot, dotInfo, chainSource }); }
 
   function upsertMobDot(mob, dotInfo) {
     if (!mob || !dotInfo) return;
     if (!Array.isArray(mob.dots)) mob.dots = [];
-    const src = dotInfo.source || "E";
-    const idx = mob.dots.findIndex((d) => (d.source || "E") === src);
-    const next = { source: src, timer: dotInfo.timer, dmgPerSec: dotInfo.dmgPerSec };
-    if (idx >= 0) {
-      const prev = mob.dots[idx];
-      mob.dots[idx] = { source: src, timer: Math.max(prev.timer, next.timer), dmgPerSec: Math.max(prev.dmgPerSec, next.dmgPerSec) };
-    } else mob.dots.push(next);
+    const src = dotInfo.source || "E", idx = mob.dots.findIndex((d) => (d.source || "E") === src), next = { source: src, timer: dotInfo.timer, dmgPerSec: dotInfo.dmgPerSec };
+    if (idx >= 0) mob.dots[idx] = { source: src, timer: Math.max(mob.dots[idx].timer, next.timer), dmgPerSec: Math.max(mob.dots[idx].dmgPerSec, next.dmgPerSec) };
+    else mob.dots.push(next);
   }
 
   function applyDamageToMob(m, mult, prefix = "", isDot = false, forceCritMult = null) {
     if (!m || m.hp <= 0) return;
-    const isCrit = !isDot && Math.random() * 100 < getCritChance();
-    const critMult = forceCritMult ?? getCritDmgMult(m);
+    const isCrit = !isDot && Math.random() * 100 < getCritChance(), critMult = forceCritMult ?? getCritDmgMult(m);
     const dmg = Math.max(1, Math.round(getAd() * mult * (isCrit ? critMult : 1)));
     m.hp -= dmg;
     if (!isDot) { hitFlash = 0.1; shake = mult >= 2.5 ? 0.14 : 0.05; }
-    const color = isDot ? "#4ade80" : (isCrit ? "#ef4444" : "#f8fafc");
-    addPopupForMob(m, `${prefix}${fmt(dmg)}`, color, isCrit || mult >= 2.5);
-    if (m.hp <= 0) {
-      m.hp = 0; state.gold += m.reward; state.cs += 1;
-      addPopupForMob(m, `+${fmt(m.reward)}G`, "#fbbf24", true);
-      mobDeath3DHook?.(m); schedulePersist();
-    }
+    addPopupForMob(m, `${prefix}${fmt(dmg)}`, isDot ? "#4ade80" : (isCrit ? "#ef4444" : "#f8fafc"), isCrit || mult >= 2.5);
+    if (m.hp <= 0) { m.hp = 0; state.gold += m.reward; state.cs += 1; addPopupForMob(m, `+${fmt(m.reward)}G`, "#fbbf24", true); mobDeath3DHook?.(m); schedulePersist(); }
   }
 
   function checkWaveClear() {
@@ -471,8 +452,7 @@
   }
 
   function triggerStatikkChain(originMob) {
-    const alive = mobs.filter((m) => m.hp > 0);
-    if (!alive.length) return;
+    const alive = mobs.filter((m) => m.hp > 0); if (!alive.length) return;
     const ordered = [originMob, ...alive.filter((m) => m.id !== originMob?.id)].filter(Boolean).slice(0, 3);
     spawnChainLightning3DHook?.(ordered);
     const eOn = state.eEnabled && state.skE > 0;
@@ -485,12 +465,9 @@
   }
 
   function performAutoAttack() {
-    const target = mobs.find((m) => m.hp > 0);
-    if (!target) return;
-    const minGap = 0.85 / Math.max(0.2, getAs());
-    if (simTime - lastAttackSimTime < minGap) return;
-    lastAttackSimTime = simTime;
-    teemoPlayAnimHook?.("attack");
+    const target = mobs.find((m) => m.hp > 0); if (!target) return;
+    const minGap = 0.85 / Math.max(0.2, getAs()); if (simTime - lastAttackSimTime < minGap) return;
+    lastAttackSimTime = simTime; teemoPlayAnimHook?.("attack");
     const eOn = state.eEnabled && state.skE > 0;
     spawnDartHook?.(target, eOn ? "E" : "BA", 0.14);
     const dots = [];
@@ -503,32 +480,22 @@
     if (state.skQ <= 0) return;
     const mpCost = Q_MP[state.skQ - 1], target = mobs.find((m) => m.hp > 0);
     if (cd.q > 0 || !target || state.mp < mpCost) return;
-    state.mp -= mpCost; cd.q = 7 * getCdMul();
-    teemoPlayAnimHook?.("spell1"); spawnDartHook?.(target, "Q", 0.13);
+    state.mp -= mpCost; cd.q = 7 * getCdMul(); teemoPlayAnimHook?.("spell1"); spawnDartHook?.(target, "Q", 0.13);
     const dots = hasItem("liandrys_torment") ? [{ timer: 5.0, dmgPerSec: target.maxHp * 0.01, source: "LIANDRY" }] : [];
     queueHit(0.13, target, Q_MULT[state.skQ - 1], "", false, dots, "Q");
   }
 
-  function castW() {
-    if (state.skW <= 0 || cd.w > 0 || state.mp < 40) return;
-    state.mp -= 40; cd.w = 14 * getCdMul(); wBuffTimer = 5;
-    teemoPlayAnimHook?.("spell2"); syncWBuffHook?.(true);
-  }
-
+  function castW() { if (state.skW <= 0 || cd.w > 0 || state.mp < 40) return; state.mp -= 40; cd.w = 14 * getCdMul(); wBuffTimer = 5; teemoPlayAnimHook?.("spell2"); syncWBuffHook?.(true); }
   function toggleE() { if (state.skE > 0) { state.eEnabled = !state.eEnabled; renderUI(); } }
 
   function castR() {
     if (state.skR <= 0) return;
-    const alive = mobs.filter((m) => m.hp > 0);
-    const rIdx = Math.max(0, Math.min(state.skR - 1, R_MULT.length - 1));
-    const mpCost = R_MP[rIdx];
+    const alive = mobs.filter((m) => m.hp > 0), rIdx = Math.max(0, Math.min(state.skR - 1, R_MULT.length - 1)), mpCost = R_MP[rIdx];
     if (cd.r > 0 || !alive.length || state.mp < mpCost) return;
-    state.mp -= mpCost; cd.r = R_CD[rIdx] * getCdMul();
-    teemoPlayAnimHook?.("spell4");
+    state.mp -= mpCost; cd.r = R_CD[rIdx] * getCdMul(); teemoPlayAnimHook?.("spell4");
     const rDotMul = R_DOT_MULT[rIdx] * getItemStats().rDotMul;
     alive.slice(0, 3).forEach((m, i) => {
-      const dur = 0.52 + i * 0.06;
-      throwTeemoRHook?.(m, dur);
+      const dur = 0.52 + i * 0.06; throwTeemoRHook?.(m, dur);
       const dots = [{ timer: 4.0, dmgPerSec: getAd() * rDotMul, source: "R" }];
       if (hasItem("liandrys_torment")) dots.push({ timer: 5.0, dmgPerSec: m.maxHp * 0.01, source: "LIANDRY" });
       queueHit(dur, m, R_MULT[rIdx], "", false, dots, "R");
@@ -536,39 +503,37 @@
   }
 
   function renderItemUI() {
-    const slotsEl = document.getElementById("item-slots");
-    const coreEl = document.getElementById("core-item-list");
+    const slotsEl = document.getElementById("item-slots"), coreEl = document.getElementById("core-item-list");
     const compEl = document.getElementById("comp-item-list");
     if (!slotsEl || !coreEl || !compEl) return;
 
     const slots = state.equippedItems || [];
     slotsEl.innerHTML = "";
     for (let i = 0; i < ITEM_SLOTS_MAX; i++) {
-      const id = slots[i];
-      const it = id && ITEMS[id];
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `inv-slot ${it ? "filled" : ""}`;
+      const id = slots[i], it = id && ITEMS[id], btn = document.createElement("button");
+      btn.type = "button"; btn.className = `inv-slot ${it ? "filled" : ""}`;
       if (it) {
         btn.title = `${it.name} (클릭 시 판매: ${fmt(Math.floor(it.price * 0.7))} G)`;
         btn.innerHTML = `<img src="${ITEM_IMG_BASE}${it.id}.png" alt="${it.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='block'" /><span class="inv-slot-fallback" style="display:none">${it.name.slice(0, 4)}</span>`;
         btn.addEventListener("click", () => sellItemAtSlot(i));
-      } else {
-        btn.innerHTML = `<span class="inv-slot-fallback">${i + 1}</span>`;
-        btn.disabled = true;
-      }
+      } else { btn.innerHTML = `<span class="inv-slot-fallback">${i + 1}</span>`; btn.disabled = true; }
       slotsEl.appendChild(btn);
     }
 
     const renderList = (container, list) => {
       container.innerHTML = "";
       for (const it of list) {
-        const owned = slots.includes(it.id);
-        const { cost, discount } = getItemEffectiveCost(it.id);
+        const owned = it.tier === "core" && slots.includes(it.id);
+        const { cost, discount, matchedNames, missingNames } = getItemEffectiveCost(it.id);
         const canAfford = state.gold >= cost;
         const card = document.createElement("div");
         card.className = `item-card ${owned ? "owned" : (!canAfford ? "locked" : "")}`;
-        const compNames = (it.components || []).map((c) => ITEMS[c]?.name).filter(Boolean).join(", ");
+        const recipeText = (it.components || []).map((c) => ITEMS[c]?.name).filter(Boolean).join(" + ");
+        const statusParts = [`원가 ${fmt(it.price)} G`];
+        if (recipeText) statusParts.push(`조합: ${recipeText}`);
+        if (discount > 0) statusParts.push(`보유차감 -${fmt(discount)} G (${matchedNames.join(", ")})`);
+        else if (missingNames.length) statusParts.push(`미보유 재료: ${missingNames.join(", ")}`);
+
         card.innerHTML = `
           <div class="item-thumb">
             <img src="${ITEM_IMG_BASE}${it.id}.png" alt="${it.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='block'" />
@@ -576,7 +541,7 @@
           </div>
           <div class="item-info">
             <div class="item-title"><span>${it.name}</span>${owned ? '<span class="text-[10px] text-sky-400">장착중</span>' : ""}</div>
-            <div class="item-sub">원가 ${fmt(it.price)} G${compNames ? ` · 조합: ${compNames}` : ""}${discount > 0 ? ` · 할인 -${fmt(discount)} G` : ""}</div>
+            <div class="item-sub">${statusParts.join(" · ")}</div>
             <div class="item-eff">${it.effectText}</div>
           </div>
           <button type="button" class="item-btn ${owned ? "sell" : ""}" ${!owned && !canAfford ? "disabled" : ""}>${owned ? "보유중" : `${fmt(cost)} G`}</button>
@@ -589,17 +554,13 @@
     };
 
     renderList(coreEl, Object.values(ITEMS).filter((x) => x.tier === "core"));
-    renderList(compEl, Object.values(ITEMS).filter((x) => x.tier === "comp"));
+    renderList(compEl, Object.values(ITEMS).filter((x) => x.tier !== "core"));
   }
 
   function renderSkinCard(skinId) {
-    const skin = SKINS[skinId];
-    const card = document.getElementById(`skin-card-${skinId}`);
-    const badge = document.getElementById(`skin-badge-${skinId}`);
-    const btn = document.getElementById(`btn-skin-${skinId}`);
+    const skin = SKINS[skinId], card = document.getElementById(`skin-card-${skinId}`), badge = document.getElementById(`skin-badge-${skinId}`), btn = document.getElementById(`btn-skin-${skinId}`);
     if (!skin || !card || !badge || !btn) return;
-    const owned = (state.ownedSkins || []).includes(skinId), equipped = state.equippedSkin === skinId;
-    const unlocked = state.waveSet >= skin.unlockWave, canAfford = state.gold >= skin.price;
+    const owned = (state.ownedSkins || []).includes(skinId), equipped = state.equippedSkin === skinId, unlocked = state.waveSet >= skin.unlockWave, canAfford = state.gold >= skin.price;
     card.classList.toggle("equipped", equipped); btn.classList.toggle("equipped", equipped);
     if (equipped) { card.classList.remove("locked"); badge.textContent = "착용 중"; badge.className = "skin-badge equipped"; btn.textContent = "해제"; btn.disabled = false; }
     else if (owned) { card.classList.remove("locked"); badge.textContent = "보유 중"; badge.className = "skin-badge"; btn.textContent = "착용"; btn.disabled = false; }
@@ -609,63 +570,26 @@
 
   function renderUI() {
     if (hub.pageType !== "teemo") return;
-    const maxMp = getMaxMp();
-    state.mp = Math.min(maxMp, Math.max(0, state.mp));
+    const maxMp = getMaxMp(); state.mp = Math.min(maxMp, Math.max(0, state.mp));
     const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-
     setT("ui-gold", fmt(state.gold)); setT("ui-wave", getWaveShort()); setT("ui-dps", fmt(getDps())); setT("ui-cs", fmt(state.cs));
-    const alive = mobs.filter((m) => m.hp > 0), sumHp = alive.reduce((a, b) => a + b.hp, 0), sumMax = alive.reduce((a, b) => a + b.maxHp, 0) || 1;
-    const isBoss = cycleStep === 3;
+    const alive = mobs.filter((m) => m.hp > 0), sumHp = alive.reduce((a, b) => a + b.hp, 0), sumMax = alive.reduce((a, b) => a + b.maxHp, 0) || 1, isBoss = cycleStep === 3;
     setT("ui-mob-name", isBoss ? `${getWaveLabel()} : ${activeBossName}` : getWaveLabel());
     setT("ui-boss-timer", isBoss ? `${Math.max(0, bossTimer).toFixed(1)}s` : "");
     setT("ui-mob-hp", `${fmt(sumHp)} / ${fmt(sumMax)}`);
-    const hpFill = document.getElementById("ui-hp-fill");
-    if (hpFill) { hpFill.classList.toggle("boss", isBoss); hpFill.style.width = `${Math.max(0, Math.min(100, (sumHp / sumMax) * 100))}%`; }
+    const hpFill = document.getElementById("ui-hp-fill"); if (hpFill) { hpFill.classList.toggle("boss", isBoss); hpFill.style.width = `${Math.max(0, Math.min(100, (sumHp / sumMax) * 100))}%`; }
     setT("ui-mp-bar-text", `${Math.floor(state.mp)} / ${maxMp}`);
-    const mpFill = document.getElementById("ui-mp-fill");
-    if (mpFill) mpFill.style.width = `${(state.mp / maxMp) * 100}%`;
-
-    const bossBtn = document.getElementById("btn-boss-toggle");
-    if (bossBtn) { bossBtn.classList.toggle("is-on", Boolean(state.bossEnabled)); bossBtn.textContent = state.bossEnabled ? "보스 ON" : "보스 OFF"; }
-
-    setT("mp-q", state.skQ > 0 ? Q_MP[state.skQ - 1] : 70);
-    setT("mp-w", 40);
-    setT("mp-e", state.skE > 0 ? E_MP_PER_SEC[state.skE - 1] : 1);
-    setT("mp-r", state.skR > 0 ? R_MP[Math.max(0, Math.min(state.skR - 1, R_MP.length - 1))] : 75);
-
-    const setBtn = (id, lv, c, mp, label) => {
-      const btn = document.getElementById(id); if (!btn) return;
-      btn.classList.toggle("locked", lv <= 0); btn.disabled = lv <= 0 || c > 0 || state.mp < mp;
-      btn.classList.toggle("ready", !btn.disabled); setT("cd-" + id.slice(3), lv <= 0 ? "LOCK" : (c > 0 ? `${c.toFixed(1)}s` : label));
-    };
-    setBtn("sk-q", state.skQ, cd.q, Q_MP[Math.max(0, state.skQ - 1)], "READY");
-    setBtn("sk-w", state.skW, cd.w, 40, wBuffTimer > 0 ? `${wBuffTimer.toFixed(1)}s` : "READY");
-    const eBtn = document.getElementById("sk-e");
-    if (eBtn) { eBtn.classList.toggle("locked", state.skE <= 0); eBtn.disabled = state.skE <= 0; const on = state.skE > 0 && state.eEnabled; eBtn.classList.toggle("toggle-on", on); setT("cd-e", state.skE <= 0 ? "LOCK" : (on ? "ON" : "OFF")); }
+    const mpFill = document.getElementById("ui-mp-fill"); if (mpFill) mpFill.style.width = `${(state.mp / maxMp) * 100}%`;
+    const bossBtn = document.getElementById("btn-boss-toggle"); if (bossBtn) { bossBtn.classList.toggle("is-on", Boolean(state.bossEnabled)); bossBtn.textContent = state.bossEnabled ? "보스 ON" : "보스 OFF"; }
+    setT("mp-q", state.skQ > 0 ? Q_MP[state.skQ - 1] : 70); setT("mp-w", 40); setT("mp-e", state.skE > 0 ? E_MP_PER_SEC[state.skE - 1] : 1); setT("mp-r", state.skR > 0 ? R_MP[Math.max(0, Math.min(state.skR - 1, R_MP.length - 1))] : 75);
+    const setBtn = (id, lv, c, mp, label) => { const btn = document.getElementById(id); if (!btn) return; btn.classList.toggle("locked", lv <= 0); btn.disabled = lv <= 0 || c > 0 || state.mp < mp; btn.classList.toggle("ready", !btn.disabled); setT("cd-" + id.slice(3), lv <= 0 ? "LOCK" : (c > 0 ? `${c.toFixed(1)}s` : label)); };
+    setBtn("sk-q", state.skQ, cd.q, Q_MP[Math.max(0, state.skQ - 1)], "READY"); setBtn("sk-w", state.skW, cd.w, 40, wBuffTimer > 0 ? `${wBuffTimer.toFixed(1)}s` : "READY");
+    const eBtn = document.getElementById("sk-e"); if (eBtn) { eBtn.classList.toggle("locked", state.skE <= 0); eBtn.disabled = state.skE <= 0; const on = state.skE > 0 && state.eEnabled; eBtn.classList.toggle("toggle-on", on); setT("cd-e", state.skE <= 0 ? "LOCK" : (on ? "ON" : "OFF")); }
     setBtn("sk-r", state.skR, cd.r, R_MP[Math.max(0, Math.min(state.skR - 1, R_MP.length - 1))], "READY");
-
-    const rows = [
-      ["ad", state.lvAd, costAd(), `AD ${fmt(getAd())}`],
-      ["as", state.lvAs, costAs(), `AS ${getAs().toFixed(2)}`],
-      ["cdmg", state.lvCritDmg, costCritDmg(), `${Math.round(getCritDmgMult() * 100)}%`],
-      ["crit", state.lvCrit, costCrit(), `${getCritChance()}%`],
-      ["cdr", state.lvCdr, costCdr(), `${getCdrPct()}%`],
-      ["gold", state.lvGold, costGold(), `${Math.round(getGoldMult() * 100)}%`]
-    ];
-    for (const [id, lv, cost, sub] of rows) {
-      setT("lv-" + id, `Lv.${lv}`); setT("val-" + id, sub);
-      const btn = document.getElementById("upg-" + id);
-      if (btn) { btn.textContent = cost === null ? "MAX" : `${fmt(cost)} G`; btn.disabled = cost === null || state.gold < cost; }
-    }
-    for (const [k, lv, maxLv, base] of [["q", state.skQ, 5, 80], ["w", state.skW, 5, 80], ["e", state.skE, 5, 80], ["r", state.skR, 3, 140]]) {
-      setT("sk-lv-" + k, `Lv.${lv}/${maxLv}`);
-      const cost = skillUpCost(lv, maxLv, base), btn = document.getElementById("sk-up-" + k);
-      if (btn) { btn.textContent = cost === null ? "MAX" : `${fmt(cost)} G`; btn.disabled = cost === null || state.gold < cost; }
-    }
-
-    renderSkinCard("happy_elf");
-    renderSkinCard("recon_squad");
-    renderItemUI();
+    const rows = [["ad", state.lvAd, costAd(), `AD ${fmt(getAd())}`], ["as", state.lvAs, costAs(), `AS ${getAs().toFixed(2)}`], ["cdmg", state.lvCritDmg, costCritDmg(), `${Math.round(getCritDmgMult() * 100)}%`], ["crit", state.lvCrit, costCrit(), `${getCritChance()}%`], ["cdr", state.lvCdr, costCdr(), `${getCdrPct()}%`], ["gold", state.lvGold, costGold(), `${Math.round(getGoldMult() * 100)}%`]];
+    for (const [id, lv, cost, sub] of rows) { setT("lv-" + id, `Lv.${lv}`); setT("val-" + id, sub); const btn = document.getElementById("upg-" + id); if (btn) { btn.textContent = cost === null ? "MAX" : `${fmt(cost)} G`; btn.disabled = cost === null || state.gold < cost; } }
+    for (const [k, lv, maxLv, base] of [["q", state.skQ, 5, 80], ["w", state.skW, 5, 80], ["e", state.skE, 5, 80], ["r", state.skR, 3, 140]]) { setT("sk-lv-" + k, `Lv.${lv}/${maxLv}`); const cost = skillUpCost(lv, maxLv, base), btn = document.getElementById("sk-up-" + k); if (btn) { btn.textContent = cost === null ? "MAX" : `${fmt(cost)} G`; btn.disabled = cost === null || state.gold < cost; } }
+    renderSkinCard("happy_elf"); renderSkinCard("recon_squad"); renderItemUI();
   }
 
   function applySavedState(saved) {
@@ -674,246 +598,84 @@
     const ownedSkins = Array.from(new Set(["default", ...rawOwned.filter((id) => Boolean(SKINS[id]))]));
     const equippedSkin = SKINS[saved.equippedSkin] && ownedSkins.includes(saved.equippedSkin) ? saved.equippedSkin : "default";
     const equippedItems = Array.isArray(saved.equippedItems) ? saved.equippedItems.filter((id) => Boolean(ITEMS[id])).slice(0, ITEM_SLOTS_MAX) : [];
-
     Object.assign(state, {
       hasEntered: Boolean(saved.hasEntered), gold: Number(saved.gold) || 0, waveSet: Math.max(1, Number(saved.waveSet) || 1), cs: Number(saved.cs) || 0,
-      mp: Number(saved.mp ?? BASE_MAX_MP),
-      lvAd: Math.max(1, Number(saved.lvAd) || 1), lvAs: Math.max(1, Number(saved.lvAs) || 1),
-      lvCritDmg: Math.max(0, Number(saved.lvCritDmg) || 0), lvCrit: Math.max(0, Number(saved.lvCrit) || 0),
-      lvCdr: Math.max(0, Number(saved.lvCdr) || 0), lvGold: Math.max(1, Number(saved.lvGold) || 1),
+      mp: Number(saved.mp ?? BASE_MAX_MP), lvAd: Math.max(1, Number(saved.lvAd) || 1), lvAs: Math.max(1, Number(saved.lvAs) || 1),
+      lvCritDmg: Math.max(0, Number(saved.lvCritDmg) || 0), lvCrit: Math.max(0, Number(saved.lvCrit) || 0), lvCdr: Math.max(0, Number(saved.lvCdr) || 0), lvGold: Math.max(1, Number(saved.lvGold) || 1),
       skQ: Number(saved.skQ) || 0, skW: Number(saved.skW) || 0, skE: Number(saved.skE) || 0, skR: Number(saved.skR) || 0,
       eEnabled: Boolean(saved.eEnabled), bossEnabled: saved.bossEnabled === undefined ? true : Boolean(saved.bossEnabled),
-      ownedSkins, equippedSkin, equippedItems,
-      lastActiveAt: Number(saved.lastActiveAt || 0), updatedAt: hub.parseTs(saved.updatedAt) || Date.now()
+      ownedSkins, equippedSkin, equippedItems, lastActiveAt: Number(saved.lastActiveAt || 0), updatedAt: hub.parseTs(saved.updatedAt) || Date.now()
     });
     if (hub.pageType === "teemo" && state.hasEntered) collectOfflineRewardIfDue();
   }
 
   async function loadThreeAndLoader() {
-    try {
-      const THREE = await import("three");
-      const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
-      const { clone: skeletonClone } = await import("three/addons/utils/SkeletonUtils.js");
-      return { THREE, GLTFLoader, skeletonClone };
-    } catch (_) {
+    try { const THREE = await import("three"); const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js"); const { clone: skeletonClone } = await import("three/addons/utils/SkeletonUtils.js"); return { THREE, GLTFLoader, skeletonClone }; }
+    catch (_) {
       const THREE = await import(`${THREE_BASE}/build/three.module.js`);
-      const patchAndLoad = async (url) => {
-        const code = await (await fetch(url)).text();
-        const patched = code.replace(/from\s+['"]three['"]/g, `from "${THREE_BASE}/build/three.module.js"`).replace(/from\s+['"]three\/addons\/([^'"]+)['"]/g, `from "${THREE_BASE}/examples/jsm/$1"`);
-        const blobUrl = URL.createObjectURL(new Blob([patched], { type: "application/javascript" }));
-        try { return await import(blobUrl); } finally { URL.revokeObjectURL(blobUrl); }
-      };
-      const { GLTFLoader } = await patchAndLoad(`${THREE_BASE}/examples/jsm/loaders/GLTFLoader.js`);
-      const { clone: skeletonClone } = await patchAndLoad(`${THREE_BASE}/examples/jsm/utils/SkeletonUtils.js`);
+      const patchAndLoad = async (url) => { const code = await (await fetch(url)).text(); const patched = code.replace(/from\s+['"]three['"]/g, `from "${THREE_BASE}/build/three.module.js"`).replace(/from\s+['"]three\/addons\/([^'"]+)['"]/g, `from "${THREE_BASE}/examples/jsm/$1"`); const blobUrl = URL.createObjectURL(new Blob([patched], { type: "application/javascript" })); try { return await import(blobUrl); } finally { URL.revokeObjectURL(blobUrl); } };
+      const { GLTFLoader } = await patchAndLoad(`${THREE_BASE}/examples/jsm/loaders/GLTFLoader.js`); const { clone: skeletonClone } = await patchAndLoad(`${THREE_BASE}/examples/jsm/utils/SkeletonUtils.js`);
       return { THREE, GLTFLoader, skeletonClone };
     }
   }
 
   async function initEngineOnce() {
-    if (hub.pageType !== "teemo" || engineStarted) return;
-    engineStarted = true;
-    const bgEl = document.getElementById("bg-scroll");
-    if (bgEl) bgEl.style.backgroundImage = `url("${encodeURI(BG_IMAGE_URL)}")`;
-
-    let dotAcc = 0, prev = performance.now();
-    const fxCanvas = document.getElementById("fx-canvas"), fxCtx = fxCanvas.getContext("2d");
+    if (hub.pageType !== "teemo" || engineStarted) return; engineStarted = true;
+    const bgEl = document.getElementById("bg-scroll"); if (bgEl) bgEl.style.backgroundImage = `url("${encodeURI(BG_IMAGE_URL)}")`;
+    let dotAcc = 0, prev = performance.now(); const fxCanvas = document.getElementById("fx-canvas"), fxCtx = fxCanvas.getContext("2d");
 
     function loop(now) {
-      const rawDt = Math.min(0.05, (now - prev) / 1000); prev = now;
-      const dt = rawDt * speedMul; simTime += dt;
+      const rawDt = Math.min(0.05, (now - prev) / 1000); prev = now; const dt = rawDt * speedMul; simTime += dt;
       if (hitFlash > 0) hitFlash -= rawDt; if (shake > 0) shake -= rawDt;
       if (wBuffTimer > 0) { wBuffTimer = Math.max(0, wBuffTimer - dt); if (wBuffTimer === 0) syncWBuffHook?.(false); }
       for (const k of ["q", "w", "r"]) if (cd[k] > 0) cd[k] = Math.max(0, cd[k] - dt);
-      state.mp = Math.min(getMaxMp(), state.mp + getMpRegen() * dt);
-      touchLastActive();
-
+      state.mp = Math.min(getMaxMp(), state.mp + getMpRegen() * dt); touchLastActive();
       if (cycleStep === 3 && mobs.some((m) => m.hp > 0)) { bossTimer -= dt; if (bossTimer <= 0) { cycleStep = 0; spawnWaveGroup(); } }
       if (state.eEnabled && state.skE > 0 && mobs.some((m) => m.hp > 0)) { const c = E_MP_PER_SEC[state.skE - 1] * dt; if (state.mp >= c) state.mp -= c; else state.eEnabled = false; }
-
       for (let i = pendingHits.length - 1; i >= 0; i--) {
         const h = pendingHits[i]; if (simTime < h.at) continue; pendingHits.splice(i, 1);
         const mob = mobs.find((m) => m.id === h.mobId && m.hp > 0);
-        if (mob) {
-          applyDamageToMob(mob, h.mult, h.prefix, h.isDot);
-          if (Array.isArray(h.dotInfo)) h.dotInfo.forEach((d) => upsertMobDot(mob, d));
-          if (h.chainSource === "BA" && hasItem("statikk_shiv")) {
-            statikkCount += 1;
-            if (statikkCount >= 10) { statikkCount = 0; triggerStatikkChain(mob); }
-          }
-        }
+        if (mob) { applyDamageToMob(mob, h.mult, h.prefix, h.isDot); if (Array.isArray(h.dotInfo)) h.dotInfo.forEach((d) => upsertMobDot(mob, d)); if (h.chainSource === "BA" && hasItem("statikk_shiv")) { statikkCount += 1; if (statikkCount >= 10) { statikkCount = 0; triggerStatikkChain(mob); } } }
       }
-      checkWaveClear();
-
-      dotAcc += dt;
-      if (dotAcc >= 1.0) {
-        dotAcc -= 1.0;
-        for (const m of mobs) {
-          if (m.hp <= 0 || !m.dots.length) continue;
-          let sum = 0;
-          for (let i = m.dots.length - 1; i >= 0; i--) { sum += m.dots[i].dmgPerSec; m.dots[i].timer -= 1; if (m.dots[i].timer <= 0) m.dots.splice(i, 1); }
-          if (sum > 0) applyDamageToMob(m, sum / Math.max(1, getAd()), "", true, 1.0);
-        }
-        checkWaveClear();
-      }
+      checkWaveClear(); dotAcc += dt;
+      if (dotAcc >= 1.0) { dotAcc -= 1.0; for (const m of mobs) { if (m.hp <= 0 || !m.dots.length) continue; let sum = 0; for (let i = m.dots.length - 1; i >= 0; i--) { sum += m.dots[i].dmgPerSec; m.dots[i].timer -= 1; if (m.dots[i].timer <= 0) m.dots.splice(i, 1); } if (sum > 0) applyDamageToMob(m, sum / Math.max(1, getAd()), "", true, 1.0); } checkWaveClear(); }
       syncPoisonAuraHook?.(mobs);
-
-      if (mobs.some((m) => m.hp > 0)) { atkCd -= dt; if (atkCd <= 0) { performAutoAttack(); atkCd = 1 / Math.max(0.1, getAs()); } }
-      else teemoPlayAnimHook?.("idle");
-
-      const dpr = window.devicePixelRatio || 1, rect = fxCanvas.getBoundingClientRect();
-      const w = Math.max(300, rect.width || 600), h = Math.max(200, rect.height || 340);
+      if (mobs.some((m) => m.hp > 0)) { atkCd -= dt; if (atkCd <= 0) { performAutoAttack(); atkCd = 1 / Math.max(0.1, getAs()); } } else teemoPlayAnimHook?.("idle");
+      const dpr = window.devicePixelRatio || 1, rect = fxCanvas.getBoundingClientRect(), w = Math.max(300, rect.width || 600), h = Math.max(200, rect.height || 340);
       if (fxCanvas.width !== Math.floor(w * dpr) || fxCanvas.height !== Math.floor(h * dpr)) { fxCanvas.width = Math.floor(w * dpr); fxCanvas.height = Math.floor(h * dpr); }
       fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0); fxCtx.clearRect(0, 0, w, h);
-
-      for (let i = popups.length - 1; i >= 0; i--) {
-        const p = popups[i];
-        const proj = p.mobId && projectMobHeadHook ? projectMobHeadHook(p.mobId) : null;
-        if (proj) p.x = proj.x * w;
-        p.y -= 36 * rawDt; p.life -= rawDt;
-        fxCtx.globalAlpha = Math.max(0, p.life / 0.72);
-        fxCtx.font = p.big ? "900 18px sans-serif" : "900 14px sans-serif";
-        fxCtx.textAlign = "center"; fxCtx.fillStyle = "#000"; fxCtx.fillText(p.text, p.x + 2, p.y + 2);
-        fxCtx.fillStyle = p.color; fxCtx.fillText(p.text, p.x, p.y); fxCtx.globalAlpha = 1;
-        if (p.life <= 0) popups.splice(i, 1);
-      }
+      for (let i = popups.length - 1; i >= 0; i--) { const p = popups[i], proj = p.mobId && projectMobHeadHook ? projectMobHeadHook(p.mobId) : null; if (proj) p.x = proj.x * w; p.y -= 36 * rawDt; p.life -= rawDt; fxCtx.globalAlpha = Math.max(0, p.life / 0.72); fxCtx.font = p.big ? "900 18px sans-serif" : "900 14px sans-serif"; fxCtx.textAlign = "center"; fxCtx.fillStyle = "#000"; fxCtx.fillText(p.text, p.x + 2, p.y + 2); fxCtx.fillStyle = p.color; fxCtx.fillText(p.text, p.x, p.y); fxCtx.globalAlpha = 1; if (p.life <= 0) popups.splice(i, 1); }
       renderUI(); requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
 
     const { THREE, GLTFLoader, skeletonClone } = await loadThreeAndLoader();
-    const host = document.getElementById("webgl-host");
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.domElement.style.display = "block"; renderer.domElement.style.width = "100%"; renderer.domElement.style.height = "100%";
-    host.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(44, 2, 0.1, 100);
-    camera.position.set(0.2, 4.4, 8.4); camera.lookAt(0.2, 0.25, 0);
-    scene.add(new THREE.AmbientLight(0x93c5fd, 1.25));
-    const dir = new THREE.DirectionalLight(0xfffbeb, 1.9); dir.position.set(5, 10, 7); scene.add(dir);
-
-    const teemoGroup = new THREE.Group(); teemoGroup.position.set(-2.3, 0, 0); scene.add(teemoGroup);
-    const teemoPivot = new THREE.Group(); teemoPivot.rotation.y = TEEMO_FACE_Y; teemoGroup.add(teemoPivot);
-    const wBuffGroup = new THREE.Group(); wBuffGroup.position.set(0, 0.2, 0); wBuffGroup.visible = false;
-    const wRingOuter = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 12, 32), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85 }));
-    wRingOuter.rotation.x = Math.PI / 2; wBuffGroup.add(wRingOuter); teemoGroup.add(wBuffGroup);
-
-    const mobContainer = new THREE.Group(); scene.add(mobContainer);
-    const projContainer = new THREE.Group(); scene.add(projContainer);
+    const host = document.getElementById("webgl-host"), renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.domElement.style.display = "block"; renderer.domElement.style.width = "100%"; renderer.domElement.style.height = "100%"; host.appendChild(renderer.domElement);
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(44, 2, 0.1, 100);
+    camera.position.set(0.2, 4.4, 8.4); camera.lookAt(0.2, 0.25, 0); scene.add(new THREE.AmbientLight(0x93c5fd, 1.25)); const dir = new THREE.DirectionalLight(0xfffbeb, 1.9); dir.position.set(5, 10, 7); scene.add(dir);
+    const teemoGroup = new THREE.Group(); teemoGroup.position.set(-2.3, 0, 0); scene.add(teemoGroup); const teemoPivot = new THREE.Group(); teemoPivot.rotation.y = TEEMO_FACE_Y; teemoGroup.add(teemoPivot);
+    const wBuffGroup = new THREE.Group(); wBuffGroup.position.set(0, 0.2, 0); wBuffGroup.visible = false; const wRingOuter = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 12, 32), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85 })); wRingOuter.rotation.x = Math.PI / 2; wBuffGroup.add(wRingOuter); teemoGroup.add(wBuffGroup);
+    const mobContainer = new THREE.Group(); scene.add(mobContainer); const projContainer = new THREE.Group(); scene.add(projContainer);
     const loader = new GLTFLoader(), gltfCache = new Map(), mobEntries = new Map(), activeDarts = [], activeArcs = [], activeBolts = [];
     let teemoRTemplate = null, teemoMixer = null, teemoClips = [], currentTeemoAction = null, currentTeemoKey = "", latestSeq = 0, skinLoadSeq = 0;
 
     const groundWithScale = (root, mul) => { root.scale.setScalar(mul); root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(root); if (Number.isFinite(b.min.y)) root.position.y -= b.min.y; };
     const findClip = (clips, res) => { for (const re of res) { const l = (clips || []).filter((c) => re.test(c.name || "") && c.tracks?.length); if (l.length) return l[0]; } return clips?.[0] || null; };
-    const pickMobClip = (clips) => {
-      if (!clips?.length) return null;
-      const valid = clips.filter((c) => (c.tracks?.length || 0) > 0);
-      if (!valid.length) return clips[0];
-      return valid.find((c) => /^attack1$/i.test((c.name || "").trim())) || valid.find((c) => /attack1/i.test(c.name || "")) || findClip(valid, [/^attack$/i, /attack/i, /spell1/i, /idle/i]);
-    };
+    const pickMobClip = (clips) => { if (!clips?.length) return null; const valid = clips.filter((c) => (c.tracks?.length || 0) > 0); if (!valid.length) return clips[0]; return valid.find((c) => /^attack1$/i.test((c.name || "").trim())) || valid.find((c) => /attack1/i.test(c.name || "")) || findClip(valid, [/^attack$/i, /attack/i, /spell1/i, /idle/i]); };
     const tryLoad = (url) => new Promise((res) => loader.load(encodeURI(url), (g) => res(g), undefined, () => res(null)));
 
     projectMobHeadHook = (id) => { const e = mobEntries.get(id); if (!e) return null; e.group.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(e.group); const v = new THREE.Vector3(e.group.position.x, (Number.isFinite(b.max.y) ? b.max.y : 1.3) + 0.25, e.group.position.z).project(camera); return { x: v.x * 0.5 + 0.5, y: -v.y * 0.5 + 0.5 }; };
     syncWBuffHook = (on) => { wBuffGroup.visible = Boolean(on); };
+    syncPoisonAuraHook = (list) => { const map = new Map(); for (const m of list) { if (m.hp <= 0 || !m.dots?.length) continue; map.set(m.id, { hasE: m.dots.some((d) => (d.source || "E") === "E"), hasR: m.dots.some((d) => d.source === "R"), hasL: m.dots.some((d) => d.source === "LIANDRY") }); } for (const [id, entry] of mobEntries.entries()) { const s = map.get(id); entry.poisonRingE && (entry.poisonRingE.visible = Boolean(s?.hasE)); entry.poisonRingR && (entry.poisonRingR.visible = Boolean(s?.hasR)); entry.liandryRing && (entry.liandryRing.visible = Boolean(s?.hasL)); } };
+    spawnChainLightning3DHook = (orderedMobs) => { const pts = [new THREE.Vector3(-1.6, 1.05, 0)]; for (const m of orderedMobs) { const e = mobEntries.get(m.id); pts.push(e ? e.group.position.clone().add(new THREE.Vector3(0, 0.85, 0)) : new THREE.Vector3(2.0, 0.85, 0)); } for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], segs = []; for (let s = 0; s <= 5; s++) { const v = a.clone().lerp(b, s / 5); if (s > 0 && s < 5) { v.x += (Math.random() - 0.5) * 0.25; v.y += (Math.random() - 0.5) * 0.35; v.z += (Math.random() - 0.5) * 0.25; } segs.push(v); } const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(segs), new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.95 })); projContainer.add(line); activeBolts.push({ line, life: 0.22 }); } };
 
-    syncPoisonAuraHook = (list) => {
-      const map = new Map();
-      for (const m of list) {
-        if (m.hp <= 0 || !m.dots?.length) continue;
-        map.set(m.id, {
-          hasE: m.dots.some((d) => (d.source || "E") === "E"),
-          hasR: m.dots.some((d) => d.source === "R"),
-          hasL: m.dots.some((d) => d.source === "LIANDRY")
-        });
-      }
-      for (const [id, entry] of mobEntries.entries()) {
-        const s = map.get(id);
-        if (entry.poisonRingE) entry.poisonRingE.visible = Boolean(s?.hasE);
-        if (entry.poisonRingR) entry.poisonRingR.visible = Boolean(s?.hasR);
-        if (entry.liandryRing) entry.liandryRing.visible = Boolean(s?.hasL);
-      }
-    };
+    const createDartMesh = (kind) => { const palette = { BA: { body: 0x84cc16, tip: 0xfef08a, fin: 0x4d7c0f, scale: 0.9 }, Q: { body: 0x38bdf8, tip: 0xe0f2fe, fin: 0x0284c7, scale: 1.2 }, E: { body: 0x22c55e, tip: 0xdcfce7, fin: 0x15803d, scale: 1.05 } }, p = palette[kind] || palette.BA, g = new THREE.Group(); const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.62, 10), new THREE.MeshStandardMaterial({ color: p.body, emissive: p.body, emissiveIntensity: 0.35, metalness: 0.3, roughness: 0.3 })); shaft.rotation.z = -Math.PI / 2; shaft.position.x = -0.02; const tip = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.34, 10), new THREE.MeshStandardMaterial({ color: p.tip, emissive: p.tip, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.2 })); tip.rotation.z = -Math.PI / 2; tip.position.x = 0.44; const finMat = new THREE.MeshStandardMaterial({ color: p.fin, emissive: p.fin, emissiveIntensity: 0.2, side: THREE.DoubleSide }), finGeo = new THREE.BoxGeometry(0.24, 0.2, 0.03), finA = new THREE.Mesh(finGeo, finMat); finA.position.x = -0.24; const finB = new THREE.Mesh(finGeo, finMat); finB.rotation.x = Math.PI / 2; finB.position.x = -0.24; const trail = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.72, 8, 1, true), new THREE.MeshBasicMaterial({ color: p.body, transparent: true, opacity: 0.45, side: THREE.DoubleSide })); trail.rotation.z = Math.PI / 2; trail.position.x = -0.7; g.add(shaft, tip, finA, finB, trail); g.scale.setScalar(p.scale); return g; };
+    spawnDartHook = (targetMob, kind, dur) => { const start = new THREE.Vector3(-1.6, 1.05, 0), entry = targetMob && mobEntries.get(targetMob.id), end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.75, 0)) : new THREE.Vector3(2.2, 0.75, 0), mesh = createDartMesh(kind); mesh.position.copy(start); mesh.quaternion.copy(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), end.clone().sub(start).normalize())); projContainer.add(mesh); activeDarts.push({ mesh, start, end, t: 0, dur }); };
+    throwTeemoRHook = (targetMob, dur) => { const mesh = teemoRTemplate ? skeletonClone(teemoRTemplate.scene) : new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 0), new THREE.MeshStandardMaterial({ color: 0x84cc16 })); if (teemoRTemplate) mesh.scale.setScalar(UNIT_SCALE.teemoR); const entry = targetMob && mobEntries.get(targetMob.id), end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.65, 0)) : new THREE.Vector3(2.2, 0.65, 0), start = new THREE.Vector3(-1.6, 1.05, 0); mesh.position.copy(start); projContainer.add(mesh); activeArcs.push({ mesh, start, end, peak: 2.3, t: 0, dur }); };
+    teemoPlayAnimHook = (mode) => { if (!teemoMixer || !teemoClips.length) return; const clip = mode === "idle" ? findClip(teemoClips, [/idle/i]) : mode === "spell1" ? findClip(teemoClips, [/spell1/i, /attack/i]) : mode === "spell2" ? findClip(teemoClips, [/spell2/i, /attack/i]) : mode === "spell4" ? findClip(teemoClips, [/spell4/i, /attack/i]) : [...teemoClips].filter((c) => /attack/i.test(c.name || "")).sort((a, b) => a.duration - b.duration)[0] || findClip(teemoClips, [/attack/i]); if (!clip) return; const isAtk = mode === "attack", key = `${mode}:${clip.name}`; if (!isAtk && currentTeemoKey === key && currentTeemoAction?.isRunning()) return; if (currentTeemoAction && currentTeemoAction.getClip() !== clip) currentTeemoAction.stop(); const act = teemoMixer.clipAction(clip); act.enabled = true; act.setEffectiveWeight(1); act.paused = false; if (isAtk) { act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = false; act.setEffectiveTimeScale(Math.max(1.0, (clip.duration || 0.4) / Math.min(1 / Math.max(0.2, getAs()), (clip.duration || 0.4) * 1.15))); act.reset().play(); } else { act.setLoop(THREE.LoopRepeat, Infinity); if (currentTeemoKey !== key) act.reset().play(); } currentTeemoAction = act; currentTeemoKey = key; };
 
-    spawnChainLightning3DHook = (orderedMobs) => {
-      const pts = [new THREE.Vector3(-1.6, 1.05, 0)];
-      for (const m of orderedMobs) {
-        const e = mobEntries.get(m.id);
-        pts.push(e ? e.group.position.clone().add(new THREE.Vector3(0, 0.85, 0)) : new THREE.Vector3(2.0, 0.85, 0));
-      }
-      for (let i = 0; i < pts.length - 1; i++) {
-        const a = pts[i], b = pts[i + 1], segs = [];
-        for (let s = 0; s <= 5; s++) {
-          const v = a.clone().lerp(b, s / 5);
-          if (s > 0 && s < 5) { v.x += (Math.random() - 0.5) * 0.25; v.y += (Math.random() - 0.5) * 0.35; v.z += (Math.random() - 0.5) * 0.25; }
-          segs.push(v);
-        }
-        const geo = new THREE.BufferGeometry().setFromPoints(segs);
-        const mat = new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.95 });
-        const line = new THREE.Line(geo, mat);
-        projContainer.add(line);
-        activeBolts.push({ line, life: 0.22 });
-      }
-    };
-
-    const createDartMesh = (kind) => {
-      const palette = { BA: { body: 0x84cc16, tip: 0xfef08a, fin: 0x4d7c0f, scale: 0.9 }, Q: { body: 0x38bdf8, tip: 0xe0f2fe, fin: 0x0284c7, scale: 1.2 }, E: { body: 0x22c55e, tip: 0xdcfce7, fin: 0x15803d, scale: 1.05 } };
-      const p = palette[kind] || palette.BA, g = new THREE.Group();
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.62, 10), new THREE.MeshStandardMaterial({ color: p.body, emissive: p.body, emissiveIntensity: 0.35, metalness: 0.3, roughness: 0.3 }));
-      shaft.rotation.z = -Math.PI / 2; shaft.position.x = -0.02;
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.34, 10), new THREE.MeshStandardMaterial({ color: p.tip, emissive: p.tip, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.2 }));
-      tip.rotation.z = -Math.PI / 2; tip.position.x = 0.44;
-      const finMat = new THREE.MeshStandardMaterial({ color: p.fin, emissive: p.fin, emissiveIntensity: 0.2, side: THREE.DoubleSide });
-      const finGeo = new THREE.BoxGeometry(0.24, 0.2, 0.03);
-      const finA = new THREE.Mesh(finGeo, finMat); finA.position.x = -0.24;
-      const finB = new THREE.Mesh(finGeo, finMat); finB.rotation.x = Math.PI / 2; finB.position.x = -0.24;
-      const trail = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.72, 8, 1, true), new THREE.MeshBasicMaterial({ color: p.body, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
-      trail.rotation.z = Math.PI / 2; trail.position.x = -0.7;
-      g.add(shaft, tip, finA, finB, trail); g.scale.setScalar(p.scale); return g;
-    };
-
-    spawnDartHook = (targetMob, kind, dur) => {
-      const start = new THREE.Vector3(-1.6, 1.05, 0), entry = targetMob && mobEntries.get(targetMob.id);
-      const end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.75, 0)) : new THREE.Vector3(2.2, 0.75, 0);
-      const mesh = createDartMesh(kind); mesh.position.copy(start);
-      mesh.quaternion.copy(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), end.clone().sub(start).normalize()));
-      projContainer.add(mesh); activeDarts.push({ mesh, start, end, t: 0, dur });
-    };
-
-    throwTeemoRHook = (targetMob, dur) => {
-      const mesh = teemoRTemplate ? skeletonClone(teemoRTemplate.scene) : new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 0), new THREE.MeshStandardMaterial({ color: 0x84cc16 }));
-      if (teemoRTemplate) mesh.scale.setScalar(UNIT_SCALE.teemoR);
-      const entry = targetMob && mobEntries.get(targetMob.id);
-      const end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.65, 0)) : new THREE.Vector3(2.2, 0.65, 0);
-      const start = new THREE.Vector3(-1.6, 1.05, 0); mesh.position.copy(start); projContainer.add(mesh);
-      activeArcs.push({ mesh, start, end, peak: 2.3, t: 0, dur });
-    };
-
-    teemoPlayAnimHook = (mode) => {
-      if (!teemoMixer || !teemoClips.length) return;
-      const clip = mode === "idle" ? findClip(teemoClips, [/idle/i]) : mode === "spell1" ? findClip(teemoClips, [/spell1/i, /attack/i]) : mode === "spell2" ? findClip(teemoClips, [/spell2/i, /attack/i]) : mode === "spell4" ? findClip(teemoClips, [/spell4/i, /attack/i]) : [...teemoClips].filter((c) => /attack/i.test(c.name || "")).sort((a, b) => a.duration - b.duration)[0] || findClip(teemoClips, [/attack/i]);
-      if (!clip) return;
-      const isAtk = mode === "attack", key = `${mode}:${clip.name}`;
-      if (!isAtk && currentTeemoKey === key && currentTeemoAction?.isRunning()) return;
-      if (currentTeemoAction && currentTeemoAction.getClip() !== clip) currentTeemoAction.stop();
-      const act = teemoMixer.clipAction(clip); act.enabled = true; act.setEffectiveWeight(1); act.paused = false;
-      if (isAtk) { act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = false; act.setEffectiveTimeScale(Math.max(1.0, (clip.duration || 0.4) / Math.min(1 / Math.max(0.2, getAs()), (clip.duration || 0.4) * 1.15))); act.reset().play(); }
-      else { act.setLoop(THREE.LoopRepeat, Infinity); if (currentTeemoKey !== key) act.reset().play(); }
-      currentTeemoAction = act; currentTeemoKey = key;
-    };
-
-    applySkin3DHook = async (skinId) => {
-      const seq = ++skinLoadSeq, skin = SKINS[skinId] || SKINS.default;
-      const modelUrl = skin.modelUrl || SKINS.default.modelUrl, rModelUrl = skin.rModelUrl || SKINS.default.rModelUrl;
-      let mainG = gltfCache.get(modelUrl); if (!mainG) { mainG = await tryLoad(modelUrl); if (mainG) gltfCache.set(modelUrl, mainG); }
-      if (!mainG && skinId !== "default") { mainG = gltfCache.get(SKINS.default.modelUrl) || await tryLoad(SKINS.default.modelUrl); if (mainG) gltfCache.set(SKINS.default.modelUrl, mainG); }
-      if (seq !== skinLoadSeq || !mainG) return;
-      const cloned = skeletonClone(mainG.scene); teemoPivot.clear(); groundWithScale(cloned, UNIT_SCALE_BY_NAME.티모); teemoPivot.add(cloned);
-      teemoClips = mainG.animations || []; teemoMixer = new THREE.AnimationMixer(cloned); currentTeemoAction = null; currentTeemoKey = ""; teemoPlayAnimHook("attack");
-      let rG = gltfCache.get(rModelUrl); if (!rG) { rG = await tryLoad(rModelUrl); if (rG) gltfCache.set(rModelUrl, rG); }
-      if (!rG && skinId !== "default") { rG = gltfCache.get(SKINS.default.rModelUrl) || await tryLoad(SKINS.default.rModelUrl); if (rG) gltfCache.set(SKINS.default.rModelUrl, rG); }
-      if (seq === skinLoadSeq) teemoRTemplate = rG || teemoRTemplate;
-    };
+    applySkin3DHook = async (skinId) => { const seq = ++skinLoadSeq, skin = SKINS[skinId] || SKINS.default, modelUrl = skin.modelUrl || SKINS.default.modelUrl, rModelUrl = skin.rModelUrl || SKINS.default.rModelUrl; let mainG = gltfCache.get(modelUrl); if (!mainG) { mainG = await tryLoad(modelUrl); if (mainG) gltfCache.set(modelUrl, mainG); } if (!mainG && skinId !== "default") { mainG = gltfCache.get(SKINS.default.modelUrl) || await tryLoad(SKINS.default.modelUrl); if (mainG) gltfCache.set(SKINS.default.modelUrl, mainG); } if (seq !== skinLoadSeq || !mainG) return; const cloned = skeletonClone(mainG.scene); teemoPivot.clear(); groundWithScale(cloned, UNIT_SCALE_BY_NAME.티모); teemoPivot.add(cloned); teemoClips = mainG.animations || []; teemoMixer = new THREE.AnimationMixer(cloned); currentTeemoAction = null; currentTeemoKey = ""; teemoPlayAnimHook("attack"); let rG = gltfCache.get(rModelUrl); if (!rG) { rG = await tryLoad(rModelUrl); if (rG) gltfCache.set(rModelUrl, rG); } if (!rG && skinId !== "default") { rG = gltfCache.get(SKINS.default.rModelUrl) || await tryLoad(SKINS.default.rModelUrl); if (rG) gltfCache.set(SKINS.default.rModelUrl, rG); } if (seq === skinLoadSeq) teemoRTemplate = rG || teemoRTemplate; };
     applySkin3DHook(state.equippedSkin);
 
     syncMobs3DHook = async (list, seq = spawnSeq) => {
@@ -921,114 +683,55 @@
       for (const [id, e] of mobEntries.entries()) if (!ids.has(id) && e.deathTimer <= 0) { mobContainer.remove(e.group); mobEntries.delete(id); }
       for (const m of list) {
         if (mobEntries.has(m.id)) continue;
-        const group = new THREE.Group();
-        const same = list.filter((x) => x.type === m.type), idx = same.findIndex((x) => x.id === m.id);
+        const group = new THREE.Group(), same = list.filter((x) => x.type === m.type), idx = same.findIndex((x) => x.id === m.id);
         group.position.set(m.isBoss ? 2.1 : (m.type === "siege" ? 2.7 : (m.type === "melee" ? 0.5 : 1.9)), 0, m.isBoss || m.type === "siege" ? 0 : ([-1.8, 0, 1.8][idx] ?? 0));
         group.rotation.y = MOB_FACE_Y; mobContainer.add(group);
-
-        const baseR = m.isBoss ? 1.3 : 0.85;
-        const innerR = baseR * 0.78, innerTube = 0.065, outerTube = 0.07, ringGap = 0.025;
-        const outerR = innerR + innerTube + outerTube + ringGap;
-
-        const liandryRing = new THREE.Mesh(new THREE.TorusGeometry(innerR * 0.68, 0.055, 10, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.92 }));
-        liandryRing.rotation.x = Math.PI / 2; liandryRing.position.y = 0.10; liandryRing.visible = false; group.add(liandryRing);
-
-        const poisonRingE = new THREE.Mesh(new THREE.TorusGeometry(innerR, innerTube, 10, 28), new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.92 }));
-        poisonRingE.rotation.x = Math.PI / 2; poisonRingE.position.y = 0.12; poisonRingE.visible = false; group.add(poisonRingE);
-
-        const poisonRingR = new THREE.Mesh(new THREE.TorusGeometry(outerR, outerTube, 10, 28), new THREE.MeshBasicMaterial({ color: 0xa3e635, transparent: true, opacity: 0.88 }));
-        poisonRingR.rotation.x = Math.PI / 2; poisonRingR.position.y = 0.13; poisonRingR.visible = false; group.add(poisonRingR);
-
-        const entry = { group, liandryRing, poisonRingE, poisonRingR, mixer: null, clips: [], deathTimer: 0 };
-        mobEntries.set(m.id, entry);
-
+        const baseR = m.isBoss ? 1.3 : 0.85, innerR = baseR * 0.78, innerTube = 0.065, outerTube = 0.07, ringGap = 0.025, outerR = innerR + innerTube + outerTube + ringGap;
+        const liandryRing = new THREE.Mesh(new THREE.TorusGeometry(innerR * 0.68, 0.055, 10, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.92 })); liandryRing.rotation.x = Math.PI / 2; liandryRing.position.y = 0.10; liandryRing.visible = false; group.add(liandryRing);
+        const poisonRingE = new THREE.Mesh(new THREE.TorusGeometry(innerR, innerTube, 10, 28), new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.92 })); poisonRingE.rotation.x = Math.PI / 2; poisonRingE.position.y = 0.12; poisonRingE.visible = false; group.add(poisonRingE);
+        const poisonRingR = new THREE.Mesh(new THREE.TorusGeometry(outerR, outerTube, 10, 28), new THREE.MeshBasicMaterial({ color: 0xa3e635, transparent: true, opacity: 0.88 })); poisonRingR.rotation.x = Math.PI / 2; poisonRingR.position.y = 0.13; poisonRingR.visible = false; group.add(poisonRingR);
+        const entry = { group, liandryRing, poisonRingE, poisonRingR, mixer: null, clips: [], deathTimer: 0 }; mobEntries.set(m.id, entry);
         let p = gltfCache.get(m.file); if (!p) { p = tryLoad(MODEL_BASE + m.file); if (!m.isBoss) gltfCache.set(m.file, p); }
         const g = await p; if (seq !== latestSeq) return;
         if (!g) { const fb = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.9), new THREE.MeshStandardMaterial({ color: m.isBoss ? 0xef4444 : 0x3b82f6 })); fb.position.y = 0.55; group.add(fb); continue; }
-        const clone = skeletonClone(g.scene);
-        groundWithScale(clone, m.isBoss ? Math.max(1.1, UNIT_SCALE_BY_NAME[m.key] ?? UNIT_SCALE.bossDefault) : (UNIT_SCALE[m.type] ?? 0.9));
-        group.add(clone); entry.clips = g.animations || [];
-        if (entry.clips.length) { entry.mixer = new THREE.AnimationMixer(clone); const c = pickMobClip(entry.clips); if (c) { const a = entry.mixer.clipAction(c); a.setLoop(THREE.LoopRepeat, Infinity); a.play(); } }
+        const clone = skeletonClone(g.scene); groundWithScale(clone, m.isBoss ? Math.max(1.1, UNIT_SCALE_BY_NAME[m.key] ?? UNIT_SCALE.bossDefault) : (UNIT_SCALE[m.type] ?? 0.9));
+        group.add(clone); entry.clips = g.animations || []; if (entry.clips.length) { entry.mixer = new THREE.AnimationMixer(clone); const c = pickMobClip(entry.clips); if (c) { const a = entry.mixer.clipAction(c); a.setLoop(THREE.LoopRepeat, Infinity); a.play(); } }
       }
     };
     mobDeath3DHook = (m) => { const e = mobEntries.get(m.id); if (e) { e.deathTimer = 0.7; e.liandryRing && (e.liandryRing.visible = false); e.poisonRingE && (e.poisonRingE.visible = false); e.poisonRingR && (e.poisonRingR.visible = false); } };
 
-    const resize = () => {
-      const r = host.getBoundingClientRect(); if (r.width < 10 || r.height < 10) return;
-      const w = Math.floor(r.width), h = Math.floor(r.height);
-      renderer.setSize(w, h, false); camera.aspect = w / h;
-      if (camera.aspect < 1.45) { camera.position.set(0.2, 4.9, 9.2); camera.lookAt(0.2, -0.25, 0); }
-      else { camera.position.set(0.2, 4.4, 8.4); camera.lookAt(0.2, 0.25, 0); }
-      camera.updateProjectionMatrix();
-    };
+    const resize = () => { const r = host.getBoundingClientRect(); if (r.width < 10 || r.height < 10) return; const w = Math.floor(r.width), h = Math.floor(r.height); renderer.setSize(w, h, false); camera.aspect = w / h; if (camera.aspect < 1.45) { camera.position.set(0.2, 4.9, 9.2); camera.lookAt(0.2, -0.25, 0); } else { camera.position.set(0.2, 4.4, 8.4); camera.lookAt(0.2, 0.25, 0); } camera.updateProjectionMatrix(); };
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => resize()).observe(host);
-    window.addEventListener("resize", resize); resize();
-    spawnWaveGroup(); renderUI(); showOfflineRewardModalIfAny();
+    window.addEventListener("resize", resize); resize(); spawnWaveGroup(); renderUI(); showOfflineRewardModalIfAny();
 
     let p = performance.now();
     (function rLoop(now) {
-      const dt = Math.min(0.05, (now - p) / 1000) * speedMul; p = now;
-      teemoMixer?.update(dt);
-      if (wBuffGroup.visible) wBuffGroup.rotation.y += dt * 3.5;
+      const dt = Math.min(0.05, (now - p) / 1000) * speedMul; p = now; teemoMixer?.update(dt); if (wBuffGroup.visible) wBuffGroup.rotation.y += dt * 3.5;
       for (let i = activeDarts.length - 1; i >= 0; i--) { const d = activeDarts[i]; d.t += dt; d.mesh.position.lerpVectors(d.start, d.end, Math.min(1, d.t / d.dur)); if (d.t >= d.dur) { projContainer.remove(d.mesh); activeDarts.splice(i, 1); } }
       for (let i = activeArcs.length - 1; i >= 0; i--) { const a = activeArcs[i]; a.t += dt; const k = Math.min(1, a.t / a.dur); a.mesh.position.lerpVectors(a.start, a.end, k); a.mesh.position.y += 4 * a.peak * k * (1 - k); a.mesh.rotation.z -= dt * 11; if (k >= 1) { projContainer.remove(a.mesh); activeArcs.splice(i, 1); } }
       for (let i = activeBolts.length - 1; i >= 0; i--) { const b = activeBolts[i]; b.life -= dt; b.line.material.opacity = Math.max(0, b.life / 0.22); if (b.life <= 0) { projContainer.remove(b.line); b.line.geometry.dispose(); b.line.material.dispose(); activeBolts.splice(i, 1); } }
-      for (const [id, e] of mobEntries.entries()) {
-        e.mixer?.update(dt);
-        if (e.liandryRing?.visible) e.liandryRing.rotation.z += dt * 6.0;
-        if (e.poisonRingE?.visible) e.poisonRingE.rotation.z += dt * 4.8;
-        if (e.poisonRingR?.visible) e.poisonRingR.rotation.z -= dt * 2.6;
-        if (e.deathTimer > 0) { e.deathTimer -= dt; e.group.scale.setScalar(Math.max(0.05, e.deathTimer / 0.7)); if (e.deathTimer <= 0) { mobContainer.remove(e.group); mobEntries.delete(id); } }
-      }
-      camera.position.x = 0.2 + (shake > 0 ? (Math.random() - 0.5) * 0.25 : 0);
-      renderer.render(scene, camera); requestAnimationFrame(rLoop);
+      for (const [id, e] of mobEntries.entries()) { e.mixer?.update(dt); if (e.liandryRing?.visible) e.liandryRing.rotation.z += dt * 6.0; if (e.poisonRingE?.visible) e.poisonRingE.rotation.z += dt * 4.8; if (e.poisonRingR?.visible) e.poisonRingR.rotation.z -= dt * 2.6; if (e.deathTimer > 0) { e.deathTimer -= dt; e.group.scale.setScalar(Math.max(0.05, e.deathTimer / 0.7)); if (e.deathTimer <= 0) { mobContainer.remove(e.group); mobEntries.delete(id); } } }
+      camera.position.x = 0.2 + (shake > 0 ? (Math.random() - 0.5) * 0.25 : 0); renderer.render(scene, camera); requestAnimationFrame(rLoop);
     })(p);
   }
 
   if (hub.pageType === "teemo") {
-    document.querySelectorAll(".tab-btn").forEach((btn) => btn.addEventListener("click", () => {
-      const t = btn.dataset.tab;
-      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
-      document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === "pane-" + t));
-    }));
-    document.getElementById("sk-q")?.addEventListener("click", castQ);
-    document.getElementById("sk-w")?.addEventListener("click", castW);
-    document.getElementById("sk-e")?.addEventListener("click", toggleE);
-    document.getElementById("sk-r")?.addEventListener("click", castR);
+    document.querySelectorAll(".tab-btn").forEach((btn) => btn.addEventListener("click", () => { const t = btn.dataset.tab; document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn)); document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === "pane-" + t)); }));
+    document.getElementById("sk-q")?.addEventListener("click", castQ); document.getElementById("sk-w")?.addEventListener("click", castW); document.getElementById("sk-e")?.addEventListener("click", toggleE); document.getElementById("sk-r")?.addEventListener("click", castR);
     document.getElementById("btn-boss-toggle")?.addEventListener("click", toggleBossChallenge);
-    document.getElementById("btn-skin-happy_elf")?.addEventListener("click", () => handleSkinButtonClick("happy_elf"));
-    document.getElementById("btn-skin-recon_squad")?.addEventListener("click", () => handleSkinButtonClick("recon_squad"));
+    document.getElementById("btn-skin-happy_elf")?.addEventListener("click", () => handleSkinButtonClick("happy_elf")); document.getElementById("btn-skin-recon_squad")?.addEventListener("click", () => handleSkinButtonClick("recon_squad"));
     window.addEventListener("keydown", (e) => { const k = e.key.toLowerCase(); if (k === "q") castQ(); else if (k === "w") castW(); else if (k === "e") toggleE(); else if (k === "r") castR(); });
-
     const bindUpg = (id, key, fn) => document.getElementById("upg-" + id)?.addEventListener("click", () => { const c = fn(); if (c !== null && state.gold >= c) { state.gold -= c; state[key] += 1; renderUI(); schedulePersist(); } });
-    bindUpg("ad", "lvAd", costAd); bindUpg("as", "lvAs", costAs); bindUpg("cdmg", "lvCritDmg", costCritDmg);
-    bindUpg("crit", "lvCrit", costCrit); bindUpg("cdr", "lvCdr", costCdr); bindUpg("gold", "lvGold", costGold);
-
-    for (const [k, key, maxLv, base] of [["q", "skQ", 5, 80], ["w", "skW", 5, 80], ["e", "skE", 5, 80], ["r", "skR", 3, 140]]) {
-      document.getElementById("sk-up-" + k)?.addEventListener("click", () => { const c = skillUpCost(state[key], maxLv, base); if (c !== null && state.gold >= c) { state.gold -= c; state[key] += 1; renderUI(); schedulePersist(); } });
-    }
-
+    bindUpg("ad", "lvAd", costAd); bindUpg("as", "lvAs", costAs); bindUpg("cdmg", "lvCritDmg", costCritDmg); bindUpg("crit", "lvCrit", costCrit); bindUpg("cdr", "lvCdr", costCdr); bindUpg("gold", "lvGold", costGold);
+    for (const [k, key, maxLv, base] of [["q", "skQ", 5, 80], ["w", "skW", 5, 80], ["e", "skE", 5, 80], ["r", "skR", 3, 140]]) { document.getElementById("sk-up-" + k)?.addEventListener("click", () => { const c = skillUpCost(state[key], maxLv, base); if (c !== null && state.gold >= c) { state.gold -= c; state[key] += 1; renderUI(); schedulePersist(); } }); }
     document.addEventListener("visibilitychange", () => { if (!state.hasEntered) return; if (document.hidden) { touchLastActive(); hub.persistActiveBundle(); syncRankingPeriodicIfChanged(false); } else { collectOfflineRewardIfDue(); renderUI(); showOfflineRewardModalIfAny(); } });
     window.addEventListener("pagehide", () => { if (!state.hasEntered) return; touchLastActive(); hub.persistActiveBundle(); syncRankingPeriodicIfChanged(false); });
   }
 
   hub.registerGame("teemo", {
-    applySavedState,
-    getSnapshot: () => ({ ...state, lastActiveAt: state.hasEntered ? (state.lastActiveAt || Date.now()) : 0, updatedAt: Date.now() }),
-    updateLobbyBadge(saved) {
-      const badge = document.getElementById("badge-teemo"); if (!badge) return;
-      if (!saved?.hasEntered) { badge.textContent = "새 판"; badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5"; return; }
-      const w = Math.max(1, Number(saved?.waveSet) || 1);
-      badge.textContent = `진행 중 (웨이브${w})`; badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-lime-600/25 text-lime-300 border border-lime-500/40 font-bold mb-1.5";
-    },
-    renderAll() {
-      const firstEnter = !state.hasEntered; state.hasEntered = true;
-      if (firstEnter) { touchLastActive(); hub.persistActiveBundle(); } else collectOfflineRewardIfDue();
-      startRankSyncTimer(); renderUI();
-      initEngineOnce().catch((e) => setLog("3D 초기화 실패: " + (e?.message || e)));
-      showOfflineRewardModalIfAny();
-    },
-    needsForfeit: () => false,
-    getHelpContent: () => ({ title: "티모키우기 규칙", html: "<p>6칸 아이템 슬롯과 하위템 조합(보유 재료 자동 차감)을 지원하는 3D 방치형 자동전투 게임입니다.</p>" })
+    applySavedState, getSnapshot: () => ({ ...state, lastActiveAt: state.hasEntered ? (state.lastActiveAt || Date.now()) : 0, updatedAt: Date.now() }),
+    updateLobbyBadge(saved) { const badge = document.getElementById("badge-teemo"); if (!badge) return; if (!saved?.hasEntered) { badge.textContent = "새 판"; badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5"; return; } const w = Math.max(1, Number(saved?.waveSet) || 1); badge.textContent = `진행 중 (웨이브${w})`; badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-lime-600/25 text-lime-300 border border-lime-500/40 font-bold mb-1.5"; },
+    renderAll() { const firstEnter = !state.hasEntered; state.hasEntered = true; if (firstEnter) { touchLastActive(); hub.persistActiveBundle(); } else collectOfflineRewardIfDue(); startRankSyncTimer(); renderUI(); initEngineOnce().catch((e) => setLog("3D 초기화 실패: " + (e?.message || e))); showOfflineRewardModalIfAny(); },
+    needsForfeit: () => false, getHelpContent: () => ({ title: "티모키우기 규칙", html: "<p>기초·중간·코어 3단계 조합식과 6칸 슬롯을 지원하는 3D 방치형 자동전투 게임입니다.</p>" })
   });
 })();
