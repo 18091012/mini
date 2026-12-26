@@ -7,109 +7,189 @@
   const ITEM_IMG_BASE = "/games/assets/items/";
   const BG_IMAGE_URL = "/games/assets/bg/lane_bg.png";
   const THREE_BASE = "https://cdn.jsdelivr.net/npm/three@0.169.0";
+
   const ITEM_SLOTS_MAX = 6;
+  const PRICE_MUL = 10000; // 10만 배 테스트 시 100000으로 변경
 
   const SKINS = {
     default: {
-      id: "default", name: "기본 티모",
-      modelUrl: `${MODEL_BASE}티모.glb`, rModelUrl: `${MODEL_BASE}티모R.glb`,
-      price: 0, unlockWave: 1, bonusAd: 0, bonusAs: 0
+      id: "default",
+      name: "기본 티모",
+      modelUrl: `${MODEL_BASE}티모.glb`,
+      rModelUrl: `${MODEL_BASE}티모R.glb`,
+      price: 0,
+      unlockWave: 1,
+      bonusAd: 0,
+      bonusAs: 0
     },
     happy_elf: {
-      id: "happy_elf", name: "행복한 엘프 티모",
+      id: "happy_elf",
+      name: "행복한 엘프 티모",
       imageUrl: `${SKIN_IMG_BASE}행복한_엘프_티모.png`,
-      modelUrl: `${MODEL_BASE}행복한_엘프_티모.glb`, rModelUrl: `${MODEL_BASE}행복한_엘프_티모R.glb`,
-      price: 1000000, unlockWave: 11, bonusAd: 100, bonusAs: 0
+      modelUrl: `${MODEL_BASE}행복한_엘프_티모.glb`,
+      rModelUrl: `${MODEL_BASE}행복한_엘프_티모R.glb`,
+      price: 1000000,
+      unlockWave: 11,
+      bonusAd: 100,
+      bonusAs: 0
     },
     recon_squad: {
-      id: "recon_squad", name: "정찰부대 티모",
+      id: "recon_squad",
+      name: "정찰부대 티모",
       imageUrl: `${SKIN_IMG_BASE}정찰부대_티모.png`,
-      modelUrl: `${MODEL_BASE}정찰부대_티모.glb`, rModelUrl: `${MODEL_BASE}정찰부대_티모R.glb`,
-      price: 20000000, unlockWave: 21, bonusAd: 0, bonusAs: 1.0
+      modelUrl: `${MODEL_BASE}정찰부대_티모.glb`,
+      rModelUrl: `${MODEL_BASE}정찰부대_티모R.glb`,
+      price: 20000000,
+      unlockWave: 21,
+      bonusAd: 0,
+      bonusAs: 1.0
     }
   };
 
   const ITEMS = {
-    // Tier 1: 기초 재료
     dagger: {
-      id: "dagger", name: "단검", tier: "base", price: 3000000,
-      ad: 0, as: 0.12, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
-      effectText: "AS +0.12"
+      id: "dagger", name: "단검", tier: "base", basePrice: 250,
+      ad: 0, as: 0.10, mp: 0, cdr: 0, adMul: 0,
+      critDmgAdd: 0, lowHpCritDmg: 0, lowHpThreshold: 0,
+      rDotMul: 1, bossSec: 0,
+      effectText: "AS +0.10"
     },
     amplifying_tome: {
-      id: "amplifying_tome", name: "증폭의 고서", tier: "base", price: 4350000,
-      ad: 20, as: 0, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
+      id: "amplifying_tome", name: "증폭의 고서", tier: "base", basePrice: 400,
+      ad: 20, as: 0, mp: 0, cdr: 0, adMul: 0,
+      critDmgAdd: 0, lowHpCritDmg: 0, lowHpThreshold: 0,
+      rDotMul: 1, bossSec: 0,
       effectText: "AD +20"
     },
     blasting_wand: {
-      id: "blasting_wand", name: "방출의 마법봉", tier: "base", price: 8500000,
-      ad: 45, as: 0, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
+      id: "blasting_wand", name: "방출의 마법봉", tier: "base", basePrice: 850,
+      ad: 45, as: 0, mp: 0, cdr: 0, adMul: 0,
+      critDmgAdd: 0, lowHpCritDmg: 0, lowHpThreshold: 0,
+      rDotMul: 1, bossSec: 0,
       effectText: "AD +45"
     },
     needlessly_large_rod: {
-      id: "needlessly_large_rod", name: "쓸데없이 큰 지팡이", tier: "base", price: 12500000,
-      ad: 60, as: 0, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
-      effectText: "AD +60"
+      id: "needlessly_large_rod", name: "쓸데없이 큰 지팡이", tier: "base", basePrice: 1200,
+      ad: 65, as: 0, mp: 0, cdr: 0, adMul: 0,
+      critDmgAdd: 0, lowHpCritDmg: 0, lowHpThreshold: 0,
+      rDotMul: 1, bossSec: 0,
+      effectText: "AD +65"
     },
 
-    // Tier 2: 중간 조합템
+    ruby_crystal_cdr: {
+      id: "ruby_crystal_cdr", name: "빛나는 티끌", tier: "comp", basePrice: 250,
+      ad: 0, as: 0, mp: 0, cdr: 3, adMul: 0,
+      critDmgAdd: 0, lowHpCritDmg: 0, lowHpThreshold: 0,
+      rDotMul: 1, bossSec: 0,
+      effectText: "CDR +3%"
+    },
+    sapphire_crystal: {
+      id: "sapphire_crystal", name: "사파이어 수정", tier: "comp", basePrice: 300,
+      ad: 0, as: 0, mp: 30, cdr: 0, adMul: 0,
+      critDmgAdd: 0, lowHpCritDmg: 0, lowHpThreshold: 0,
+      rDotMul: 1, bossSec: 0,
+      effectText: "MP +30"
+    },
     scout_slingshot: {
-      id: "scout_slingshot", name: "정찰병의 새총", tier: "mid", price: 6000000,
+      id: "scout_slingshot", name: "정찰병의 새총", tier: "comp", basePrice: 600,
       components: ["dagger", "dagger"],
-      ad: 0, as: 0.20, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
+      ad: 0, as: 0.20, mp: 0, cdr: 0, adMul: 0,
+      critDmgAdd: 0, lowHpCritDmg: 0, lowHpThreshold: 0,
+      rDotMul: 1, bossSec: 0,
       effectText: "AS +0.20"
     },
-    fiendish_codex: {
-      id: "fiendish_codex", name: "악마의 마법서", tier: "mid", price: 9000000,
+    aether_wisp: {
+      id: "aether_wisp", name: "에테르 환영", tier: "comp", basePrice: 900,
       components: ["amplifying_tome"],
-      ad: 35, as: 0, mp: 0, cdr: 3, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
-      effectText: "AD +35, CDR +3%"
+      ad: 30, as: 0, mp: 0, cdr: 0, adMul: 0,
+      critDmgAdd: 0, lowHpCritDmg: 0, lowHpThreshold: 0,
+      rDotMul: 1, bossSec: 0,
+      effectText: "AD +30"
     },
-    seeker_armguard: {
-      id: "seeker_armguard", name: "탐구자의 팔 보호구", tier: "mid", price: 11000000,
-      components: ["amplifying_tome", "dagger"],
-      ad: 40, as: 0, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
-      effectText: "AD +40"
+    hextech_alternator: {
+      id: "hextech_alternator", name: "마법공학 교류 발전기", tier: "comp", basePrice: 1100,
+      components: ["amplifying_tome", "amplifying_tome"],
+      ad: 45, as: 0, mp: 0, cdr: 0, adMul: 0,
+      critDmgAdd: 0, lowHpCritDmg: 0.4, lowHpThreshold: 0.2,
+      rDotMul: 1, bossSec: 0,
+      effectText: "AD +45 / HP 20% 이하 치명피해 +40%"
+    },
+    lost_chapter: {
+      id: "lost_chapter", name: "사라진 양피지", tier: "comp", basePrice: 1200,
+      components: ["amplifying_tome", "sapphire_crystal", "ruby_crystal_cdr"],
+      ad: 40, as: 0, mp: 40, cdr: 4, adMul: 0,
+      critDmgAdd: 0, lowHpCritDmg: 0, lowHpThreshold: 0,
+      rDotMul: 1, bossSec: 0,
+      effectText: "AD +40 / MP +40 / CDR +4%"
+    },
+    haunting_guise: {
+      id: "haunting_guise", name: "기괴한 가면", tier: "comp", basePrice: 1300,
+      components: ["amplifying_tome", "amplifying_tome"],
+      ad: 60, as: 0, mp: 0, cdr: 0, adMul: 0,
+      critDmgAdd: 0, lowHpCritDmg: 0, lowHpThreshold: 0,
+      rDotMul: 1, bossSec: 0,
+      effectText: "AD +60"
+    },
+    seekers_armguard: {
+      id: "seekers_armguard", name: "추적자의 팔목 보호대", tier: "comp", basePrice: 1600,
+      components: ["amplifying_tome", "amplifying_tome"],
+      ad: 40, as: 0, mp: 0, cdr: 0, adMul: 0,
+      critDmgAdd: 0, lowHpCritDmg: 0, lowHpThreshold: 0,
+      rDotMul: 1, bossSec: 3,
+      effectText: "AD +40 / 보스 도전 시간 +3초"
     },
 
-    // Tier 3: 코어 6종
+    malignance: {
+      id: "malignance", name: "악의", tier: "core", basePrice: 2700,
+      components: ["lost_chapter", "blasting_wand"],
+      ad: 90, as: 0, mp: 50, cdr: 5, adMul: 0,
+      critDmgAdd: 0, lowHpCritDmg: 0, lowHpThreshold: 0,
+      rDotMul: 1.5, bossSec: 0,
+      effectText: "AD +90 / MP +50 / CDR +5% / 버섯 도트강화 추가 피해"
+    },
     statikk_shiv: {
-      id: "statikk_shiv", name: "스태틱의 단검", tier: "core", price: 27000000,
-      components: ["scout_slingshot", "amplifying_tome"],
-      ad: 90, as: 0.30, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
-      effectText: "AD +90, AS +0.30 · 10타 연쇄 번개(AD 50% + E독)"
+      id: "statikk_shiv", name: "스태틱의 단검", tier: "core", basePrice: 3000,
+      components: ["scout_slingshot", "aether_wisp", "blasting_wand"],
+      ad: 90, as: 0.30, mp: 0, cdr: 0, adMul: 0,
+      critDmgAdd: 0, lowHpCritDmg: 0, lowHpThreshold: 0,
+      rDotMul: 1, bossSec: 0,
+      effectText: "AD +90 / AS +0.30 / 10타당 연쇄 번개 추가 피해"
     },
     liandrys_torment: {
-      id: "liandrys_torment", name: "리안드리의 고통", tier: "core", price: 30000000,
-      components: ["fiendish_codex", "amplifying_tome"],
-      ad: 100, as: 0, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
-      effectText: "AD +100 · Q/E/R 5초간 최대HP 1%/s (파란 링)"
-    },
-    malignance: {
-      id: "malignance", name: "악의", tier: "core", price: 28000000,
-      components: ["fiendish_codex", "amplifying_tome"],
-      ad: 90, as: 0, mp: 50, cdr: 5, adMul: 0, critDmgAdd: 0, rDotMul: 1.5, bossSec: 0,
-      effectText: "AD +90, MP +50, CDR +5%, R도트 1.5배"
-    },
-    rabadons_deathcap: {
-      id: "rabadons_deathcap", name: "라바돈의 죽음모자", tier: "core", price: 35000000,
-      components: ["needlessly_large_rod", "blasting_wand"],
-      ad: 130, as: 0, mp: 0, cdr: 0, adMul: 0.30, critDmgAdd: 0, rDotMul: 1, bossSec: 0,
-      effectText: "AD +130 · 총 공격력 +30%"
+      id: "liandrys_torment", name: "리안드리의 고통", tier: "core", basePrice: 3000,
+      components: ["haunting_guise", "aether_wisp"],
+      ad: 100, as: 0, mp: 0, cdr: 0, adMul: 0,
+      critDmgAdd: 0, lowHpCritDmg: 0, lowHpThreshold: 0,
+      rDotMul: 1, bossSec: 0,
+      effectText: "AD +100 / 스킬 피해 시 5초간 초당 체력 1% 추가 피해"
     },
     shadowflame: {
-      id: "shadowflame", name: "그림자불꽃", tier: "core", price: 32000000,
-      components: ["blasting_wand", "fiendish_codex"],
-      ad: 110, as: 0, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 1.0, rDotMul: 1, bossSec: 0,
-      effectText: "AD +110 · HP 50% 이하 치명피해 +100%"
+      id: "shadowflame", name: "그림자불꽃", tier: "core", basePrice: 3200,
+      components: ["hextech_alternator", "needlessly_large_rod"],
+      ad: 110, as: 0, mp: 0, cdr: 0, adMul: 0,
+      critDmgAdd: 0, lowHpCritDmg: 1.0, lowHpThreshold: 0.5,
+      rDotMul: 1, bossSec: 0,
+      effectText: "AD +110 / HP 50% 이하 치명피해 +100%"
     },
     zhonyas_hourglass: {
-      id: "zhonyas_hourglass", name: "존야의 모래시계", tier: "core", price: 32500000,
-      components: ["seeker_armguard", "needlessly_large_rod"],
-      ad: 105, as: 0, mp: 0, cdr: 0, adMul: 0, critDmgAdd: 0, rDotMul: 1, bossSec: 5,
-      effectText: "AD +105 · 보스 도전 시간 +5초"
+      id: "zhonyas_hourglass", name: "존야의 모래시계", tier: "core", basePrice: 3250,
+      components: ["needlessly_large_rod", "seekers_armguard"],
+      ad: 105, as: 0, mp: 0, cdr: 0, adMul: 0,
+      critDmgAdd: 0, lowHpCritDmg: 0, lowHpThreshold: 0,
+      rDotMul: 1, bossSec: 5,
+      effectText: "AD +105 / 보스 도전 시간 +5초"
+    },
+    rabadons_deathcap: {
+      id: "rabadons_deathcap", name: "라바돈의 죽음모자", tier: "core", basePrice: 3500,
+      components: ["needlessly_large_rod", "needlessly_large_rod"],
+      ad: 130, as: 0, mp: 0, cdr: 0, adMul: 0.30,
+      critDmgAdd: 0, lowHpCritDmg: 0, lowHpThreshold: 0,
+      rDotMul: 1, bossSec: 0,
+      effectText: "AD +130 / 총AD +30%"
     }
   };
+
+  const getItemPrice = (item) => (item?.basePrice || 0) * PRICE_MUL;
 
   const TEEMO_FACE_Y = Math.PI / 2;
   const MOB_FACE_Y = -Math.PI / 2;
@@ -196,26 +276,41 @@
   const fmt = (n) => Math.floor(Number(n) || 0).toLocaleString("ko-KR");
   const setLog = (m) => {
     if (!m) return;
-    if (hub.showToast && /로드 실패|초기화 실패|복귀했습니다|구매 및 착용 완료|조합 완료|슬롯/.test(m)) hub.showToast(m);
+    if (hub.showToast && /로드 실패|초기화 실패|복귀했습니다|구매 및 착용 완료|조합 완료|슬롯|중복/.test(m)) {
+      hub.showToast(m);
+    }
   };
+
+  const uniqueEquippedIds = () => Array.from(new Set((state.equippedItems || []).filter((id) => Boolean(ITEMS[id]))));
   const hasItem = (id) => (state.equippedItems || []).includes(id);
-  const getMaxMp = () => BASE_MAX_MP + (hasItem("malignance") ? ITEMS.malignance.mp : 0);
-  const getBossLimit = () => BOSS_TIME_LIMIT + (hasItem("zhonyas_hourglass") ? ITEMS.zhonyas_hourglass.bossSec : 0);
+
+  const getItemStats = () => {
+    let ad = 0, as = 0, mp = 0, cdr = 0, adMul = 0, rDotMul = 1, bossSec = 0;
+    let shadowflameBonus = 0, hextechBonus = 0;
+
+    for (const id of uniqueEquippedIds()) {
+      const it = ITEMS[id];
+      if (!it) continue;
+      ad += it.ad || 0;
+      as += it.as || 0;
+      mp += it.mp || 0;
+      cdr += it.cdr || 0;
+      adMul = Math.max(adMul, it.adMul || 0); // 총AD +30% 중첩 방지
+      rDotMul = Math.max(rDotMul, it.rDotMul || 1); // R 도트 배율 중첩 방지
+      bossSec = Math.max(bossSec, it.bossSec || 0); // 보스 추가 시간 중첩 방지
+      if (id === "shadowflame") shadowflameBonus = Math.max(shadowflameBonus, it.lowHpCritDmg || 0);
+      if (id === "hextech_alternator") hextechBonus = Math.max(hextechBonus, it.lowHpCritDmg || 0);
+    }
+    return { ad, as, mp, cdr, adMul, rDotMul, bossSec, shadowflameBonus, hextechBonus };
+  };
+
+  const getMaxMp = () => BASE_MAX_MP + getItemStats().mp;
+  const getBossLimit = () => BOSS_TIME_LIMIT + getItemStats().bossSec;
   const getWaveLabel = () => (cycleStep === 3 ? `웨이브${state.waveSet}-보스` : `웨이브${state.waveSet}-${cycleStep + 1}`);
   const getWaveShort = () => (cycleStep === 3 ? `${state.waveSet}-보스` : `${state.waveSet}-${cycleStep + 1}`);
   const getSkinBonusAd = () => (state.ownedSkins || []).reduce((acc, id) => acc + (SKINS[id]?.bonusAd || 0), 0);
   const getSkinBonusAs = () => (state.ownedSkins || []).reduce((acc, id) => acc + (SKINS[id]?.bonusAs || 0), 0);
-  const getItemStats = () => {
-    let ad = 0, as = 0, cdr = 0, adMul = 0, critDmgAdd = 0, rDotMul = 1;
-    for (const id of state.equippedItems || []) {
-      const it = ITEMS[id];
-      if (!it) continue;
-      ad += it.ad || 0; as += it.as || 0; cdr += it.cdr || 0;
-      adMul += it.adMul || 0; critDmgAdd += it.critDmgAdd || 0;
-      rDotMul = Math.max(rDotMul, it.rDotMul || 1);
-    }
-    return { ad, as, cdr, adMul, critDmgAdd, rDotMul };
-  };
+
   const getAd = () => {
     const base = Math.round(10 + (state.lvAd - 1) * 5.5 + (state.lvAd - 1) ** 1.3 * 1.8) + getSkinBonusAd();
     const it = getItemStats();
@@ -226,7 +321,12 @@
   const getCritChance = () => Math.min(100, Math.max(0, state.lvCrit * 1));
   const getCritDmgMult = (mob = null) => {
     let m = 2.0 + Math.max(0, state.lvCritDmg) * 0.1;
-    if (hasItem("shadowflame") && mob && mob.maxHp > 0 && mob.hp / mob.maxHp <= 0.5) m += ITEMS.shadowflame.critDmgAdd;
+    if (mob && mob.maxHp > 0) {
+      const ratio = mob.hp / mob.maxHp;
+      const st = getItemStats();
+      if (ratio <= 0.5 && st.shadowflameBonus > 0) m += st.shadowflameBonus;
+      else if (ratio <= 0.2 && st.hextechBonus > 0) m += st.hextechBonus;
+    }
     return m;
   };
   const getGoldMult = () => 1 + (state.lvGold - 1) * 0.18;
@@ -251,12 +351,22 @@
   const skillUpCost = (lv, maxLv, base) => (lv >= maxLv ? null : Math.floor(base * 2.6 ** lv));
   const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-  function touchLastActive() { if (!state.hasEntered) return; const now = Date.now(); state.lastActiveAt = now; state.updatedAt = now; }
-  function schedulePersist() { touchLastActive(); clearTimeout(persistTimer); persistTimer = setTimeout(() => hub.persistActiveBundle(), 400); }
+  function touchLastActive() {
+    if (!state.hasEntered) return;
+    const now = Date.now();
+    state.lastActiveAt = now;
+    state.updatedAt = now;
+  }
+  function schedulePersist() {
+    touchLastActive();
+    clearTimeout(persistTimer);
+    persistTimer = setTimeout(() => hub.persistActiveBundle(), 400);
+  }
 
   function getItemEffectiveCost(itemId) {
     const item = ITEMS[itemId];
     if (!item) return null;
+    const totalPrice = getItemPrice(item);
     const slots = [...(state.equippedItems || [])];
     const usedIndices = [];
     const matchedNames = [];
@@ -267,20 +377,23 @@
       const idx = slots.findIndex((id, i) => id === compId && !usedIndices.includes(i));
       if (idx !== -1) {
         usedIndices.push(idx);
-        discount += ITEMS[compId]?.price || 0;
+        discount += getItemPrice(ITEMS[compId]);
         matchedNames.push(ITEMS[compId]?.name || compId);
       } else {
         missingNames.push(ITEMS[compId]?.name || compId);
       }
     }
-    return { cost: Math.max(0, item.price - discount), discount, usedIndices, matchedNames, missingNames };
+    return { cost: Math.max(0, totalPrice - discount), discount, usedIndices, matchedNames, missingNames };
   }
 
   function buyItem(itemId) {
     const item = ITEMS[itemId];
     if (!item) return;
     const slots = [...(state.equippedItems || [])];
-    if (item.tier === "core" && slots.includes(itemId)) return;
+    if (item.tier === "core" && slots.includes(itemId)) {
+      setLog("완성템은 중복 구매할 수 없습니다.");
+      return;
+    }
 
     const { cost, usedIndices } = getItemEffectiveCost(itemId);
     const neededExtraSlots = 1 - usedIndices.length;
@@ -301,35 +414,45 @@
     state.equippedItems = nextSlots.slice(0, ITEM_SLOTS_MAX);
     state.mp = Math.min(getMaxMp(), state.mp);
     setLog(usedIndices.length ? `${item.name} 조합 완료!` : `${item.name} 구매 완료!`);
-    renderUI(); schedulePersist();
+    renderUI();
+    schedulePersist();
   }
 
   function sellItemAtSlot(index) {
     const slots = [...(state.equippedItems || [])];
     const id = slots[index];
     if (!id || !ITEMS[id]) return;
-    const refund = Math.floor(ITEMS[id].price * 0.7);
+    const refund = Math.floor(getItemPrice(ITEMS[id]) * 0.7);
     slots.splice(index, 1);
     state.equippedItems = slots;
     state.gold += refund;
     state.mp = Math.min(getMaxMp(), state.mp);
     setLog(`${ITEMS[id].name} 판매 (+${fmt(refund)} G)`);
-    renderUI(); schedulePersist();
+    renderUI();
+    schedulePersist();
   }
 
   function handleSkinButtonClick(skinId) {
-    const skin = SKINS[skinId]; if (!skin || skinId === "default") return;
-    const owned = (state.ownedSkins || []).includes(skinId), equipped = state.equippedSkin === skinId;
+    const skin = SKINS[skinId];
+    if (!skin || skinId === "default") return;
+    const owned = (state.ownedSkins || []).includes(skinId);
+    const equipped = state.equippedSkin === skinId;
     if (!owned) {
       if (state.waveSet < skin.unlockWave) return setLog(`웨이브 ${skin.unlockWave}-1 도달 후 구매할 수 있습니다.`);
       if (state.gold < skin.price) return setLog(`골드가 부족합니다. (${fmt(skin.price)} G 필요)`);
       state.gold -= skin.price;
       state.ownedSkins = Array.from(new Set([...(state.ownedSkins || ["default"]), skinId]));
-      state.equippedSkin = skinId; applySkin3DHook?.(skinId);
-      setLog(`${skin.name} 구매 및 착용 완료!`); renderUI(); schedulePersist(); return;
+      state.equippedSkin = skinId;
+      applySkin3DHook?.(skinId);
+      setLog(`${skin.name} 구매 및 착용 완료!`);
+      renderUI();
+      schedulePersist();
+      return;
     }
     state.equippedSkin = equipped ? "default" : skinId;
-    applySkin3DHook?.(state.equippedSkin); renderUI(); schedulePersist();
+    applySkin3DHook?.(state.equippedSkin);
+    renderUI();
+    schedulePersist();
   }
 
   function formatDurationKo(sec) {
@@ -338,12 +461,16 @@
   }
 
   function getWaveCycleTotals(waveSet) {
-    const wallBoost = (waveSet % 3 === 0) ? 1.35 : 1.0, scale = (1.36 ** (waveSet - 1)) * wallBoost, gMul = getGoldMult();
+    const wallBoost = (waveSet % 3 === 0) ? 1.35 : 1.0;
+    const scale = (1.36 ** (waveSet - 1)) * wallBoost;
+    const gMul = getGoldMult();
     let kills = 0, totalHp = 0, totalGold = 0;
     for (let step = 0; step < 3; step++) {
       for (const type of CYCLE_GROUPS[step]) {
         const hp = Math.round((type === "siege" ? 130 : type === "ranged" ? 42 : 56) * scale);
-        totalHp += hp; totalGold += Math.round((type === "siege" ? 42 : 13) * gMul * scale); kills += 1;
+        totalHp += hp;
+        totalGold += Math.round((type === "siege" ? 42 : 13) * gMul * scale);
+        kills += 1;
       }
     }
     return { kills, totalHp, totalGold };
@@ -355,9 +482,12 @@
     if (!last) { touchLastActive(); return; }
     if (now - lastOfflineClaimAt < 2000) return;
     const elapsedSec = Math.min(MAX_OFFLINE_SEC, Math.max(0, Math.floor((now - last) / 1000)));
-    touchLastActive(); if (elapsedSec < OFFLINE_MIN_SEC) return;
+    touchLastActive();
+    if (elapsedSec < OFFLINE_MIN_SEC) return;
     const { kills: cycleKills, totalHp, totalGold } = getWaveCycleTotals(state.waveSet);
-    const baDps = Math.max(1, getBasicAttackDps()), cycleTimeSec = Math.max(1, totalHp / baDps), activeGoldPerSec = totalGold / cycleTimeSec;
+    const baDps = Math.max(1, getBasicAttackDps());
+    const cycleTimeSec = Math.max(1, totalHp / baDps);
+    const activeGoldPerSec = totalGold / cycleTimeSec;
     const effectiveSec = elapsedSec * IDLE_EFFICIENCY;
     const kills = Math.max(0, Math.floor((effectiveSec / cycleTimeSec) * cycleKills));
     const goldGain = Math.max(0, Math.floor(Math.min(effectiveSec * activeGoldPerSec, elapsedSec * activeGoldPerSec * 0.65)));
@@ -370,8 +500,12 @@
   function showOfflineRewardModalIfAny() {
     if (!pendingOfflineReward || hub.pageType !== "teemo") return;
     const r = pendingOfflineReward; pendingOfflineReward = null;
-    const emoji = document.getElementById("result-emoji"), title = document.getElementById("result-title"), subtitle = document.getElementById("result-subtitle"), box = document.getElementById("result-extra-box"), nextBtn = document.getElementById("btn-modal-next");
-    if (emoji) emoji.textContent = "💰"; if (title) title.textContent = "방치 골드 지급"; if (subtitle) subtitle.textContent = `웨이브${r.waveSet}-1~3 평타 기준 보상 (최대 6시간)`;
+    const emoji = document.getElementById("result-emoji"), title = document.getElementById("result-title");
+    const subtitle = document.getElementById("result-subtitle"), box = document.getElementById("result-extra-box");
+    const nextBtn = document.getElementById("btn-modal-next");
+    if (emoji) emoji.textContent = "💰";
+    if (title) title.textContent = "방치 골드 지급";
+    if (subtitle) subtitle.textContent = `웨이브${r.waveSet}-1~3 평타 기준 보상 (최대 6시간)`;
     if (box) { box.classList.remove("hidden"); box.innerHTML = `<div class="text-xs text-zinc-400">획득 골드</div><div class="text-2xl font-black text-amber-400 mt-0.5">+${fmt(r.gold)} G</div>`; }
     const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     setT("res-lbl1", "방치시간"); setT("res-col1", formatDurationKo(r.elapsedSec));
@@ -385,54 +519,98 @@
     if (!state.hasEntered || !hub.getCurrentUser?.()) return;
     if (!force && state.waveSet === lastRecordedWave && state.cs === lastRecordedCs) return;
     lastRecordedWave = state.waveSet; lastRecordedCs = state.cs;
-    await hub.insertRecordToSupabase({ game_type: "teemo", mode: "idle", target_word: `wave:${state.waveSet}|cs:${state.cs}`, attempts: state.cs, is_win: true, clear_seconds: state.waveSet });
+    await hub.insertRecordToSupabase({
+      game_type: "teemo", mode: "idle",
+      target_word: `wave:${state.waveSet}|cs:${state.cs}`,
+      attempts: state.cs, is_win: true, clear_seconds: state.waveSet
+    });
   }
 
   function startRankSyncTimer() {
     if (rankSyncTimer || hub.pageType !== "teemo") return;
-    rankSyncTimer = setInterval(() => { touchLastActive(); hub.persistActiveBundle(); syncRankingPeriodicIfChanged(false); }, RANK_SYNC_INTERVAL_MS);
+    rankSyncTimer = setInterval(() => {
+      touchLastActive();
+      hub.persistActiveBundle();
+      syncRankingPeriodicIfChanged(false);
+    }, RANK_SYNC_INTERVAL_MS);
   }
 
   function spawnWaveGroup() {
-    const pool = FACTION_MODELS[(state.waveSet % 2 === 1) ? "order" : "chaos"], wallBoost = (state.waveSet % 3 === 0) ? 1.35 : 1.0, scale = (1.36 ** (state.waveSet - 1)) * wallBoost;
-    const seq = ++spawnSeq; mobs = []; bossTimer = 0; activeBossName = "";
+    const pool = FACTION_MODELS[(state.waveSet % 2 === 1) ? "order" : "chaos"];
+    const wallBoost = (state.waveSet % 3 === 0) ? 1.35 : 1.0;
+    const scale = (1.36 ** (state.waveSet - 1)) * wallBoost;
+    const seq = ++spawnSeq;
+    mobs = []; bossTimer = 0; activeBossName = "";
     if (cycleStep < 3) {
       CYCLE_GROUPS[cycleStep].forEach((type, idx) => {
         const hp = Math.round((type === "siege" ? 130 : type === "ranged" ? 42 : 56) * scale);
-        mobs.push({ id: `${seq}-${type}-${idx}`, type, isBoss: false, name: type, key: type, file: pickRandom(pool[type]), hp, maxHp: hp, reward: Math.round((type === "siege" ? 42 : 13) * getGoldMult() * scale), dots: [] });
+        mobs.push({
+          id: `${seq}-${type}-${idx}`, type, isBoss: false, name: type, key: type, file: pickRandom(pool[type]),
+          hp, maxHp: hp, reward: Math.round((type === "siege" ? 42 : 13) * getGoldMult() * scale), dots: []
+        });
       });
     } else {
-      const key = pickRandom(BOSS_NAMES); activeBossName = key.replace(/_/g, " "); bossTimer = getBossLimit();
+      const key = pickRandom(BOSS_NAMES);
+      activeBossName = key.replace(/_/g, " ");
+      bossTimer = getBossLimit();
       const hp = Math.round(920 * scale);
-      mobs.push({ id: `${seq}-boss`, type: "boss", isBoss: true, name: activeBossName, key, file: `${key}.glb`, hp, maxHp: hp, reward: Math.round(190 * getGoldMult() * scale), dots: [] });
+      mobs.push({
+        id: `${seq}-boss`, type: "boss", isBoss: true, name: activeBossName, key, file: `${key}.glb`,
+        hp, maxHp: hp, reward: Math.round(190 * getGoldMult() * scale), dots: []
+      });
     }
     syncMobs3DHook?.(mobs, seq);
   }
 
   function addPopupForMob(mob, text, color, big = false) {
-    const fxCanvas = document.getElementById("fx-canvas"); if (!fxCanvas) return;
-    const r = fxCanvas.getBoundingClientRect(), w = r.width || 600, h = r.height || 340, proj = mob && projectMobHeadHook ? projectMobHeadHook(mob.id) : null;
-    popups.push({ mobId: mob?.id || null, x: (proj ? proj.x * w : w * 0.65) + (Math.random() - 0.5) * 16, y: (proj ? proj.y * h : h * 0.42) - (big ? 8 : 0), text, color, big, life: 0.72 });
+    const fxCanvas = document.getElementById("fx-canvas");
+    if (!fxCanvas) return;
+    const r = fxCanvas.getBoundingClientRect();
+    const w = r.width || 600, h = r.height || 340;
+    const proj = mob && projectMobHeadHook ? projectMobHeadHook(mob.id) : null;
+    popups.push({
+      mobId: mob?.id || null,
+      x: (proj ? proj.x * w : w * 0.65) + (Math.random() - 0.5) * 16,
+      y: (proj ? proj.y * h : h * 0.42) - (big ? 8 : 0),
+      text, color, big, life: 0.72
+    });
   }
 
-  function queueHit(delaySec, mob, mult, prefix, isDot, dotInfo = null, chainSource = null) { pendingHits.push({ at: simTime + Math.max(0, delaySec), mobId: mob.id, mult, prefix, isDot, dotInfo, chainSource }); }
+  function queueHit(delaySec, mob, mult, prefix, isDot, dotInfo = null, chainSource = null) {
+    pendingHits.push({ at: simTime + Math.max(0, delaySec), mobId: mob.id, mult, prefix, isDot, dotInfo, chainSource });
+  }
 
   function upsertMobDot(mob, dotInfo) {
     if (!mob || !dotInfo) return;
     if (!Array.isArray(mob.dots)) mob.dots = [];
-    const src = dotInfo.source || "E", idx = mob.dots.findIndex((d) => (d.source || "E") === src), next = { source: src, timer: dotInfo.timer, dmgPerSec: dotInfo.dmgPerSec };
-    if (idx >= 0) mob.dots[idx] = { source: src, timer: Math.max(mob.dots[idx].timer, next.timer), dmgPerSec: Math.max(mob.dots[idx].dmgPerSec, next.dmgPerSec) };
-    else mob.dots.push(next);
+    const src = dotInfo.source || "E";
+    const idx = mob.dots.findIndex((d) => (d.source || "E") === src);
+    const next = { source: src, timer: dotInfo.timer, dmgPerSec: dotInfo.dmgPerSec };
+    if (idx >= 0) {
+      mob.dots[idx] = {
+        source: src,
+        timer: Math.max(mob.dots[idx].timer, next.timer),
+        dmgPerSec: Math.max(mob.dots[idx].dmgPerSec, next.dmgPerSec)
+      };
+    } else {
+      mob.dots.push(next);
+    }
   }
 
   function applyDamageToMob(m, mult, prefix = "", isDot = false, forceCritMult = null) {
     if (!m || m.hp <= 0) return;
-    const isCrit = !isDot && Math.random() * 100 < getCritChance(), critMult = forceCritMult ?? getCritDmgMult(m);
+    const isCrit = !isDot && Math.random() * 100 < getCritChance();
+    const critMult = forceCritMult ?? getCritDmgMult(m);
     const dmg = Math.max(1, Math.round(getAd() * mult * (isCrit ? critMult : 1)));
     m.hp -= dmg;
     if (!isDot) { hitFlash = 0.1; shake = mult >= 2.5 ? 0.14 : 0.05; }
     addPopupForMob(m, `${prefix}${fmt(dmg)}`, isDot ? "#4ade80" : (isCrit ? "#ef4444" : "#f8fafc"), isCrit || mult >= 2.5);
-    if (m.hp <= 0) { m.hp = 0; state.gold += m.reward; state.cs += 1; addPopupForMob(m, `+${fmt(m.reward)}G`, "#fbbf24", true); mobDeath3DHook?.(m); schedulePersist(); }
+    if (m.hp <= 0) {
+      m.hp = 0; state.gold += m.reward; state.cs += 1;
+      addPopupForMob(m, `+${fmt(m.reward)}G`, "#fbbf24", true);
+      mobDeath3DHook?.(m);
+      schedulePersist();
+    }
   }
 
   function checkWaveClear() {
@@ -441,18 +619,25 @@
       if (cycleStep === 3) { state.waveSet += 1; cycleStep = 0; }
       else if (cycleStep === 2 && !state.bossEnabled) cycleStep = 0;
       else cycleStep += 1;
-      spawnWaveGroup(); schedulePersist();
+      spawnWaveGroup();
+      schedulePersist();
     }
   }
 
   function toggleBossChallenge() {
     state.bossEnabled = !state.bossEnabled;
-    if (!state.bossEnabled && cycleStep === 3) { cycleStep = 0; spawnWaveGroup(); setLog(`보스도전 OFF — 웨이브${state.waveSet}-1로 복귀했습니다.`); }
-    renderUI(); schedulePersist();
+    if (!state.bossEnabled && cycleStep === 3) {
+      cycleStep = 0;
+      spawnWaveGroup();
+      setLog(`보스도전 OFF — 웨이브${state.waveSet}-1로 복귀했습니다.`);
+    }
+    renderUI();
+    schedulePersist();
   }
 
   function triggerStatikkChain(originMob) {
-    const alive = mobs.filter((m) => m.hp > 0); if (!alive.length) return;
+    const alive = mobs.filter((m) => m.hp > 0);
+    if (!alive.length) return;
     const ordered = [originMob, ...alive.filter((m) => m.id !== originMob?.id)].filter(Boolean).slice(0, 3);
     spawnChainLightning3DHook?.(ordered);
     const eOn = state.eEnabled && state.skE > 0;
@@ -465,9 +650,12 @@
   }
 
   function performAutoAttack() {
-    const target = mobs.find((m) => m.hp > 0); if (!target) return;
-    const minGap = 0.85 / Math.max(0.2, getAs()); if (simTime - lastAttackSimTime < minGap) return;
-    lastAttackSimTime = simTime; teemoPlayAnimHook?.("attack");
+    const target = mobs.find((m) => m.hp > 0);
+    if (!target) return;
+    const minGap = 0.85 / Math.max(0.2, getAs());
+    if (simTime - lastAttackSimTime < minGap) return;
+    lastAttackSimTime = simTime;
+    teemoPlayAnimHook?.("attack");
     const eOn = state.eEnabled && state.skE > 0;
     spawnDartHook?.(target, eOn ? "E" : "BA", 0.14);
     const dots = [];
@@ -480,22 +668,32 @@
     if (state.skQ <= 0) return;
     const mpCost = Q_MP[state.skQ - 1], target = mobs.find((m) => m.hp > 0);
     if (cd.q > 0 || !target || state.mp < mpCost) return;
-    state.mp -= mpCost; cd.q = 7 * getCdMul(); teemoPlayAnimHook?.("spell1"); spawnDartHook?.(target, "Q", 0.13);
+    state.mp -= mpCost; cd.q = 7 * getCdMul();
+    teemoPlayAnimHook?.("spell1"); spawnDartHook?.(target, "Q", 0.13);
     const dots = hasItem("liandrys_torment") ? [{ timer: 5.0, dmgPerSec: target.maxHp * 0.01, source: "LIANDRY" }] : [];
     queueHit(0.13, target, Q_MULT[state.skQ - 1], "", false, dots, "Q");
   }
 
-  function castW() { if (state.skW <= 0 || cd.w > 0 || state.mp < 40) return; state.mp -= 40; cd.w = 14 * getCdMul(); wBuffTimer = 5; teemoPlayAnimHook?.("spell2"); syncWBuffHook?.(true); }
+  function castW() {
+    if (state.skW <= 0 || cd.w > 0 || state.mp < 40) return;
+    state.mp -= 40; cd.w = 14 * getCdMul(); wBuffTimer = 5;
+    teemoPlayAnimHook?.("spell2"); syncWBuffHook?.(true);
+  }
+
   function toggleE() { if (state.skE > 0) { state.eEnabled = !state.eEnabled; renderUI(); } }
 
   function castR() {
     if (state.skR <= 0) return;
-    const alive = mobs.filter((m) => m.hp > 0), rIdx = Math.max(0, Math.min(state.skR - 1, R_MULT.length - 1)), mpCost = R_MP[rIdx];
+    const alive = mobs.filter((m) => m.hp > 0);
+    const rIdx = Math.max(0, Math.min(state.skR - 1, R_MULT.length - 1));
+    const mpCost = R_MP[rIdx];
     if (cd.r > 0 || !alive.length || state.mp < mpCost) return;
-    state.mp -= mpCost; cd.r = R_CD[rIdx] * getCdMul(); teemoPlayAnimHook?.("spell4");
+    state.mp -= mpCost; cd.r = R_CD[rIdx] * getCdMul();
+    teemoPlayAnimHook?.("spell4");
     const rDotMul = R_DOT_MULT[rIdx] * getItemStats().rDotMul;
     alive.slice(0, 3).forEach((m, i) => {
-      const dur = 0.52 + i * 0.06; throwTeemoRHook?.(m, dur);
+      const dur = 0.52 + i * 0.06;
+      throwTeemoRHook?.(m, dur);
       const dots = [{ timer: 4.0, dmgPerSec: getAd() * rDotMul, source: "R" }];
       if (hasItem("liandrys_torment")) dots.push({ timer: 5.0, dmgPerSec: m.maxHp * 0.01, source: "LIANDRY" });
       queueHit(dur, m, R_MULT[rIdx], "", false, dots, "R");
@@ -503,7 +701,8 @@
   }
 
   function renderItemUI() {
-    const slotsEl = document.getElementById("item-slots"), coreEl = document.getElementById("core-item-list");
+    const slotsEl = document.getElementById("item-slots");
+    const coreEl = document.getElementById("core-item-list");
     const compEl = document.getElementById("comp-item-list");
     if (!slotsEl || !coreEl || !compEl) return;
 
@@ -511,25 +710,33 @@
     slotsEl.innerHTML = "";
     for (let i = 0; i < ITEM_SLOTS_MAX; i++) {
       const id = slots[i], it = id && ITEMS[id], btn = document.createElement("button");
-      btn.type = "button"; btn.className = `inv-slot ${it ? "filled" : ""}`;
+      btn.type = "button";
+      btn.className = `inv-slot ${it ? "filled" : ""}`;
       if (it) {
-        btn.title = `${it.name} (클릭 시 판매: ${fmt(Math.floor(it.price * 0.7))} G)`;
+        btn.title = `${it.name} (클릭 시 판매: ${fmt(Math.floor(getItemPrice(it) * 0.7))} G)`;
         btn.innerHTML = `<img src="${ITEM_IMG_BASE}${it.id}.png" alt="${it.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='block'" /><span class="inv-slot-fallback" style="display:none">${it.name.slice(0, 4)}</span>`;
         btn.addEventListener("click", () => sellItemAtSlot(i));
-      } else { btn.innerHTML = `<span class="inv-slot-fallback">${i + 1}</span>`; btn.disabled = true; }
+      } else {
+        btn.innerHTML = `<span class="inv-slot-fallback">${i + 1}</span>`;
+        btn.disabled = true;
+      }
       slotsEl.appendChild(btn);
     }
+
+    const sortedAll = Object.values(ITEMS).sort((a, b) => a.basePrice - b.basePrice);
 
     const renderList = (container, list) => {
       container.innerHTML = "";
       for (const it of list) {
-        const owned = it.tier === "core" && slots.includes(it.id);
+        const totalPrice = getItemPrice(it);
+        const ownedCore = it.tier === "core" && slots.includes(it.id);
         const { cost, discount, matchedNames, missingNames } = getItemEffectiveCost(it.id);
         const canAfford = state.gold >= cost;
         const card = document.createElement("div");
-        card.className = `item-card ${owned ? "owned" : (!canAfford ? "locked" : "")}`;
+        card.className = `item-card ${ownedCore ? "owned" : (!canAfford ? "locked" : "")}`;
+
         const recipeText = (it.components || []).map((c) => ITEMS[c]?.name).filter(Boolean).join(" + ");
-        const statusParts = [`원가 ${fmt(it.price)} G`];
+        const statusParts = [`원가 ${fmt(totalPrice)} G`];
         if (recipeText) statusParts.push(`조합: ${recipeText}`);
         if (discount > 0) statusParts.push(`보유차감 -${fmt(discount)} G (${matchedNames.join(", ")})`);
         else if (missingNames.length) statusParts.push(`미보유 재료: ${missingNames.join(", ")}`);
@@ -540,28 +747,30 @@
             <span style="display:none">${it.name.slice(0, 4)}</span>
           </div>
           <div class="item-info">
-            <div class="item-title"><span>${it.name}</span>${owned ? '<span class="text-[10px] text-sky-400">장착중</span>' : ""}</div>
+            <div class="item-title"><span>${it.name}</span>${ownedCore ? '<span class="text-[10px] text-sky-400">장착중</span>' : ""}</div>
             <div class="item-sub">${statusParts.join(" · ")}</div>
             <div class="item-eff">${it.effectText}</div>
           </div>
-          <button type="button" class="item-btn ${owned ? "sell" : ""}" ${!owned && !canAfford ? "disabled" : ""}>${owned ? "보유중" : `${fmt(cost)} G`}</button>
+          <button type="button" class="item-btn ${ownedCore ? "sell" : ""}" ${ownedCore || !canAfford ? "disabled" : ""}>${ownedCore ? "보유중" : `${fmt(cost)} G`}</button>
         `;
         const btn = card.querySelector("button");
-        if (!owned) btn.addEventListener("click", () => buyItem(it.id));
-        else btn.disabled = true;
+        if (!ownedCore) btn.addEventListener("click", () => buyItem(it.id));
         container.appendChild(card);
       }
     };
 
-    renderList(coreEl, Object.values(ITEMS).filter((x) => x.tier === "core"));
-    renderList(compEl, Object.values(ITEMS).filter((x) => x.tier !== "core"));
+    renderList(coreEl, sortedAll.filter((x) => x.tier === "core"));
+    renderList(compEl, sortedAll.filter((x) => x.tier !== "core"));
   }
 
   function renderSkinCard(skinId) {
-    const skin = SKINS[skinId], card = document.getElementById(`skin-card-${skinId}`), badge = document.getElementById(`skin-badge-${skinId}`), btn = document.getElementById(`btn-skin-${skinId}`);
+    const skin = SKINS[skinId], card = document.getElementById(`skin-card-${skinId}`);
+    const badge = document.getElementById(`skin-badge-${skinId}`), btn = document.getElementById(`btn-skin-${skinId}`);
     if (!skin || !card || !badge || !btn) return;
-    const owned = (state.ownedSkins || []).includes(skinId), equipped = state.equippedSkin === skinId, unlocked = state.waveSet >= skin.unlockWave, canAfford = state.gold >= skin.price;
-    card.classList.toggle("equipped", equipped); btn.classList.toggle("equipped", equipped);
+    const owned = (state.ownedSkins || []).includes(skinId), equipped = state.equippedSkin === skinId;
+    const unlocked = state.waveSet >= skin.unlockWave, canAfford = state.gold >= skin.price;
+    card.classList.toggle("equipped", equipped);
+    btn.classList.toggle("equipped", equipped);
     if (equipped) { card.classList.remove("locked"); badge.textContent = "착용 중"; badge.className = "skin-badge equipped"; btn.textContent = "해제"; btn.disabled = false; }
     else if (owned) { card.classList.remove("locked"); badge.textContent = "보유 중"; badge.className = "skin-badge"; btn.textContent = "착용"; btn.disabled = false; }
     else if (!unlocked) { card.classList.add("locked"); badge.textContent = `웨이브 ${skin.unlockWave}-1 필요`; badge.className = "skin-badge"; btn.textContent = `${fmt(skin.price)} G`; btn.disabled = true; }
@@ -570,26 +779,56 @@
 
   function renderUI() {
     if (hub.pageType !== "teemo") return;
-    const maxMp = getMaxMp(); state.mp = Math.min(maxMp, Math.max(0, state.mp));
+    const maxMp = getMaxMp();
+    state.mp = Math.min(maxMp, Math.max(0, state.mp));
     const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     setT("ui-gold", fmt(state.gold)); setT("ui-wave", getWaveShort()); setT("ui-dps", fmt(getDps())); setT("ui-cs", fmt(state.cs));
     const alive = mobs.filter((m) => m.hp > 0), sumHp = alive.reduce((a, b) => a + b.hp, 0), sumMax = alive.reduce((a, b) => a + b.maxHp, 0) || 1, isBoss = cycleStep === 3;
     setT("ui-mob-name", isBoss ? `${getWaveLabel()} : ${activeBossName}` : getWaveLabel());
     setT("ui-boss-timer", isBoss ? `${Math.max(0, bossTimer).toFixed(1)}s` : "");
     setT("ui-mob-hp", `${fmt(sumHp)} / ${fmt(sumMax)}`);
-    const hpFill = document.getElementById("ui-hp-fill"); if (hpFill) { hpFill.classList.toggle("boss", isBoss); hpFill.style.width = `${Math.max(0, Math.min(100, (sumHp / sumMax) * 100))}%`; }
+    const hpFill = document.getElementById("ui-hp-fill");
+    if (hpFill) { hpFill.classList.toggle("boss", isBoss); hpFill.style.width = `${Math.max(0, Math.min(100, (sumHp / sumMax) * 100))}%`; }
     setT("ui-mp-bar-text", `${Math.floor(state.mp)} / ${maxMp}`);
-    const mpFill = document.getElementById("ui-mp-fill"); if (mpFill) mpFill.style.width = `${(state.mp / maxMp) * 100}%`;
-    const bossBtn = document.getElementById("btn-boss-toggle"); if (bossBtn) { bossBtn.classList.toggle("is-on", Boolean(state.bossEnabled)); bossBtn.textContent = state.bossEnabled ? "보스 ON" : "보스 OFF"; }
-    setT("mp-q", state.skQ > 0 ? Q_MP[state.skQ - 1] : 70); setT("mp-w", 40); setT("mp-e", state.skE > 0 ? E_MP_PER_SEC[state.skE - 1] : 1); setT("mp-r", state.skR > 0 ? R_MP[Math.max(0, Math.min(state.skR - 1, R_MP.length - 1))] : 75);
-    const setBtn = (id, lv, c, mp, label) => { const btn = document.getElementById(id); if (!btn) return; btn.classList.toggle("locked", lv <= 0); btn.disabled = lv <= 0 || c > 0 || state.mp < mp; btn.classList.toggle("ready", !btn.disabled); setT("cd-" + id.slice(3), lv <= 0 ? "LOCK" : (c > 0 ? `${c.toFixed(1)}s` : label)); };
-    setBtn("sk-q", state.skQ, cd.q, Q_MP[Math.max(0, state.skQ - 1)], "READY"); setBtn("sk-w", state.skW, cd.w, 40, wBuffTimer > 0 ? `${wBuffTimer.toFixed(1)}s` : "READY");
-    const eBtn = document.getElementById("sk-e"); if (eBtn) { eBtn.classList.toggle("locked", state.skE <= 0); eBtn.disabled = state.skE <= 0; const on = state.skE > 0 && state.eEnabled; eBtn.classList.toggle("toggle-on", on); setT("cd-e", state.skE <= 0 ? "LOCK" : (on ? "ON" : "OFF")); }
+    const mpFill = document.getElementById("ui-mp-fill");
+    if (mpFill) mpFill.style.width = `${(state.mp / maxMp) * 100}%`;
+    const bossBtn = document.getElementById("btn-boss-toggle");
+    if (bossBtn) { bossBtn.classList.toggle("is-on", Boolean(state.bossEnabled)); bossBtn.textContent = state.bossEnabled ? "보스 ON" : "보스 OFF"; }
+    setT("mp-q", state.skQ > 0 ? Q_MP[state.skQ - 1] : 70);
+    setT("mp-w", 40);
+    setT("mp-e", state.skE > 0 ? E_MP_PER_SEC[state.skE - 1] : 1);
+    setT("mp-r", state.skR > 0 ? R_MP[Math.max(0, Math.min(state.skR - 1, R_MP.length - 1))] : 75);
+    const setBtn = (id, lv, c, mp, label) => {
+      const btn = document.getElementById(id); if (!btn) return;
+      btn.classList.toggle("locked", lv <= 0); btn.disabled = lv <= 0 || c > 0 || state.mp < mp;
+      btn.classList.toggle("ready", !btn.disabled); setT("cd-" + id.slice(3), lv <= 0 ? "LOCK" : (c > 0 ? `${c.toFixed(1)}s` : label));
+    };
+    setBtn("sk-q", state.skQ, cd.q, Q_MP[Math.max(0, state.skQ - 1)], "READY");
+    setBtn("sk-w", state.skW, cd.w, 40, wBuffTimer > 0 ? `${wBuffTimer.toFixed(1)}s` : "READY");
+    const eBtn = document.getElementById("sk-e");
+    if (eBtn) { eBtn.classList.toggle("locked", state.skE <= 0); eBtn.disabled = state.skE <= 0; const on = state.skE > 0 && state.eEnabled; eBtn.classList.toggle("toggle-on", on); setT("cd-e", state.skE <= 0 ? "LOCK" : (on ? "ON" : "OFF")); }
     setBtn("sk-r", state.skR, cd.r, R_MP[Math.max(0, Math.min(state.skR - 1, R_MP.length - 1))], "READY");
-    const rows = [["ad", state.lvAd, costAd(), `AD ${fmt(getAd())}`], ["as", state.lvAs, costAs(), `AS ${getAs().toFixed(2)}`], ["cdmg", state.lvCritDmg, costCritDmg(), `${Math.round(getCritDmgMult() * 100)}%`], ["crit", state.lvCrit, costCrit(), `${getCritChance()}%`], ["cdr", state.lvCdr, costCdr(), `${getCdrPct()}%`], ["gold", state.lvGold, costGold(), `${Math.round(getGoldMult() * 100)}%`]];
-    for (const [id, lv, cost, sub] of rows) { setT("lv-" + id, `Lv.${lv}`); setT("val-" + id, sub); const btn = document.getElementById("upg-" + id); if (btn) { btn.textContent = cost === null ? "MAX" : `${fmt(cost)} G`; btn.disabled = cost === null || state.gold < cost; } }
-    for (const [k, lv, maxLv, base] of [["q", state.skQ, 5, 80], ["w", state.skW, 5, 80], ["e", state.skE, 5, 80], ["r", state.skR, 3, 140]]) { setT("sk-lv-" + k, `Lv.${lv}/${maxLv}`); const cost = skillUpCost(lv, maxLv, base), btn = document.getElementById("sk-up-" + k); if (btn) { btn.textContent = cost === null ? "MAX" : `${fmt(cost)} G`; btn.disabled = cost === null || state.gold < cost; } }
-    renderSkinCard("happy_elf"); renderSkinCard("recon_squad"); renderItemUI();
+    const rows = [
+      ["ad", state.lvAd, costAd(), `AD ${fmt(getAd())}`],
+      ["as", state.lvAs, costAs(), `AS ${getAs().toFixed(2)}`],
+      ["cdmg", state.lvCritDmg, costCritDmg(), `${Math.round(getCritDmgMult() * 100)}%`],
+      ["crit", state.lvCrit, costCrit(), `${getCritChance()}%`],
+      ["cdr", state.lvCdr, costCdr(), `${getCdrPct()}%`],
+      ["gold", state.lvGold, costGold(), `${Math.round(getGoldMult() * 100)}%`]
+    ];
+    for (const [id, lv, cost, sub] of rows) {
+      setT("lv-" + id, `Lv.${lv}`); setT("val-" + id, sub);
+      const btn = document.getElementById("upg-" + id);
+      if (btn) { btn.textContent = cost === null ? "MAX" : `${fmt(cost)} G`; btn.disabled = cost === null || state.gold < cost; }
+    }
+    for (const [k, lv, maxLv, base] of [["q", state.skQ, 5, 80], ["w", state.skW, 5, 80], ["e", state.skE, 5, 80], ["r", state.skR, 3, 140]]) {
+      setT("sk-lv-" + k, `Lv.${lv}/${maxLv}`);
+      const cost = skillUpCost(lv, maxLv, base), btn = document.getElementById("sk-up-" + k);
+      if (btn) { btn.textContent = cost === null ? "MAX" : `${fmt(cost)} G`; btn.disabled = cost === null || state.gold < cost; }
+    }
+    renderSkinCard("happy_elf");
+    renderSkinCard("recon_squad");
+    renderItemUI();
   }
 
   function applySavedState(saved) {
@@ -635,16 +874,38 @@
       for (let i = pendingHits.length - 1; i >= 0; i--) {
         const h = pendingHits[i]; if (simTime < h.at) continue; pendingHits.splice(i, 1);
         const mob = mobs.find((m) => m.id === h.mobId && m.hp > 0);
-        if (mob) { applyDamageToMob(mob, h.mult, h.prefix, h.isDot); if (Array.isArray(h.dotInfo)) h.dotInfo.forEach((d) => upsertMobDot(mob, d)); if (h.chainSource === "BA" && hasItem("statikk_shiv")) { statikkCount += 1; if (statikkCount >= 10) { statikkCount = 0; triggerStatikkChain(mob); } } }
+        if (mob) {
+          applyDamageToMob(mob, h.mult, h.prefix, h.isDot);
+          if (Array.isArray(h.dotInfo)) h.dotInfo.forEach((d) => upsertMobDot(mob, d));
+          if (h.chainSource === "BA" && hasItem("statikk_shiv")) { statikkCount += 1; if (statikkCount >= 10) { statikkCount = 0; triggerStatikkChain(mob); } }
+        }
       }
       checkWaveClear(); dotAcc += dt;
-      if (dotAcc >= 1.0) { dotAcc -= 1.0; for (const m of mobs) { if (m.hp <= 0 || !m.dots.length) continue; let sum = 0; for (let i = m.dots.length - 1; i >= 0; i--) { sum += m.dots[i].dmgPerSec; m.dots[i].timer -= 1; if (m.dots[i].timer <= 0) m.dots.splice(i, 1); } if (sum > 0) applyDamageToMob(m, sum / Math.max(1, getAd()), "", true, 1.0); } checkWaveClear(); }
+      if (dotAcc >= 1.0) {
+        dotAcc -= 1.0;
+        for (const m of mobs) {
+          if (m.hp <= 0 || !m.dots.length) continue;
+          let sum = 0;
+          for (let i = m.dots.length - 1; i >= 0; i--) { sum += m.dots[i].dmgPerSec; m.dots[i].timer -= 1; if (m.dots[i].timer <= 0) m.dots.splice(i, 1); }
+          if (sum > 0) applyDamageToMob(m, sum / Math.max(1, getAd()), "", true, 1.0);
+        }
+        checkWaveClear();
+      }
       syncPoisonAuraHook?.(mobs);
       if (mobs.some((m) => m.hp > 0)) { atkCd -= dt; if (atkCd <= 0) { performAutoAttack(); atkCd = 1 / Math.max(0.1, getAs()); } } else teemoPlayAnimHook?.("idle");
       const dpr = window.devicePixelRatio || 1, rect = fxCanvas.getBoundingClientRect(), w = Math.max(300, rect.width || 600), h = Math.max(200, rect.height || 340);
       if (fxCanvas.width !== Math.floor(w * dpr) || fxCanvas.height !== Math.floor(h * dpr)) { fxCanvas.width = Math.floor(w * dpr); fxCanvas.height = Math.floor(h * dpr); }
       fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0); fxCtx.clearRect(0, 0, w, h);
-      for (let i = popups.length - 1; i >= 0; i--) { const p = popups[i], proj = p.mobId && projectMobHeadHook ? projectMobHeadHook(p.mobId) : null; if (proj) p.x = proj.x * w; p.y -= 36 * rawDt; p.life -= rawDt; fxCtx.globalAlpha = Math.max(0, p.life / 0.72); fxCtx.font = p.big ? "900 18px sans-serif" : "900 14px sans-serif"; fxCtx.textAlign = "center"; fxCtx.fillStyle = "#000"; fxCtx.fillText(p.text, p.x + 2, p.y + 2); fxCtx.fillStyle = p.color; fxCtx.fillText(p.text, p.x, p.y); fxCtx.globalAlpha = 1; if (p.life <= 0) popups.splice(i, 1); }
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const p = popups[i], proj = p.mobId && projectMobHeadHook ? projectMobHeadHook(p.mobId) : null;
+        if (proj) p.x = proj.x * w;
+        p.y -= 36 * rawDt; p.life -= rawDt;
+        fxCtx.globalAlpha = Math.max(0, p.life / 0.72);
+        fxCtx.font = p.big ? "900 18px sans-serif" : "900 14px sans-serif";
+        fxCtx.textAlign = "center"; fxCtx.fillStyle = "#000"; fxCtx.fillText(p.text, p.x + 2, p.y + 2);
+        fxCtx.fillStyle = p.color; fxCtx.fillText(p.text, p.x, p.y); fxCtx.globalAlpha = 1;
+        if (p.life <= 0) popups.splice(i, 1);
+      }
       renderUI(); requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
@@ -667,8 +928,34 @@
 
     projectMobHeadHook = (id) => { const e = mobEntries.get(id); if (!e) return null; e.group.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(e.group); const v = new THREE.Vector3(e.group.position.x, (Number.isFinite(b.max.y) ? b.max.y : 1.3) + 0.25, e.group.position.z).project(camera); return { x: v.x * 0.5 + 0.5, y: -v.y * 0.5 + 0.5 }; };
     syncWBuffHook = (on) => { wBuffGroup.visible = Boolean(on); };
-    syncPoisonAuraHook = (list) => { const map = new Map(); for (const m of list) { if (m.hp <= 0 || !m.dots?.length) continue; map.set(m.id, { hasE: m.dots.some((d) => (d.source || "E") === "E"), hasR: m.dots.some((d) => d.source === "R"), hasL: m.dots.some((d) => d.source === "LIANDRY") }); } for (const [id, entry] of mobEntries.entries()) { const s = map.get(id); entry.poisonRingE && (entry.poisonRingE.visible = Boolean(s?.hasE)); entry.poisonRingR && (entry.poisonRingR.visible = Boolean(s?.hasR)); entry.liandryRing && (entry.liandryRing.visible = Boolean(s?.hasL)); } };
-    spawnChainLightning3DHook = (orderedMobs) => { const pts = [new THREE.Vector3(-1.6, 1.05, 0)]; for (const m of orderedMobs) { const e = mobEntries.get(m.id); pts.push(e ? e.group.position.clone().add(new THREE.Vector3(0, 0.85, 0)) : new THREE.Vector3(2.0, 0.85, 0)); } for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], segs = []; for (let s = 0; s <= 5; s++) { const v = a.clone().lerp(b, s / 5); if (s > 0 && s < 5) { v.x += (Math.random() - 0.5) * 0.25; v.y += (Math.random() - 0.5) * 0.35; v.z += (Math.random() - 0.5) * 0.25; } segs.push(v); } const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(segs), new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.95 })); projContainer.add(line); activeBolts.push({ line, life: 0.22 }); } };
+    syncPoisonAuraHook = (list) => {
+      const map = new Map();
+      for (const m of list) {
+        if (m.hp <= 0 || !m.dots?.length) continue;
+        map.set(m.id, { hasE: m.dots.some((d) => (d.source || "E") === "E"), hasR: m.dots.some((d) => d.source === "R"), hasL: m.dots.some((d) => d.source === "LIANDRY") });
+      }
+      for (const [id, entry] of mobEntries.entries()) {
+        const s = map.get(id);
+        entry.poisonRingE && (entry.poisonRingE.visible = Boolean(s?.hasE));
+        entry.poisonRingR && (entry.poisonRingR.visible = Boolean(s?.hasR));
+        entry.liandryRing && (entry.liandryRing.visible = Boolean(s?.hasL));
+      }
+    };
+    spawnChainLightning3DHook = (orderedMobs) => {
+      const pts = [new THREE.Vector3(-1.6, 1.05, 0)];
+      for (const m of orderedMobs) { const e = mobEntries.get(m.id); pts.push(e ? e.group.position.clone().add(new THREE.Vector3(0, 0.85, 0)) : new THREE.Vector3(2.0, 0.85, 0)); }
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], segs = [];
+        for (let s = 0; s <= 5; s++) {
+          const v = a.clone().lerp(b, s / 5);
+          if (s > 0 && s < 5) { v.x += (Math.random() - 0.5) * 0.25; v.y += (Math.random() - 0.5) * 0.35; v.z += (Math.random() - 0.5) * 0.25; }
+          segs.push(v);
+        }
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(segs), new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.95 }));
+        projContainer.add(line);
+        activeBolts.push({ line, life: 0.22 });
+      }
+    };
 
     const createDartMesh = (kind) => { const palette = { BA: { body: 0x84cc16, tip: 0xfef08a, fin: 0x4d7c0f, scale: 0.9 }, Q: { body: 0x38bdf8, tip: 0xe0f2fe, fin: 0x0284c7, scale: 1.2 }, E: { body: 0x22c55e, tip: 0xdcfce7, fin: 0x15803d, scale: 1.05 } }, p = palette[kind] || palette.BA, g = new THREE.Group(); const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.62, 10), new THREE.MeshStandardMaterial({ color: p.body, emissive: p.body, emissiveIntensity: 0.35, metalness: 0.3, roughness: 0.3 })); shaft.rotation.z = -Math.PI / 2; shaft.position.x = -0.02; const tip = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.34, 10), new THREE.MeshStandardMaterial({ color: p.tip, emissive: p.tip, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.2 })); tip.rotation.z = -Math.PI / 2; tip.position.x = 0.44; const finMat = new THREE.MeshStandardMaterial({ color: p.fin, emissive: p.fin, emissiveIntensity: 0.2, side: THREE.DoubleSide }), finGeo = new THREE.BoxGeometry(0.24, 0.2, 0.03), finA = new THREE.Mesh(finGeo, finMat); finA.position.x = -0.24; const finB = new THREE.Mesh(finGeo, finMat); finB.rotation.x = Math.PI / 2; finB.position.x = -0.24; const trail = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.72, 8, 1, true), new THREE.MeshBasicMaterial({ color: p.body, transparent: true, opacity: 0.45, side: THREE.DoubleSide })); trail.rotation.z = Math.PI / 2; trail.position.x = -0.7; g.add(shaft, tip, finA, finB, trail); g.scale.setScalar(p.scale); return g; };
     spawnDartHook = (targetMob, kind, dur) => { const start = new THREE.Vector3(-1.6, 1.05, 0), entry = targetMob && mobEntries.get(targetMob.id), end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.75, 0)) : new THREE.Vector3(2.2, 0.75, 0), mesh = createDartMesh(kind); mesh.position.copy(start); mesh.quaternion.copy(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), end.clone().sub(start).normalize())); projContainer.add(mesh); activeDarts.push({ mesh, start, end, t: 0, dur }); };
@@ -722,16 +1009,32 @@
     document.getElementById("btn-skin-happy_elf")?.addEventListener("click", () => handleSkinButtonClick("happy_elf")); document.getElementById("btn-skin-recon_squad")?.addEventListener("click", () => handleSkinButtonClick("recon_squad"));
     window.addEventListener("keydown", (e) => { const k = e.key.toLowerCase(); if (k === "q") castQ(); else if (k === "w") castW(); else if (k === "e") toggleE(); else if (k === "r") castR(); });
     const bindUpg = (id, key, fn) => document.getElementById("upg-" + id)?.addEventListener("click", () => { const c = fn(); if (c !== null && state.gold >= c) { state.gold -= c; state[key] += 1; renderUI(); schedulePersist(); } });
-    bindUpg("ad", "lvAd", costAd); bindUpg("as", "lvAs", costAs); bindUpg("cdmg", "lvCritDmg", costCritDmg); bindUpg("crit", "lvCrit", costCrit); bindUpg("cdr", "lvCdr", costCdr); bindUpg("gold", "lvGold", costGold);
-    for (const [k, key, maxLv, base] of [["q", "skQ", 5, 80], ["w", "skW", 5, 80], ["e", "skE", 5, 80], ["r", "skR", 3, 140]]) { document.getElementById("sk-up-" + k)?.addEventListener("click", () => { const c = skillUpCost(state[key], maxLv, base); if (c !== null && state.gold >= c) { state.gold -= c; state[key] += 1; renderUI(); schedulePersist(); } }); }
+    bindUpg("ad", "lvAd", costAd); bindUpg("as", "lvAs", costAs); bindUpg("cdmg", "lvCritDmg", costCritDmg);
+    bindUpg("crit", "lvCrit", costCrit); bindUpg("cdr", "lvCdr", costCdr); bindUpg("gold", "lvGold", costGold);
+    for (const [k, key, maxLv, base] of [["q", "skQ", 5, 80], ["w", "skW", 5, 80], ["e", "skE", 5, 80], ["r", "skR", 3, 140]]) {
+      document.getElementById("sk-up-" + k)?.addEventListener("click", () => { const c = skillUpCost(state[key], maxLv, base); if (c !== null && state.gold >= c) { state.gold -= c; state[key] += 1; renderUI(); schedulePersist(); } });
+    }
     document.addEventListener("visibilitychange", () => { if (!state.hasEntered) return; if (document.hidden) { touchLastActive(); hub.persistActiveBundle(); syncRankingPeriodicIfChanged(false); } else { collectOfflineRewardIfDue(); renderUI(); showOfflineRewardModalIfAny(); } });
     window.addEventListener("pagehide", () => { if (!state.hasEntered) return; touchLastActive(); hub.persistActiveBundle(); syncRankingPeriodicIfChanged(false); });
   }
 
   hub.registerGame("teemo", {
-    applySavedState, getSnapshot: () => ({ ...state, lastActiveAt: state.hasEntered ? (state.lastActiveAt || Date.now()) : 0, updatedAt: Date.now() }),
-    updateLobbyBadge(saved) { const badge = document.getElementById("badge-teemo"); if (!badge) return; if (!saved?.hasEntered) { badge.textContent = "새 판"; badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5"; return; } const w = Math.max(1, Number(saved?.waveSet) || 1); badge.textContent = `진행 중 (웨이브${w})`; badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-lime-600/25 text-lime-300 border border-lime-500/40 font-bold mb-1.5"; },
-    renderAll() { const firstEnter = !state.hasEntered; state.hasEntered = true; if (firstEnter) { touchLastActive(); hub.persistActiveBundle(); } else collectOfflineRewardIfDue(); startRankSyncTimer(); renderUI(); initEngineOnce().catch((e) => setLog("3D 초기화 실패: " + (e?.message || e))); showOfflineRewardModalIfAny(); },
-    needsForfeit: () => false, getHelpContent: () => ({ title: "티모키우기 규칙", html: "<p>기초·중간·코어 3단계 조합식과 6칸 슬롯을 지원하는 3D 방치형 자동전투 게임입니다.</p>" })
+    applySavedState,
+    getSnapshot: () => ({ ...state, lastActiveAt: state.hasEntered ? (state.lastActiveAt || Date.now()) : 0, updatedAt: Date.now() }),
+    updateLobbyBadge(saved) {
+      const badge = document.getElementById("badge-teemo"); if (!badge) return;
+      if (!saved?.hasEntered) { badge.textContent = "새 판"; badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5"; return; }
+      const w = Math.max(1, Number(saved?.waveSet) || 1);
+      badge.textContent = `진행 중 (웨이브${w})`; badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-lime-600/25 text-lime-300 border border-lime-500/40 font-bold mb-1.5";
+    },
+    renderAll() {
+      const firstEnter = !state.hasEntered; state.hasEntered = true;
+      if (firstEnter) { touchLastActive(); hub.persistActiveBundle(); } else collectOfflineRewardIfDue();
+      startRankSyncTimer(); renderUI();
+      initEngineOnce().catch((e) => setLog("3D 초기화 실패: " + (e?.message || e)));
+      showOfflineRewardModalIfAny();
+    },
+    needsForfeit: () => false,
+    getHelpContent: () => ({ title: "티모키우기 규칙", html: "<p>6칸 슬롯과 상하위 조합식(중복 구매 및 특수능력 중첩 방지)을 지원하는 3D 방치형 자동전투 게임입니다.</p>" })
   });
 })();
