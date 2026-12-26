@@ -78,7 +78,7 @@
       position: absolute;
       inset: 0;
       z-index: 0;
-      opacity: 0.78;
+      opacity: 0.85;
       background-size: cover;
       background-position: center;
       pointer-events: none;
@@ -125,13 +125,35 @@
 
     .hp-fill.boss { background: linear-gradient(90deg, #dc2626, #f97316); }
 
+    .boss-toggle-btn {
+      position: absolute;
+      right: 12px;
+      bottom: 10px;
+      z-index: 4;
+      padding: 7px 10px;
+      border-radius: 10px;
+      border: 1px solid #52525b;
+      background: rgba(15, 23, 42, 0.9);
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .boss-toggle-btn.is-on {
+      border-color: #f97316;
+      background: rgba(124, 45, 18, 0.92);
+      color: #fed7aa;
+      box-shadow: 0 0 12px rgba(249, 115, 22, 0.45);
+    }
+
     .mp-bar-wrap {
       position: absolute;
       left: 12px;
-      right: 12px;
-      width: auto;
-      max-width: 320px;
-      bottom: 74px;
+      width: 244px;
+      bottom: 72px;
       z-index: 4;
       pointer-events: none;
     }
@@ -167,13 +189,14 @@
       bottom: 10px;
       z-index: 4;
       display: flex;
-      gap: 8px;
+      gap: 7px;
     }
 
     .skill-btn {
       position: relative;
-      width: 58px;
-      height: 58px;
+      width: 54px;
+      height: 54px;
+      flex: 0 0 54px;
       border-radius: 12px;
       border: 2px solid #475569;
       background: rgba(15, 23, 42, 0.92);
@@ -221,7 +244,7 @@
     }
 
     .skill-btn .key { color: var(--gold); font-weight: 900; }
-    .skill-btn .cd { color: #e2e8f0; font-weight: 800; font-size: 9.5px; }
+    .skill-btn .cd { color: #e2e8f0; font-weight: 800; font-size: 9px; }
     .skill-btn.ready { border-color: var(--blue); }
 
     .skill-btn.toggle-on {
@@ -355,10 +378,11 @@
     .card-up-btn:disabled, .skill-lv-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     @media (max-width: 480px) {
-      .arena { height: 300px; }
-      .mp-bar-wrap { bottom: 68px; max-width: none; }
-      .skills { gap: 6px; right: 12px; }
-      .skill-btn { flex: 1 1 0; width: auto; max-width: 72px; height: 52px; }
+      .arena { height: 280px; }
+      .mp-bar-wrap { width: 224px; bottom: 66px; }
+      .skills { gap: 5px; }
+      .skill-btn { width: 50px; height: 50px; flex: 0 0 50px; }
+      .boss-toggle-btn { padding: 6px 8px; font-size: 10px; }
       .upg-grid, .skill-list { grid-template-columns: 1fr; }
     }
   </style>
@@ -446,6 +470,7 @@
             <span class="badge"><span class="key">R</span><span class="cd" id="cd-r">LOCK</span></span>
           </button>
         </div>
+        <button class="boss-toggle-btn is-on" id="btn-boss-toggle" type="button">보스 ON</button>
       </div>
 
       <div class="panel">
