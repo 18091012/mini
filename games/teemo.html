@@ -84,7 +84,17 @@
       pointer-events: none;
     }
 
-    #webgl-host { position: absolute; inset: 0; z-index: 1; }
+    #webgl-host {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      overflow: hidden;
+    }
+    #webgl-host canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
     #fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
 
     .target-bar {
@@ -152,7 +162,7 @@
     .mp-bar-wrap {
       position: absolute;
       left: 12px;
-      width: 244px;
+      width: 237px;
       bottom: 72px;
       z-index: 4;
       pointer-events: none;
@@ -378,8 +388,8 @@
     .card-up-btn:disabled, .skill-lv-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     @media (max-width: 480px) {
-      .arena { height: 280px; }
-      .mp-bar-wrap { width: 224px; bottom: 66px; }
+      .arena { height: 300px; }
+      .mp-bar-wrap { width: 215px; bottom: 66px; }
       .skills { gap: 5px; }
       .skill-btn { width: 50px; height: 50px; flex: 0 0 50px; }
       .boss-toggle-btn { padding: 6px 8px; font-size: 10px; }
