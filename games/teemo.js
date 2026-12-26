@@ -139,7 +139,12 @@
   let pendingOfflineReward = null, lastOfflineClaimAt = 0, lastRecordedWave = 0, lastRecordedCs = -1;
 
   const fmt = (n) => Math.floor(Number(n) || 0).toLocaleString("ko-KR");
-  const setLog = (m) => { const el = document.getElementById("ui-log"); if (el) el.textContent = m; };
+  const setLog = (m) => {
+    if (!m) return;
+    if (hub.showToast && /로드 실패|초기화 실패|복귀했습니다|구매 및 착용 완료/.test(m)) {
+      hub.showToast(m);
+    }
+  };
   const getWaveLabel = () => (cycleStep === 3 ? `웨이브${state.waveSet}-보스` : `웨이브${state.waveSet}-${cycleStep + 1}`);
   const getWaveShort = () => (cycleStep === 3 ? `${state.waveSet}-보스` : `${state.waveSet}-${cycleStep + 1}`);
   const getSkinBonusAd = () => (state.ownedSkins || []).reduce((acc, id) => acc + (SKINS[id]?.bonusAd || 0), 0);
@@ -486,30 +491,35 @@
     const owned = (state.ownedSkins || []).includes(skinId);
     const equipped = state.equippedSkin === skinId;
     const unlocked = state.waveSet >= skin.unlockWave;
+    const canAfford = state.gold >= skin.price;
 
     card.classList.toggle("equipped", equipped);
     btn.classList.toggle("equipped", equipped);
 
     if (equipped) {
+      card.classList.remove("locked");
       badge.textContent = "착용 중";
       badge.className = "skin-badge equipped";
       btn.textContent = "해제";
       btn.disabled = false;
     } else if (owned) {
+      card.classList.remove("locked");
       badge.textContent = "보유 중";
       badge.className = "skin-badge";
       btn.textContent = "착용";
       btn.disabled = false;
     } else if (!unlocked) {
+      card.classList.add("locked");
       badge.textContent = `웨이브 ${skin.unlockWave}-1 필요`;
       badge.className = "skin-badge";
       btn.textContent = `${fmt(skin.price)} G`;
       btn.disabled = true;
     } else {
+      card.classList.toggle("locked", !canAfford);
       badge.textContent = "구매 가능";
       badge.className = "skin-badge";
       btn.textContent = `${fmt(skin.price)} G`;
-      btn.disabled = state.gold < skin.price;
+      btn.disabled = !canAfford;
     }
   }
 
