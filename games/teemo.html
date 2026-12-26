@@ -387,6 +387,84 @@
 
     .card-up-btn:disabled, .skill-lv-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
+    /* 스킨 카드 */
+    .skin-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      min-width: 0;
+    }
+    .skin-card.equipped {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.45);
+    }
+    .skin-thumb {
+      width: 64px;
+      height: 64px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid #3f3f4a;
+      background: #121216;
+      flex-shrink: 0;
+    }
+    .skin-info { flex: 1 1 auto; min-width: 0; }
+    .skin-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .skin-title { font-size: 13px; font-weight: 900; }
+    .skin-badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 999px;
+      border: 1px solid #3f3f4a;
+      color: #cbd5e1;
+      background: #121216;
+    }
+    .skin-badge.equipped {
+      color: #fde047;
+      border-color: rgba(251, 191, 36, 0.6);
+      background: rgba(120, 53, 15, 0.35);
+    }
+    .skin-meta {
+      font-size: 11px;
+      color: #a1a1aa;
+      margin-top: 3px;
+      line-height: 1.35;
+    }
+    .skin-effect {
+      font-size: 12px;
+      font-weight: 900;
+      color: var(--stat-green);
+      margin-top: 2px;
+    }
+    .skin-action-btn {
+      background: #1f3350;
+      color: var(--gold);
+      border: 1px solid #38557d;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 11.5px;
+      font-weight: 900;
+      cursor: pointer;
+      flex-shrink: 0;
+      white-space: nowrap;
+      min-width: 84px;
+    }
+    .skin-action-btn.equipped {
+      background: #27272f;
+      color: #e4e4e7;
+      border-color: #52525b;
+    }
+    .skin-action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
     @media (max-width: 480px) {
       .arena { height: 300px; }
       .mp-bar-wrap { width: 215px; bottom: 66px; }
@@ -394,6 +472,7 @@
       .skill-btn { width: 50px; height: 50px; flex: 0 0 50px; }
       .boss-toggle-btn { padding: 6px 8px; font-size: 10px; }
       .upg-grid, .skill-list { grid-template-columns: 1fr; }
+      .skin-thumb { width: 56px; height: 56px; }
     }
   </style>
 </head>
@@ -512,7 +591,27 @@
         </div>
 
         <div class="tab-pane" id="pane-item"><div class="text-center text-zinc-500 py-8 text-xs font-bold border border-dashed border-zinc-800 rounded-xl">추후 업데이트</div></div>
-        <div class="tab-pane" id="pane-skin"><div class="text-center text-zinc-500 py-8 text-xs font-bold border border-dashed border-zinc-800 rounded-xl">추후 업데이트</div></div>
+
+        <div class="tab-pane" id="pane-skin">
+          <div class="skin-card" id="skin-card-happy_elf">
+            <img
+              class="skin-thumb"
+              src="/games/assets/skins/행복한_엘프_티모.png"
+              alt="행복한 엘프 티모"
+              onerror="this.style.display='none'"
+            />
+            <div class="skin-info">
+              <div class="skin-header">
+                <span class="skin-title">행복한 엘프 티모</span>
+                <span class="skin-badge" id="skin-badge-happy_elf">미보유</span>
+              </div>
+              <div class="skin-meta">웨이브 11-1 도달 시 구매 가능 · 가격 : 100,000 G</div>
+              <div class="skin-effect">보유 효과 : 공격력 100</div>
+            </div>
+            <button class="skin-action-btn" id="btn-skin-happy_elf" type="button">100,000 G</button>
+          </div>
+        </div>
+
         <div id="ui-log" class="text-[11px] text-zinc-400 text-center min-h-[16px]">초기화 중...</div>
       </div>
     </main>
