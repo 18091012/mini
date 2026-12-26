@@ -272,6 +272,7 @@
 
   let persistTimer = null, rankSyncTimer = null, engineStarted = false;
   let pendingOfflineReward = null, lastOfflineClaimAt = 0, lastRecordedWave = 0, lastRecordedCs = -1;
+  let lastItemRenderKey = "";
 
   const fmt = (n) => Math.floor(Number(n) || 0).toLocaleString("ko-KR");
   const setLog = (m) => {
@@ -295,9 +296,9 @@
       as += it.as || 0;
       mp += it.mp || 0;
       cdr += it.cdr || 0;
-      adMul = Math.max(adMul, it.adMul || 0); // 총AD +30% 중첩 방지
-      rDotMul = Math.max(rDotMul, it.rDotMul || 1); // R 도트 배율 중첩 방지
-      bossSec = Math.max(bossSec, it.bossSec || 0); // 보스 추가 시간 중첩 방지
+      adMul = Math.max(adMul, it.adMul || 0);
+      rDotMul = Math.max(rDotMul, it.rDotMul || 1);
+      bossSec = Math.max(bossSec, it.bossSec || 0);
       if (id === "shadowflame") shadowflameBonus = Math.max(shadowflameBonus, it.lowHpCritDmg || 0);
       if (id === "hextech_alternator") hextechBonus = Math.max(hextechBonus, it.lowHpCritDmg || 0);
     }
@@ -396,8 +397,8 @@
     }
 
     const { cost, usedIndices } = getItemEffectiveCost(itemId);
-    const neededExtraSlots = 1 - usedIndices.length;
-    if (slots.length + Math.max(0, neededExtraSlots) > ITEM_SLOTS_MAX) {
+    const remainingAfterConsume = slots.length - usedIndices.length;
+    if (remainingAfterConsume + 1 > ITEM_SLOTS_MAX) {
       setLog("아이템 슬롯 6칸이 가득 찼습니다.");
       return;
     }
@@ -707,6 +708,18 @@
     if (!slotsEl || !coreEl || !compEl) return;
 
     const slots = state.equippedItems || [];
+    const sortedAll = Object.values(ITEMS).sort((a, b) => a.basePrice - b.basePrice);
+    const renderKey = [
+      slots.join(","),
+      ...sortedAll.map((it) => {
+        const ownedCore = it.tier === "core" && slots.includes(it.id);
+        const { cost, discount } = getItemEffectiveCost(it.id);
+        return `${it.id}:${ownedCore ? 2 : (state.gold >= cost ? 1 : 0)}:${discount}`;
+      })
+    ].join("|");
+    if (renderKey === lastItemRenderKey) return;
+    lastItemRenderKey = renderKey;
+
     slotsEl.innerHTML = "";
     for (let i = 0; i < ITEM_SLOTS_MAX; i++) {
       const id = slots[i], it = id && ITEMS[id], btn = document.createElement("button");
@@ -722,8 +735,6 @@
       }
       slotsEl.appendChild(btn);
     }
-
-    const sortedAll = Object.values(ITEMS).sort((a, b) => a.basePrice - b.basePrice);
 
     const renderList = (container, list) => {
       container.innerHTML = "";
