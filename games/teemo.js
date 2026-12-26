@@ -335,7 +335,6 @@
         state.waveSet += 1;
         cycleStep = 0;
       } else if (cycleStep === 2 && !state.bossEnabled) {
-        state.waveSet += 1;
         cycleStep = 0;
       } else {
         cycleStep += 1;
@@ -350,7 +349,7 @@
     if (!state.bossEnabled && cycleStep === 3) {
       cycleStep = 0;
       spawnWaveGroup();
-      setLog("보스도전 OFF — 미니언 웨이브로 복귀했습니다.");
+      setLog(`보스도전 OFF — 웨이브${state.waveSet}-1로 복귀했습니다.`);
     } else {
       setLog(state.bossEnabled ? "보스도전 ON" : "보스도전 OFF");
     }
@@ -626,9 +625,17 @@
     syncWBuffHook = (on) => { wBuffGroup.visible = Boolean(on); };
 
     syncPoisonAuraHook = (list) => {
-      const poisonedIds = new Set(list.filter((m) => m.hp > 0 && m.dots?.length).map((m) => m.id));
+      const stateById = new Map();
+      for (const m of list) {
+        if (m.hp <= 0 || !m.dots?.length) continue;
+        const hasE = m.dots.some((d) => (d.source || "E") === "E");
+        const hasR = m.dots.some((d) => d.source === "R");
+        stateById.set(m.id, { hasE, hasR });
+      }
       for (const [id, entry] of mobEntries.entries()) {
-        if (entry.poisonRing) entry.poisonRing.visible = poisonedIds.has(id);
+        const s = stateById.get(id);
+        if (entry.poisonRingE) entry.poisonRingE.visible = Boolean(s?.hasE);
+        if (entry.poisonRingR) entry.poisonRingR.visible = Boolean(s?.hasR);
       }
     };
 
@@ -699,14 +706,22 @@
         group.position.set(m.isBoss ? 2.1 : (m.type === "siege" ? 2.7 : (m.type === "melee" ? 0.5 : 1.9)), 0, m.isBoss || m.type === "siege" ? 0 : ([-1.8, 0, 1.8][idx] ?? 0));
         group.rotation.y = MOB_FACE_Y; mobContainer.add(group);
 
-        const poisonRing = new THREE.Mesh(
-          new THREE.TorusGeometry(m.isBoss ? 1.3 : 0.85, 0.075, 10, 28),
-          new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.88 })
+        const baseR = m.isBoss ? 1.3 : 0.85;
+        const poisonRingE = new THREE.Mesh(
+          new THREE.TorusGeometry(baseR * 0.78, 0.065, 10, 28),
+          new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.92 })
         );
-        poisonRing.rotation.x = Math.PI / 2; poisonRing.position.y = 0.14; poisonRing.visible = false;
-        group.add(poisonRing);
+        poisonRingE.rotation.x = Math.PI / 2; poisonRingE.position.y = 0.12; poisonRingE.visible = false;
+        group.add(poisonRingE);
 
-        const entry = { group, poisonRing, mixer: null, clips: [], deathTimer: 0 };
+        const poisonRingR = new THREE.Mesh(
+          new THREE.TorusGeometry(baseR * 1.16, 0.075, 10, 28),
+          new THREE.MeshBasicMaterial({ color: 0xa3e635, transparent: true, opacity: 0.88 })
+        );
+        poisonRingR.rotation.x = Math.PI / 2; poisonRingR.position.y = 0.16; poisonRingR.visible = false;
+        group.add(poisonRingR);
+
+        const entry = { group, poisonRingE, poisonRingR, mixer: null, clips: [], deathTimer: 0 };
         mobEntries.set(m.id, entry);
 
         let p = gltfCache.get(m.file); if (!p) { p = tryLoad(MODEL_BASE + m.file); if (!m.isBoss) gltfCache.set(m.file, p); }
@@ -718,7 +733,14 @@
         if (entry.clips.length) { entry.mixer = new THREE.AnimationMixer(clone); const c = pickMobClip(entry.clips); if (c) { const a = entry.mixer.clipAction(c); a.setLoop(THREE.LoopRepeat, Infinity); a.play(); } }
       }
     };
-    mobDeath3DHook = (m) => { const e = mobEntries.get(m.id); if (e) { e.deathTimer = 0.7; if (e.poisonRing) e.poisonRing.visible = false; } };
+    mobDeath3DHook = (m) => {
+      const e = mobEntries.get(m.id);
+      if (e) {
+        e.deathTimer = 0.7;
+        if (e.poisonRingE) e.poisonRingE.visible = false;
+        if (e.poisonRingR) e.poisonRingR.visible = false;
+      }
+    };
 
     const resize = () => { const r = host.getBoundingClientRect(), w = Math.max(300, r.width), h = Math.max(200, r.height); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     window.addEventListener("resize", resize); resize();
@@ -733,7 +755,8 @@
       for (let i = activeArcs.length - 1; i >= 0; i--) { const a = activeArcs[i]; a.t += dt; const k = Math.min(1, a.t / a.dur); a.mesh.position.lerpVectors(a.start, a.end, k); a.mesh.position.y += 4 * a.peak * k * (1 - k); a.mesh.rotation.z -= dt * 11; if (k >= 1) { projContainer.remove(a.mesh); activeArcs.splice(i, 1); } }
       for (const [id, e] of mobEntries.entries()) {
         e.mixer?.update(dt);
-        if (e.poisonRing?.visible) e.poisonRing.rotation.z += dt * 4.2;
+        if (e.poisonRingE?.visible) e.poisonRingE.rotation.z += dt * 4.8;
+        if (e.poisonRingR?.visible) e.poisonRingR.rotation.z -= dt * 2.6;
         if (e.deathTimer > 0) { e.deathTimer -= dt; e.group.scale.setScalar(Math.max(0.05, e.deathTimer / 0.7)); if (e.deathTimer <= 0) { mobContainer.remove(e.group); mobEntries.delete(id); } }
       }
       camera.position.x = 0.2 + (shake > 0 ? (Math.random() - 0.5) * 0.25 : 0);
