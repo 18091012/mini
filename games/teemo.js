@@ -2,11 +2,32 @@
   const hub = window.GameHub;
   if (!hub) return;
 
-  const TEEMO_URL = "/games/assets/models/티모.glb";
-  const TEEMO_R_URL = "/games/assets/models/티모R.glb";
   const MODEL_BASE = "/games/assets/models/";
+  const SKIN_IMG_BASE = "/games/assets/skins/";
   const BG_IMAGE_URL = "/games/assets/bg/lane_bg.png";
   const THREE_BASE = "https://cdn.jsdelivr.net/npm/three@0.169.0";
+
+  const SKINS = {
+    default: {
+      id: "default",
+      name: "기본 티모",
+      modelUrl: `${MODEL_BASE}티모.glb`,
+      rModelUrl: `${MODEL_BASE}티모R.glb`,
+      price: 0,
+      unlockWave: 1,
+      bonusAd: 0
+    },
+    happy_elf: {
+      id: "happy_elf",
+      name: "행복한 엘프 티모",
+      imageUrl: `${SKIN_IMG_BASE}행복한_엘프_티모.png`,
+      modelUrl: `${MODEL_BASE}행복한_엘프_티모.glb`,
+      rModelUrl: `${MODEL_BASE}행복한_엘프_티모R.glb`,
+      price: 100000,
+      unlockWave: 11,
+      bonusAd: 100
+    }
+  };
 
   const TEEMO_FACE_Y = Math.PI / 2;
   const MOB_FACE_Y = -Math.PI / 2;
@@ -36,7 +57,7 @@
 
   const UNIT_SCALE = { melee: 0.9, ranged: 0.9, siege: 1.02, teemoR: 1.05, bossDefault: 1.45 };
   const UNIT_SCALE_BY_NAME = {
-    티모: 1.05, 산타_요릭: 1.45, 겨울_동화_나미: 1.4, 눈싸움_대장_볼리베어: 1.55,
+    티모: 1.05, 행복한_엘프_티모: 1.05, 산타_요릭: 1.45, 겨울_동화_나미: 1.4, 눈싸움_대장_볼리베어: 1.55,
     승리의_리븐: 1.42, dj_소나_얼티밋_리믹스: 1.4, 귀염둥이_카페_니코: 1.35,
     k_da_firestarter_카이사: 1.4, 프레스티지_true_damage_know_my_name_에코: 1.4,
     true_damage_know_my_name_키아나: 1.4, true_damage_know_my_name_세나: 1.4,
@@ -86,6 +107,8 @@
     skR: 0,
     eEnabled: false,
     bossEnabled: true,
+    ownedSkins: ["default"],
+    equippedSkin: "default",
     lastActiveAt: 0,
     updatedAt: 0
   };
@@ -95,7 +118,7 @@
   let cd = { q: 0, w: 0, r: 0 }, cycleStep = 0, mobs = [], popups = [], spawnSeq = 0, simTime = 0, lastAttackSimTime = -999;
   const pendingHits = [];
 
-  let teemoPlayAnimHook = null, syncMobs3DHook = null, mobDeath3DHook = null;
+  let teemoPlayAnimHook = null, syncMobs3DHook = null, mobDeath3DHook = null, applySkin3DHook = null;
   let spawnDartHook = null, throwTeemoRHook = null, syncWBuffHook = null, projectMobHeadHook = null, syncPoisonAuraHook = null;
 
   let persistTimer = null, rankSyncTimer = null, engineStarted = false;
@@ -105,7 +128,8 @@
   const setLog = (m) => { const el = document.getElementById("ui-log"); if (el) el.textContent = m; };
   const getWaveLabel = () => (cycleStep === 3 ? `웨이브${state.waveSet}-보스` : `웨이브${state.waveSet}-${cycleStep + 1}`);
   const getWaveShort = () => (cycleStep === 3 ? `${state.waveSet}-보스` : `${state.waveSet}-${cycleStep + 1}`);
-  const getAd = () => Math.round(10 + (state.lvAd - 1) * 5.5 + (state.lvAd - 1) ** 1.3 * 1.8);
+  const getSkinBonusAd = () => (state.ownedSkins || []).reduce((acc, id) => acc + (SKINS[id]?.bonusAd || 0), 0);
+  const getAd = () => Math.round(10 + (state.lvAd - 1) * 5.5 + (state.lvAd - 1) ** 1.3 * 1.8) + getSkinBonusAd();
   const getBaseAs = () => 1.0 + (state.lvAs - 1) * 0.07;
   const getAs = () => getBaseAs() * (wBuffTimer > 0 ? 1 + W_AS[Math.max(0, state.skW - 1)] : 1);
   const getCritChance = () => Math.min(100, Math.max(0, state.lvCrit * 1));
@@ -143,6 +167,38 @@
     touchLastActive();
     clearTimeout(persistTimer);
     persistTimer = setTimeout(() => hub.persistActiveBundle(), 400);
+  }
+
+  function handleSkinButtonClick(skinId) {
+    const skin = SKINS[skinId];
+    if (!skin || skinId === "default") return;
+    const owned = (state.ownedSkins || []).includes(skinId);
+    const equipped = state.equippedSkin === skinId;
+
+    if (!owned) {
+      if (state.waveSet < skin.unlockWave) {
+        setLog(`웨이브 ${skin.unlockWave}-1 도달 후 구매할 수 있습니다.`);
+        return;
+      }
+      if (state.gold < skin.price) {
+        setLog(`골드가 부족합니다. (${fmt(skin.price)} G 필요)`);
+        return;
+      }
+      state.gold -= skin.price;
+      state.ownedSkins = Array.from(new Set([...(state.ownedSkins || ["default"]), skinId]));
+      state.equippedSkin = skinId;
+      applySkin3DHook?.(skinId);
+      setLog(`${skin.name} 구매 및 착용 완료! (보유 효과: 공격력 +${skin.bonusAd})`);
+      renderUI();
+      schedulePersist();
+      return;
+    }
+
+    state.equippedSkin = equipped ? "default" : skinId;
+    applySkin3DHook?.(state.equippedSkin);
+    setLog(state.equippedSkin === skinId ? `${skin.name} 스킨을 착용했습니다.` : "기본 티모 스킨으로 변경했습니다.");
+    renderUI();
+    schedulePersist();
   }
 
   function formatDurationKo(sec) {
@@ -401,6 +457,43 @@
     });
   }
 
+  function renderSkinUI() {
+    const skin = SKINS.happy_elf;
+    const card = document.getElementById("skin-card-happy_elf");
+    const badge = document.getElementById("skin-badge-happy_elf");
+    const btn = document.getElementById("btn-skin-happy_elf");
+    if (!card || !badge || !btn) return;
+
+    const owned = (state.ownedSkins || []).includes(skin.id);
+    const equipped = state.equippedSkin === skin.id;
+    const unlocked = state.waveSet >= skin.unlockWave;
+
+    card.classList.toggle("equipped", equipped);
+    btn.classList.toggle("equipped", equipped);
+
+    if (equipped) {
+      badge.textContent = "착용 중";
+      badge.className = "skin-badge equipped";
+      btn.textContent = "해제";
+      btn.disabled = false;
+    } else if (owned) {
+      badge.textContent = "보유 중";
+      badge.className = "skin-badge";
+      btn.textContent = "착용";
+      btn.disabled = false;
+    } else if (!unlocked) {
+      badge.textContent = `웨이브 ${skin.unlockWave}-1 필요`;
+      badge.className = "skin-badge";
+      btn.textContent = `${fmt(skin.price)} G`;
+      btn.disabled = true;
+    } else {
+      badge.textContent = "구매 가능";
+      badge.className = "skin-badge";
+      btn.textContent = `${fmt(skin.price)} G`;
+      btn.disabled = state.gold < skin.price;
+    }
+  }
+
   function renderUI() {
     if (hub.pageType !== "teemo") return;
     state.mp = Math.min(MAX_MP, Math.max(0, state.mp));
@@ -466,10 +559,16 @@
       const cost = skillUpCost(lv, maxLv, base), btn = document.getElementById("sk-up-" + k);
       if (btn) { btn.textContent = cost === null ? "MAX" : `${fmt(cost)} G`; btn.disabled = cost === null || state.gold < cost; }
     }
+
+    renderSkinUI();
   }
 
   function applySavedState(saved) {
     if (!saved) return;
+    const rawOwned = Array.isArray(saved.ownedSkins) ? saved.ownedSkins : ["default"];
+    const ownedSkins = Array.from(new Set(["default", ...rawOwned.filter((id) => Boolean(SKINS[id]))]));
+    const equippedSkin = SKINS[saved.equippedSkin] && ownedSkins.includes(saved.equippedSkin) ? saved.equippedSkin : "default";
+
     Object.assign(state, {
       hasEntered: Boolean(saved.hasEntered),
       gold: Number(saved.gold) || 0,
@@ -488,6 +587,8 @@
       skR: Number(saved.skR) || 0,
       eEnabled: Boolean(saved.eEnabled),
       bossEnabled: saved.bossEnabled === undefined ? true : Boolean(saved.bossEnabled),
+      ownedSkins,
+      equippedSkin,
       lastActiveAt: Number(saved.lastActiveAt || 0),
       updatedAt: hub.parseTs(saved.updatedAt) || Date.now()
     });
@@ -614,6 +715,7 @@
     const projContainer = new THREE.Group(); scene.add(projContainer);
     const loader = new GLTFLoader(), gltfCache = new Map(), mobEntries = new Map(), activeDarts = [], activeArcs = [];
     let teemoRTemplate = null, teemoMixer = null, teemoClips = [], currentTeemoAction = null, currentTeemoKey = "", latestSeq = 0;
+    let skinLoadSeq = 0;
 
     const groundWithScale = (root, mul) => { root.scale.setScalar(mul); root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(root); if (Number.isFinite(b.min.y)) root.position.y -= b.min.y; };
     const findClip = (clips, res) => { for (const re of res) { const l = (clips || []).filter((c) => re.test(c.name || "") && c.tracks?.length); if (l.length) return l[0]; } return clips?.[0] || null; };
@@ -697,8 +799,48 @@
       currentTeemoAction = act; currentTeemoKey = key;
     };
 
-    tryLoad(TEEMO_URL).then((g) => { if (!g) return setLog("티모.glb 로드 실패"); teemoPivot.clear(); groundWithScale(g.scene, UNIT_SCALE_BY_NAME.티모); teemoPivot.add(g.scene); teemoClips = g.animations || []; teemoMixer = new THREE.AnimationMixer(g.scene); teemoPlayAnimHook("attack"); });
-    tryLoad(TEEMO_R_URL).then((g) => { teemoRTemplate = g; });
+    applySkin3DHook = async (skinId) => {
+      const seq = ++skinLoadSeq;
+      const skin = SKINS[skinId] || SKINS.default;
+      const modelUrl = skin.modelUrl || SKINS.default.modelUrl;
+      const rModelUrl = skin.rModelUrl || SKINS.default.rModelUrl;
+
+      let mainG = gltfCache.get(modelUrl);
+      if (!mainG) {
+        mainG = await tryLoad(modelUrl);
+        if (mainG) gltfCache.set(modelUrl, mainG);
+      }
+      if (!mainG && skinId !== "default") {
+        mainG = gltfCache.get(SKINS.default.modelUrl) || await tryLoad(SKINS.default.modelUrl);
+        if (mainG) gltfCache.set(SKINS.default.modelUrl, mainG);
+      }
+      if (seq !== skinLoadSeq) return;
+      if (!mainG) return setLog(`${skin.name} 모델 로드 실패`);
+
+      const cloned = skeletonClone(mainG.scene);
+      teemoPivot.clear();
+      groundWithScale(cloned, UNIT_SCALE_BY_NAME.티모);
+      teemoPivot.add(cloned);
+      teemoClips = mainG.animations || [];
+      teemoMixer = new THREE.AnimationMixer(cloned);
+      currentTeemoAction = null;
+      currentTeemoKey = "";
+      teemoPlayAnimHook("attack");
+
+      let rG = gltfCache.get(rModelUrl);
+      if (!rG) {
+        rG = await tryLoad(rModelUrl);
+        if (rG) gltfCache.set(rModelUrl, rG);
+      }
+      if (!rG && skinId !== "default") {
+        rG = gltfCache.get(SKINS.default.rModelUrl) || await tryLoad(SKINS.default.rModelUrl);
+        if (rG) gltfCache.set(SKINS.default.rModelUrl, rG);
+      }
+      if (seq !== skinLoadSeq) return;
+      teemoRTemplate = rG || teemoRTemplate;
+    };
+
+    applySkin3DHook(state.equippedSkin);
 
     syncMobs3DHook = async (list, seq = spawnSeq) => {
       latestSeq = seq; const ids = new Set(list.map((m) => m.id));
@@ -804,6 +946,7 @@
     document.getElementById("sk-e")?.addEventListener("click", toggleE);
     document.getElementById("sk-r")?.addEventListener("click", castR);
     document.getElementById("btn-boss-toggle")?.addEventListener("click", toggleBossChallenge);
+    document.getElementById("btn-skin-happy_elf")?.addEventListener("click", () => handleSkinButtonClick("happy_elf"));
     window.addEventListener("keydown", (e) => {
       const k = e.key.toLowerCase();
       if (k === "q") castQ(); else if (k === "w") castW(); else if (k === "e") toggleE(); else if (k === "r") castR();
