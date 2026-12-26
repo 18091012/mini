@@ -23,7 +23,7 @@
       imageUrl: `${SKIN_IMG_BASE}행복한_엘프_티모.png`,
       modelUrl: `${MODEL_BASE}행복한_엘프_티모.glb`,
       rModelUrl: `${MODEL_BASE}행복한_엘프_티모R.glb`,
-      price: 100000,
+      price: 1000000,
       unlockWave: 11,
       bonusAd: 100
     }
