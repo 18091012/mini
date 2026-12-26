@@ -387,6 +387,84 @@
 
     .card-up-btn:disabled, .skill-lv-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
+    /* 아이템 6칸 슬롯 & 상점 */
+    .inv-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+    }
+    .inv-slot {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      border: 1px solid #3f3f4a;
+      background: #121216;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+      padding: 0;
+    }
+    .inv-slot.filled { border-color: var(--gold); background: #1d1d26; }
+    .inv-slot img { width: 100%; height: 100%; object-fit: cover; }
+    .inv-slot-fallback { font-size: 9px; font-weight: 900; color: #94a3b8; text-align: center; line-height: 1.1; padding: 2px; }
+
+    .item-section-title {
+      font-size: 11px;
+      font-weight: 900;
+      color: #a1a1aa;
+      margin-top: 2px;
+    }
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px;
+      display: flex;
+      gap: 9px;
+      align-items: center;
+      min-width: 0;
+      transition: opacity 0.15s ease;
+    }
+    .item-card.locked { opacity: 0.55; }
+    .item-card.owned { border-color: #38bdf8; }
+    .item-thumb {
+      width: 46px;
+      height: 46px;
+      border-radius: 9px;
+      border: 1px solid #3f3f4a;
+      background: #121216;
+      object-fit: cover;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 900;
+      color: #cbd5e1;
+      overflow: hidden;
+    }
+    .item-info { flex: 1 1 auto; min-width: 0; }
+    .item-title { font-size: 12px; font-weight: 900; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .item-sub { font-size: 10.5px; color: #a1a1aa; margin-top: 2px; line-height: 1.3; }
+    .item-eff { font-size: 11px; font-weight: 800; color: var(--stat-green); margin-top: 2px; line-height: 1.25; }
+    .item-btn {
+      background: #1f3350;
+      color: var(--gold);
+      border: 1px solid #38557d;
+      border-radius: 9px;
+      padding: 7px 9px;
+      font-size: 10.5px;
+      font-weight: 900;
+      cursor: pointer;
+      flex-shrink: 0;
+      white-space: nowrap;
+      min-width: 82px;
+    }
+    .item-btn.sell { background: #27272f; color: #e4e4e7; border-color: #52525b; }
+    .item-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
     /* 스킨 카드 */
     .skin-card {
       background: var(--card);
@@ -399,17 +477,9 @@
       min-width: 0;
       transition: opacity 0.15s ease, border-color 0.15s ease;
     }
-    .skin-card.locked {
-      opacity: 0.52;
-      border-color: #26262d;
-    }
-    .skin-card.locked .skin-thumb {
-      filter: grayscale(0.75) brightness(0.7);
-    }
-    .skin-card.equipped {
-      border-color: var(--gold);
-      box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.45);
-    }
+    .skin-card.locked { opacity: 0.52; border-color: #26262d; }
+    .skin-card.locked .skin-thumb { filter: grayscale(0.75) brightness(0.7); }
+    .skin-card.equipped { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.45); }
     .skin-thumb {
       width: 64px;
       height: 64px;
@@ -420,12 +490,7 @@
       flex-shrink: 0;
     }
     .skin-info { flex: 1 1 auto; min-width: 0; }
-    .skin-header {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
+    .skin-header { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .skin-title { font-size: 13px; font-weight: 900; }
     .skin-badge {
       font-size: 10px;
@@ -436,23 +501,9 @@
       color: #cbd5e1;
       background: #121216;
     }
-    .skin-badge.equipped {
-      color: #fde047;
-      border-color: rgba(251, 191, 36, 0.6);
-      background: rgba(120, 53, 15, 0.35);
-    }
-    .skin-meta {
-      font-size: 11px;
-      color: #a1a1aa;
-      margin-top: 3px;
-      line-height: 1.35;
-    }
-    .skin-effect {
-      font-size: 12px;
-      font-weight: 900;
-      color: var(--stat-green);
-      margin-top: 2px;
-    }
+    .skin-badge.equipped { color: #fde047; border-color: rgba(251, 191, 36, 0.6); background: rgba(120, 53, 15, 0.35); }
+    .skin-meta { font-size: 11px; color: #a1a1aa; margin-top: 3px; line-height: 1.35; }
+    .skin-effect { font-size: 12px; font-weight: 900; color: var(--stat-green); margin-top: 2px; }
     .skin-action-btn {
       background: #1f3350;
       color: var(--gold);
@@ -466,11 +517,7 @@
       white-space: nowrap;
       min-width: 84px;
     }
-    .skin-action-btn.equipped {
-      background: #27272f;
-      color: #e4e4e7;
-      border-color: #52525b;
-    }
+    .skin-action-btn.equipped { background: #27272f; color: #e4e4e7; border-color: #52525b; }
     .skin-action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     @media (max-width: 480px) {
@@ -598,17 +645,19 @@
           </div>
         </div>
 
-        <div class="tab-pane" id="pane-item"><div class="text-center text-zinc-500 py-8 text-xs font-bold border border-dashed border-zinc-800 rounded-xl">추후 업데이트</div></div>
+        <div class="tab-pane" id="pane-item">
+          <div class="item-section-title">장착 슬롯 (6칸 · 클릭 시 판매 70%)</div>
+          <div class="inv-grid" id="item-slots"></div>
+          <div class="item-section-title">코어 아이템 (하위템 보유 시 자동 차감)</div>
+          <div class="flex flex-col gap-2" id="core-item-list"></div>
+          <div class="item-section-title">하위템 (조합 재료)</div>
+          <div class="flex flex-col gap-2" id="comp-item-list"></div>
+        </div>
 
         <div class="tab-pane" id="pane-skin">
           <div class="flex flex-col gap-2">
             <div class="skin-card" id="skin-card-happy_elf">
-              <img
-                class="skin-thumb"
-                src="/games/assets/skins/행복한_엘프_티모.png"
-                alt="행복한 엘프 티모"
-                onerror="this.style.display='none'"
-              />
+              <img class="skin-thumb" src="/games/assets/skins/행복한_엘프_티모.png" alt="행복한 엘프 티모" onerror="this.style.display='none'" />
               <div class="skin-info">
                 <div class="skin-header">
                   <span class="skin-title">행복한 엘프 티모</span>
@@ -621,12 +670,7 @@
             </div>
 
             <div class="skin-card" id="skin-card-recon_squad">
-              <img
-                class="skin-thumb"
-                src="/games/assets/skins/정찰부대_티모.png"
-                alt="정찰부대 티모"
-                onerror="this.style.display='none'"
-              />
+              <img class="skin-thumb" src="/games/assets/skins/정찰부대_티모.png" alt="정찰부대 티모" onerror="this.style.display='none'" />
               <div class="skin-info">
                 <div class="skin-header">
                   <span class="skin-title">정찰부대 티모</span>
