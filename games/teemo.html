@@ -45,6 +45,25 @@
       overflow-x: hidden;
     }
 
+    .sub-status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .sub-status-metrics {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      min-width: 0;
+    }
+    .sub-status-metrics::-webkit-scrollbar { display: none; }
+
     .arena {
       position: relative;
       width: 100%;
@@ -109,7 +128,9 @@
     .mp-bar-wrap {
       position: absolute;
       left: 12px;
-      width: 256px;
+      right: 12px;
+      width: auto;
+      max-width: 320px;
       bottom: 74px;
       z-index: 4;
       pointer-events: none;
@@ -265,6 +286,8 @@
       gap: 8px;
       align-items: center;
       height: 100%;
+      min-width: 0;
+      overflow: hidden;
     }
 
     .stat-icon {
@@ -291,7 +314,7 @@
       flex-shrink: 0;
     }
 
-    .card-info, .skill-info { flex: 1; min-width: 0; }
+    .card-info, .skill-info { flex: 1 1 auto; min-width: 0; }
     .card-title, .skill-title {
       font-size: 12px;
       font-weight: 900;
@@ -302,7 +325,7 @@
       white-space: nowrap;
     }
 
-    .lv-tag, .skill-lv-tag { color: var(--blue); font-size: 10.5px; font-weight: 800; }
+    .lv-tag, .skill-lv-tag { color: var(--blue); font-size: 10.5px; font-weight: 800; flex-shrink: 0; }
 
     .card-desc, .skill-desc {
       font-size: 13px;
@@ -324,11 +347,20 @@
       font-size: 11px;
       font-weight: 900;
       cursor: pointer;
-      min-width: 62px;
+      min-width: 66px;
       flex-shrink: 0;
+      white-space: nowrap;
     }
 
     .card-up-btn:disabled, .skill-lv-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    @media (max-width: 480px) {
+      .arena { height: 300px; }
+      .mp-bar-wrap { bottom: 68px; max-width: none; }
+      .skills { gap: 6px; right: 12px; }
+      .skill-btn { flex: 1 1 0; width: auto; max-width: 72px; height: 52px; }
+      .upg-grid, .skill-list { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body data-page="teemo">
@@ -362,14 +394,14 @@
         </div>
       </div>
 
-      <div class="max-w-xl mx-auto px-3 pb-2 flex items-center justify-between gap-2 text-xs">
-        <div class="flex items-center gap-3 text-zinc-400">
-          <span>웨이브 <strong id="ui-wave" class="text-sky-400">웨이브1-1</strong></span>
+      <div class="max-w-xl mx-auto px-3 pb-2 sub-status-bar">
+        <div class="sub-status-metrics text-zinc-400">
+          <span>웨이브 <strong id="ui-wave" class="text-sky-400">1-1</strong></span>
           <span>골드 <strong id="ui-gold" class="text-amber-400">0</strong></span>
           <span>DPS <strong id="ui-dps" class="text-emerald-400">0</strong></span>
           <span>처치 <strong id="ui-cs" class="text-purple-400">0</strong></span>
         </div>
-        <span class="text-[11px] text-zinc-500 font-bold">자동저장 · 5분 랭킹동기화</span>
+        <span class="hidden sm:inline text-[11px] text-zinc-500 font-bold shrink-0">자동저장 · 5분 랭킹동기화</span>
       </div>
     </header>
 
@@ -382,9 +414,9 @@
         <canvas id="fx-canvas"></canvas>
         <div class="target-bar">
           <div class="target-meta">
-            <span id="ui-mob-name">웨이브1-1</span>
-            <span id="ui-boss-timer" class="text-rose-300"></span>
-            <span id="ui-mob-hp">0 / 0</span>
+            <span id="ui-mob-name" class="truncate">웨이브1-1</span>
+            <span id="ui-boss-timer" class="text-rose-300 shrink-0"></span>
+            <span id="ui-mob-hp" class="shrink-0">0 / 0</span>
           </div>
           <div class="hp-track"><div class="hp-fill" id="ui-hp-fill"></div></div>
         </div>
