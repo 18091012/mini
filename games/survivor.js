@@ -6,6 +6,7 @@
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
 
+  const viewSurvivor = document.getElementById("view-survivor");
   const levelupOverlay = document.getElementById("levelup-overlay");
   const levelupChoicesEl = document.getElementById("levelup-choices");
   const gameoverOverlay = document.getElementById("gameover-overlay");
@@ -48,14 +49,84 @@
   const UPGRADE_MAP = new Map(UPGRADES.map((u) => [u.id, u]));
 
   const keys = new Set();
-  let joystick = null; // { pointerId, originX, originY, curX, curY, vx, vy }
+  let joystick = null;
   let player, enemies, bullets, explosions, gems, popups;
   let spawnCd, elapsed, kills, levelUpChoices, finished, recordedThisRun, started, lastTime, hasEntered;
   let shakeTimer = 0, orbitAngle = 0, aimAngle = 0, enemySeq = 0;
   let burstRemaining = 0, burstGapTimer = 0;
 
+  const joystickOverlay = (() => {
+    if (!viewSurvivor) return null;
+    const base = document.createElement("div");
+    base.id = "survivor-joystick-base";
+    base.style.cssText =
+      "position:fixed;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:9999px;" +
+      "background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.25);" +
+      "pointer-events:none;z-index:25;display:none;";
+    const knob = document.createElement("div");
+    knob.style.cssText =
+      "position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;" +
+      "border-radius:9999px;background:rgba(251,191,36,0.5);border:2px solid rgba(254,240,138,0.9);" +
+      "transform:translate(0px,0px);";
+    base.appendChild(knob);
+    document.body.appendChild(base);
+    return { base, knob };
+  })();
+
+  function setJoystickVisual(active, originX = 0, originY = 0, dx = 0, dy = 0) {
+    if (!joystickOverlay) return;
+    if (!active) {
+      joystickOverlay.base.style.display = "none";
+      return;
+    }
+    joystickOverlay.base.style.display = "block";
+    joystickOverlay.base.style.left = `${originX}px`;
+    joystickOverlay.base.style.top = `${originY}px`;
+    joystickOverlay.knob.style.transform = `translate(${dx}px, ${dy}px)`;
+  }
+
+  function buildSnapshot() {
+    return {
+      hasEntered: Boolean(hasEntered),
+      finished: Boolean(finished),
+      recordedThisRun: Boolean(recordedThisRun),
+      elapsed: Number(elapsed) || 0,
+      kills: Number(kills) || 0,
+      enemySeq: Number(enemySeq) || 0,
+      spawnCd: Number(spawnCd) || 0.35,
+      orbitAngle: Number(orbitAngle) || 0,
+      aimAngle: Number(aimAngle) || 0,
+      burstRemaining: Number(burstRemaining) || 0,
+      burstGapTimer: Number(burstGapTimer) || 0,
+      pendingLevelUpIds: Array.isArray(levelUpChoices) ? levelUpChoices.map((u) => u.id) : [],
+      enemies: Array.isArray(enemies)
+        ? enemies.slice(0, 120).map((e) => ({
+            id: e.id, x: Math.round(e.x), y: Math.round(e.y), r: e.r,
+            hp: Math.round(e.hp * 10) / 10, maxHp: Math.round(e.maxHp * 10) / 10,
+            speed: e.speed, contactDmg: e.contactDmg, isTank: e.isTank, orbitCd: e.orbitCd || 0
+          }))
+        : [],
+      gems: Array.isArray(gems)
+        ? gems.slice(0, 120).map((g) => ({ x: Math.round(g.x), y: Math.round(g.y), val: g.val }))
+        : [],
+      player: player ? { ...player } : null,
+      updatedAt: Date.now()
+    };
+  }
+
   function persistNow() {
     if (!hasEntered) return;
+    try {
+      const uid = hub.getCurrentUser?.()?.id;
+      if (uid && hub.getStorageKey) {
+        const key = hub.getStorageKey("active_bundle", uid);
+        const existing = JSON.parse(localStorage.getItem(key) || "null") || { updatedAt: 0 };
+        const snap = buildSnapshot();
+        existing.updatedAt = snap.updatedAt;
+        existing.survivor = snap;
+        localStorage.setItem(key, JSON.stringify(existing));
+      }
+    } catch (_) {}
     hub.persistActiveBundle?.();
   }
 
@@ -107,6 +178,7 @@
     finished = false;
     recordedThisRun = false;
     joystick = null;
+    setJoystickVisual(false);
     levelupOverlay?.classList.add("hidden");
     gameoverOverlay?.classList.add("hidden");
     hub.closeAllModals?.();
@@ -130,6 +202,8 @@
 
   function renderLevelUpOverlay() {
     if (!levelUpChoices || !levelUpChoices.length || !levelupOverlay || !levelupChoicesEl) return;
+    joystick = null;
+    setJoystickVisual(false);
     levelupChoicesEl.innerHTML = "";
     levelUpChoices.forEach((opt, idx) => {
       const nextLv = (player[opt.lvKey] || 0) + 1;
@@ -438,6 +512,8 @@
 
     if (player.hp <= 0 && !finished) {
       finished = true;
+      joystick = null;
+      setJoystickVisual(false);
       if (gameoverSummaryEl) {
         gameoverSummaryEl.textContent = `생존 ${elapsed.toFixed(1)}초 · 처치 ${kills} · Lv.${player.lv}`;
       }
@@ -520,74 +596,40 @@
       ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y);
     }
     ctx.globalAlpha = 1;
-
-    if (joystick && !finished && !levelUpChoices) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(joystick.originX, joystick.originY, JOY_MAX_RADIUS, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(joystick.curX, joystick.curY, 18, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(251, 191, 36, 0.45)";
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "rgba(254, 240, 138, 0.85)";
-      ctx.stroke();
-      ctx.restore();
-    }
-
     ctx.restore();
-  }
-
-  function toCanvasPos(clientX, clientY) {
-    const r = canvas.getBoundingClientRect();
-    return {
-      x: ((clientX - r.left) / Math.max(1, r.width)) * (canvas.width || 600),
-      y: ((clientY - r.top) / Math.max(1, r.height)) * (canvas.height || 400)
-    };
   }
 
   function updateJoystickFromClient(clientX, clientY) {
     if (!joystick) return;
-    const pos = toCanvasPos(clientX, clientY);
-    const dx = pos.x - joystick.originX;
-    const dy = pos.y - joystick.originY;
+    const dx = clientX - joystick.originClientX;
+    const dy = clientY - joystick.originClientY;
     const dist = Math.hypot(dx, dy);
     if (dist < JOY_DEADZONE) {
-      joystick.curX = joystick.originX;
-      joystick.curY = joystick.originY;
       joystick.vx = 0;
       joystick.vy = 0;
+      setJoystickVisual(true, joystick.originClientX, joystick.originClientY, 0, 0);
       return;
     }
     const clamped = Math.min(JOY_MAX_RADIUS, dist);
     const nx = dx / dist;
     const ny = dy / dist;
-    joystick.curX = joystick.originX + nx * clamped;
-    joystick.curY = joystick.originY + ny * clamped;
     const power = Math.min(1, (dist - JOY_DEADZONE) / (JOY_MAX_RADIUS - JOY_DEADZONE));
     joystick.vx = nx * power;
     joystick.vy = ny * power;
+    setJoystickVisual(true, joystick.originClientX, joystick.originClientY, nx * clamped, ny * clamped);
   }
 
-  canvas.addEventListener("pointerdown", (e) => {
+  (viewSurvivor || canvas).addEventListener("pointerdown", (e) => {
     if (finished || levelUpChoices) return;
-    const pos = toCanvasPos(e.clientX, e.clientY);
+    if (e.target.closest("button, a, input, [role='dialog'], #levelup-overlay, #gameover-overlay")) return;
     joystick = {
       pointerId: e.pointerId,
-      originX: pos.x,
-      originY: pos.y,
-      curX: pos.x,
-      curY: pos.y,
+      originClientX: e.clientX,
+      originClientY: e.clientY,
       vx: 0,
       vy: 0
     };
-    canvas.setPointerCapture?.(e.pointerId);
+    setJoystickVisual(true, e.clientX, e.clientY, 0, 0);
   });
 
   window.addEventListener("pointermove", (e) => {
@@ -598,6 +640,7 @@
   const releaseJoystick = (e) => {
     if (!joystick || (e && e.pointerId !== joystick.pointerId)) return;
     joystick = null;
+    setJoystickVisual(false);
   };
   window.addEventListener("pointerup", releaseJoystick);
   window.addEventListener("pointercancel", releaseJoystick);
@@ -670,6 +713,7 @@
     explosions = [];
     popups = [];
     joystick = null;
+    setJoystickVisual(false);
     spawnCd = Number(saved.spawnCd) || 0.35;
     elapsed = Number(saved.elapsed) || 0;
     kills = Number(saved.kills) || 0;
@@ -678,7 +722,7 @@
     burstRemaining = Number(saved.burstRemaining) || 0;
     burstGapTimer = Number(saved.burstGapTimer) || 0;
     finished = Boolean(saved.finished);
-    hasEntered = Boolean(saved.hasEntered);
+    hasEntered = Boolean(saved.hasEntered) || elapsed > 0 || (Number(player.lv) || 1) > 1 || enemies.length > 0;
     recordedThisRun = Boolean(saved.recordedThisRun);
 
     const pendingIds = Array.isArray(saved.pendingLevelUpIds) ? saved.pendingLevelUpIds : [];
@@ -699,43 +743,19 @@
 
   hub.registerGame?.("survivor", {
     applySavedState,
-    getSnapshot: () => ({
-      hasEntered: Boolean(hasEntered),
-      finished: Boolean(finished),
-      recordedThisRun: Boolean(recordedThisRun),
-      elapsed: Number(elapsed) || 0,
-      kills: Number(kills) || 0,
-      enemySeq: Number(enemySeq) || 0,
-      spawnCd: Number(spawnCd) || 0.35,
-      orbitAngle: Number(orbitAngle) || 0,
-      aimAngle: Number(aimAngle) || 0,
-      burstRemaining: Number(burstRemaining) || 0,
-      burstGapTimer: Number(burstGapTimer) || 0,
-      pendingLevelUpIds: Array.isArray(levelUpChoices) ? levelUpChoices.map((u) => u.id) : [],
-      enemies: Array.isArray(enemies)
-        ? enemies.slice(0, 120).map((e) => ({
-            id: e.id, x: Math.round(e.x), y: Math.round(e.y), r: e.r,
-            hp: Math.round(e.hp * 10) / 10, maxHp: Math.round(e.maxHp * 10) / 10,
-            speed: e.speed, contactDmg: e.contactDmg, isTank: e.isTank, orbitCd: e.orbitCd || 0
-          }))
-        : [],
-      gems: Array.isArray(gems)
-        ? gems.slice(0, 120).map((g) => ({ x: Math.round(g.x), y: Math.round(g.y), val: g.val }))
-        : [],
-      player: player ? { ...player } : null,
-      updatedAt: Date.now()
-    }),
+    getSnapshot: buildSnapshot,
     updateLobbyBadge(saved) {
       const badge = document.getElementById("badge-survivor");
       if (!badge) return;
-      if (!saved?.hasEntered) {
+      const lv = Math.max(1, Number(saved?.player?.lv) || 1);
+      const sec = Math.max(0, Math.round(Number(saved?.elapsed) || 0));
+      const inProgress = Boolean(saved?.hasEntered) || sec > 0 || lv > 1 || (Array.isArray(saved?.enemies) && saved.enemies.length > 0);
+      if (!inProgress) {
         badge.textContent = "새 판";
         badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5";
         return;
       }
-      const lv = Math.max(1, Number(saved.player?.lv) || 1);
-      const sec = Math.max(0, Math.round(Number(saved.elapsed) || 0));
-      badge.textContent = saved.finished ? `최고 ${sec}s` : `진행 중 (Lv.${lv})`;
+      badge.textContent = saved?.finished ? `최고 ${sec}s` : `진행 중 (Lv.${lv})`;
       badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 font-bold mb-1.5";
     },
     renderAll() {
@@ -771,7 +791,7 @@
     },
     getHelpContent: () => ({
       title: "서바이버 규칙",
-      html: "<p>WASD/방향키 또는 화면 아무 곳이나 드래그하는 가상 조이스틱으로 이동하며 자동 사격합니다. 레벨업 시 1/2/3으로 10종 업그레이드(각 4단계)를 선택하세요.</p>"
+      html: "<p>WASD/방향키 또는 화면 어디서든 드래그하는 가상 조이스틱으로 이동하며 자동 사격합니다. 레벨업 시 1/2/3으로 10종 업그레이드(각 4단계)를 선택하세요.</p>"
     })
   });
 })();
