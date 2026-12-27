@@ -10,6 +10,7 @@
   const levelupChoicesEl = document.getElementById("levelup-choices");
   const gameoverOverlay = document.getElementById("gameover-overlay");
   const gameoverSummaryEl = document.getElementById("gameover-summary");
+  const buildSummaryEl = document.getElementById("build-summary");
 
   const MAX_LV = 4;
 
@@ -33,15 +34,15 @@
       lvKey: "dmgLv",
       label: "공격",
       icon: "⚔️",
-      title: "투사체 위력 +8",
-      apply: (p) => { p.dmg += 8; }
+      title: "투사체 위력",
+      apply: (p) => { p.dmg += 10; }
     },
     {
       id: "proj",
       lvKey: "projLv",
       label: "사방",
       icon: "✳️",
-      title: "투사체 수 +1",
+      title: "투사체 수",
       apply: (p) => { p.projectiles += 1; }
     },
     {
@@ -49,7 +50,7 @@
       lvKey: "burstLv",
       label: "연사",
       icon: "🔥",
-      title: "투사체 연사 +1",
+      title: "투사체 연사",
       apply: (p) => { p.burstCount += 1; }
     },
     {
@@ -57,7 +58,7 @@
       lvKey: "rateLv",
       label: "속도",
       icon: "⚡",
-      title: "연사 속도 +0.50/s",
+      title: "연사 속도",
       apply: (p) => { p.fireRate = Number((p.fireRate + 0.5).toFixed(2)); }
     },
     {
@@ -65,7 +66,7 @@
       lvKey: "pierceLv",
       label: "관통",
       icon: "🏹",
-      title: "투사체 관통 +1",
+      title: "투사체 관통",
       apply: (p) => { p.pierce += 1; }
     },
     {
@@ -73,15 +74,15 @@
       lvKey: "splashLv",
       label: "폭발",
       icon: "💥",
-      title: "스플래시 폭발 +1",
+      title: "스플래시 폭발",
       apply: (p) => { p.splashRadius += 18; }
     },
     {
       id: "orbit",
       lvKey: "orbitLv",
-      label: "궤도",
-      icon: "🛡️",
-      title: "궤도 방어막 +1",
+      label: "위성",
+      icon: "🛰️",
+      title: "공격 위성",
       apply: (p) => { p.orbitCount += 1; }
     },
     {
@@ -89,7 +90,7 @@
       lvKey: "magnetLv",
       label: "자석",
       icon: "🧲",
-      title: "자석 범위 +35",
+      title: "자석 범위",
       apply: (p) => { p.magnetRadius += 35; }
     },
     {
@@ -97,7 +98,7 @@
       lvKey: "leechLv",
       label: "흡혈",
       icon: "🩸",
-      title: "흡혈 +0.8%",
+      title: "흡혈",
       apply: (p) => { p.leechRatio = Number((p.leechRatio + 0.008).toFixed(3)); }
     },
     {
@@ -105,7 +106,7 @@
       lvKey: "speedLv",
       label: "이속",
       icon: "👟",
-      title: "이동속도 +30",
+      title: "이동속도",
       apply: (p) => { p.speed += 30; }
     }
   ];
@@ -116,6 +117,19 @@
   let spawnCd, elapsed, kills, levelUpChoices, finished, recordedThisRun, started, lastTime;
   let shakeTimer = 0, orbitAngle = 0, aimAngle = 0;
   let burstRemaining = 0, burstGapTimer = 0;
+
+  function renderBuildGrid() {
+    if (!buildSummaryEl) return;
+    buildSummaryEl.innerHTML = UPGRADES.map((u) => {
+      const lv = Math.min(MAX_LV, player[u.lvKey] || 0);
+      return `
+        <div class="stat-cell">
+          <div class="stat-cell-top"><span>${u.icon}</span><span>${u.label}</span></div>
+          <div class="stat-cell-val">${lv}/${MAX_LV}</div>
+        </div>
+      `;
+    }).join("");
+  }
 
   function resetRun() {
     const w = canvas.width || 600;
@@ -158,14 +172,11 @@
   function syncHud() {
     const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     setT("hud-hp", Math.max(0, Math.ceil(player.hp)));
+    setT("hud-xp", `${player.xp} / ${player.xpNeed}`);
     setT("hud-lv", player.lv);
     setT("hud-kills", kills);
     setT("hud-time", `${elapsed.toFixed(1)}s`);
-    const summary = UPGRADES
-      .map((u) => `${u.icon} ${u.label} ${Math.min(MAX_LV, player[u.lvKey] || 0)}/${MAX_LV}`)
-      .join(" · ");
-    setT("build-summary", summary);
-    setT("xp-summary", `XP ${player.xp} / ${player.xpNeed}`);
+    renderBuildGrid();
   }
 
   function addPopup(x, y, text, color) {
