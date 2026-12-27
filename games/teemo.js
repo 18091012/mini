@@ -437,7 +437,10 @@
     const eOn = state.eEnabled && state.skE > 0;
     spawnDartHook?.(target, eOn ? "E" : "BA", 0.14);
     const dots = [];
-    if (eOn) dots.push({ timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1], source: "E" });
+    if (eOn) {
+      dots.push({ timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1], source: "E" });
+      if (hasItem("liandrys_torment")) dots.push({ timer: 5.0, dmgPerSec: target.maxHp * 0.01, source: "LIANDRY" });
+    }
     queueHit(0.14, target, 1.0, "", false, dots, "BA", true);
   }
 
@@ -611,27 +614,48 @@
     let dotAcc = 0, prev = performance.now(); const fxCanvas = document.getElementById("fx-canvas"), fxCtx = fxCanvas.getContext("2d");
 
     function loop(now) {
-      const rawDt = Math.min(0.05, (now - prev) / 1000); prev = now; const dt = rawDt * speedMul; simTime += dt;
-      if (hitFlash > 0) hitFlash -= rawDt; if (shake > 0) shake -= rawDt;
-      if (wBuffTimer > 0) { wBuffTimer = Math.max(0, wBuffTimer - dt); if (wBuffTimer === 0) syncWBuffHook?.(false); }
-      for (const k of ["q", "w", "r"]) if (cd[k] > 0) cd[k] = Math.max(0, cd[k] - dt);
-      state.mp = Math.min(getMaxMp(), state.mp + getMpRegen() * dt); touchLastActive();
-      if (cycleStep === 3 && mobs.some((m) => m.hp > 0)) { bossTimer -= dt; if (bossTimer <= 0) { cycleStep = 0; spawnWaveGroup(); } }
-      if (state.eEnabled && state.skE > 0 && mobs.some((m) => m.hp > 0)) { const c = E_MP_PER_SEC[state.skE - 1] * dt; if (state.mp >= c) state.mp -= c; else state.eEnabled = false; }
-      for (let i = pendingHits.length - 1; i >= 0; i--) {
-        const h = pendingHits[i]; if (simTime < h.at) continue; pendingHits.splice(i, 1);
-        const mob = mobs.find((m) => m.id === h.mobId && m.hp > 0);
-        if (mob) { applyDamageToMob(mob, h.mult, h.prefix, h.isDot, null, h.allowCrit); if (Array.isArray(h.dotInfo)) h.dotInfo.forEach((d) => upsertMobDot(mob, d)); if (h.chainSource === "BA" && hasItem("statikk_shiv")) { statikkCount += 1; if (statikkCount >= 10) { statikkCount = 0; triggerStatikkChain(mob); } } }
+      let rawDt = 0;
+      try {
+        rawDt = Math.min(0.05, Math.max(0, (now - prev) / 1000));
+        prev = now;
+        const dt = rawDt * speedMul;
+        simTime += dt;
+        if (hitFlash > 0) hitFlash -= rawDt;
+        if (shake > 0) shake -= rawDt;
+        if (wBuffTimer > 0) { wBuffTimer = Math.max(0, wBuffTimer - dt); if (wBuffTimer === 0) syncWBuffHook?.(false); }
+        for (const k of ["q", "w", "r"]) if (cd[k] > 0) cd[k] = Math.max(0, cd[k] - dt);
+        state.mp = Math.min(getMaxMp(), state.mp + getMpRegen() * dt);
+        touchLastActive();
+        if (cycleStep === 3 && mobs.some((m) => m.hp > 0)) { bossTimer -= dt; if (bossTimer <= 0) { cycleStep = 0; spawnWaveGroup(); } }
+        if (state.eEnabled && state.skE > 0 && mobs.some((m) => m.hp > 0)) { const c = E_MP_PER_SEC[state.skE - 1] * dt; if (state.mp >= c) state.mp -= c; else state.eEnabled = false; }
+        for (let i = pendingHits.length - 1; i >= 0; i--) {
+          const h = pendingHits[i]; if (simTime < h.at) continue; pendingHits.splice(i, 1);
+          const mob = mobs.find((m) => m.id === h.mobId && m.hp > 0);
+          if (mob) { applyDamageToMob(mob, h.mult, h.prefix, h.isDot, null, h.allowCrit); if (Array.isArray(h.dotInfo)) h.dotInfo.forEach((d) => upsertMobDot(mob, d)); if (h.chainSource === "BA" && hasItem("statikk_shiv")) { statikkCount += 1; if (statikkCount >= 10) { statikkCount = 0; triggerStatikkChain(mob); } } }
+        }
+        checkWaveClear();
+        dotAcc += dt;
+        if (dotAcc >= 1.0) {
+          dotAcc -= 1.0;
+          for (const m of mobs) {
+            if (m.hp <= 0 || !Array.isArray(m.dots) || !m.dots.length) continue;
+            let sum = 0;
+            for (let i = m.dots.length - 1; i >= 0; i--) { sum += m.dots[i].dmgPerSec; m.dots[i].timer -= 1; if (m.dots[i].timer <= 0) m.dots.splice(i, 1); }
+            if (sum > 0) applyDamageToMob(m, sum / Math.max(1, getAd()), "", true, 1.0, false);
+          }
+          checkWaveClear();
+        }
+        syncPoisonAuraHook?.(mobs);
+        if (mobs.some((m) => m.hp > 0)) { atkCd -= dt; if (atkCd <= 0) { performAutoAttack(); atkCd = 1 / Math.max(0.1, getAs()); } } else teemoPlayAnimHook?.("idle");
+        const dpr = window.devicePixelRatio || 1, rect = fxCanvas.getBoundingClientRect(), w = Math.max(300, rect.width || 600), h = Math.max(200, rect.height || 340);
+        if (fxCanvas.width !== Math.floor(w * dpr) || fxCanvas.height !== Math.floor(h * dpr)) { fxCanvas.width = Math.floor(w * dpr); fxCanvas.height = Math.floor(h * dpr); }
+        fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0); fxCtx.clearRect(0, 0, w, h);
+        for (let i = popups.length - 1; i >= 0; i--) { const p = popups[i], proj = p.mobId && projectMobHeadHook ? projectMobHeadHook(p.mobId) : null; if (proj) p.x = proj.x * w; p.y -= 36 * rawDt; p.life -= rawDt; fxCtx.globalAlpha = Math.max(0, p.life / 0.72); fxCtx.font = p.big ? "900 18px sans-serif" : "900 14px sans-serif"; fxCtx.textAlign = "center"; fxCtx.fillStyle = "#000"; fxCtx.fillText(p.text, p.x + 2, p.y + 2); fxCtx.fillStyle = p.color; fxCtx.fillText(p.text, p.x, p.y); fxCtx.globalAlpha = 1; if (p.life <= 0) popups.splice(i, 1); }
+        renderUI();
+      } catch (err) {
+        console.error("[teemo loop error]", err);
       }
-      checkWaveClear(); dotAcc += dt;
-      if (dotAcc >= 1.0) { dotAcc -= 1.0; for (const m of mobs) { if (m.hp <= 0 || !m.dots.length) continue; let sum = 0; for (let i = m.dots.length - 1; i >= 0; i--) { sum += m.dots[i].dmgPerSec; m.dots[i].timer -= 1; if (m.dots[i].timer <= 0) m.dots[i].splice(i, 1); } if (sum > 0) applyDamageToMob(m, sum / Math.max(1, getAd()), "", true, 1.0, false); } checkWaveClear(); }
-      syncPoisonAuraHook?.(mobs);
-      if (mobs.some((m) => m.hp > 0)) { atkCd -= dt; if (atkCd <= 0) { performAutoAttack(); atkCd = 1 / Math.max(0.1, getAs()); } } else teemoPlayAnimHook?.("idle");
-      const dpr = window.devicePixelRatio || 1, rect = fxCanvas.getBoundingClientRect(), w = Math.max(300, rect.width || 600), h = Math.max(200, rect.height || 340);
-      if (fxCanvas.width !== Math.floor(w * dpr) || fxCanvas.height !== Math.floor(h * dpr)) { fxCanvas.width = Math.floor(w * dpr); fxCanvas.height = Math.floor(h * dpr); }
-      fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0); fxCtx.clearRect(0, 0, w, h);
-      for (let i = popups.length - 1; i >= 0; i--) { const p = popups[i], proj = p.mobId && projectMobHeadHook ? projectMobHeadHook(p.mobId) : null; if (proj) p.x = proj.x * w; p.y -= 36 * rawDt; p.life -= rawDt; fxCtx.globalAlpha = Math.max(0, p.life / 0.72); fxCtx.font = p.big ? "900 18px sans-serif" : "900 14px sans-serif"; fxCtx.textAlign = "center"; fxCtx.fillStyle = "#000"; fxCtx.fillText(p.text, p.x + 2, p.y + 2); fxCtx.fillStyle = p.color; fxCtx.fillText(p.text, p.x, p.y); fxCtx.globalAlpha = 1; if (p.life <= 0) popups.splice(i, 1); }
-      renderUI(); requestAnimationFrame(loop);
+      requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);
 
@@ -766,31 +790,40 @@
 
     let p = performance.now();
     (function rLoop(now) {
-      const dt = Math.min(0.05, (now - p) / 1000) * speedMul; p = now; teemoMixer?.update(dt); if (wBuffGroup.visible) wBuffGroup.rotation.y += dt * 3.5;
-      for (let i = activeDarts.length - 1; i >= 0; i--) { const d = activeDarts[i]; d.t += dt; d.mesh.position.lerpVectors(d.start, d.end, Math.min(1, d.t / d.dur)); if (d.t >= d.dur) { projContainer.remove(d.mesh); activeDarts.splice(i, 1); } }
-      for (let i = activeArcs.length - 1; i >= 0; i--) { const a = activeArcs[i]; a.t += dt; const k = Math.min(1, a.t / a.dur); a.mesh.position.lerpVectors(a.start, a.end, k); a.mesh.position.y += 4 * a.peak * k * (1 - k); a.mesh.rotation.z -= dt * 11; if (k >= 1) { projContainer.remove(a.mesh); activeArcs.splice(i, 1); } }
-      for (let i = activeBolts.length - 1; i >= 0; i--) {
-        const b = activeBolts[i];
-        b.life -= dt;
-        b.flickerAcc += dt;
-        const ratio = Math.max(0, b.life / b.maxLife);
-        const pulse = 0.72 + 0.28 * Math.sin(b.flickerAcc * 48);
-        b.coreMat.opacity = ratio * pulse;
-        b.glowMat.opacity = ratio * 0.55 * pulse;
-        const s = 0.85 + 0.35 * pulse;
-        b.group.scale.set(s, 1, s);
+      try {
+        const dt = Math.min(0.05, Math.max(0, (now - p) / 1000)) * speedMul;
+        p = now;
+        teemoMixer?.update(dt);
+        if (wBuffGroup.visible) wBuffGroup.rotation.y += dt * 3.5;
+        for (let i = activeDarts.length - 1; i >= 0; i--) { const d = activeDarts[i]; d.t += dt; d.mesh.position.lerpVectors(d.start, d.end, Math.min(1, d.t / d.dur)); if (d.t >= d.dur) { projContainer.remove(d.mesh); activeDarts.splice(i, 1); } }
+        for (let i = activeArcs.length - 1; i >= 0; i--) { const a = activeArcs[i]; a.t += dt; const k = Math.min(1, a.t / a.dur); a.mesh.position.lerpVectors(a.start, a.end, k); a.mesh.position.y += 4 * a.peak * k * (1 - k); a.mesh.rotation.z -= dt * 11; if (k >= 1) { projContainer.remove(a.mesh); activeArcs.splice(i, 1); } }
+        for (let i = activeBolts.length - 1; i >= 0; i--) {
+          const b = activeBolts[i];
+          b.life -= dt;
+          b.flickerAcc += dt;
+          const ratio = Math.max(0, b.life / b.maxLife);
+          const pulse = 0.72 + 0.28 * Math.sin(b.flickerAcc * 48);
+          b.coreMat.opacity = ratio * pulse;
+          b.glowMat.opacity = ratio * 0.55 * pulse;
+          const s = 0.85 + 0.35 * pulse;
+          b.group.scale.set(s, 1, s);
 
-        if (b.life <= 0) {
-          projContainer.remove(b.group);
-          b.coreGeo.dispose();
-          b.glowGeo.dispose();
-          b.coreMat.dispose();
-          b.glowMat.dispose();
-          activeBolts.splice(i, 1);
+          if (b.life <= 0) {
+            projContainer.remove(b.group);
+            b.coreGeo.dispose();
+            b.glowGeo.dispose();
+            b.coreMat.dispose();
+            b.glowMat.dispose();
+            activeBolts.splice(i, 1);
+          }
         }
+        for (const [id, e] of mobEntries.entries()) { e.mixer?.update(dt); if (e.liandryRing?.visible) e.liandryRing.rotation.z += dt * 6.0; if (e.poisonRingE?.visible) e.poisonRingE.rotation.z += dt * 4.8; if (e.poisonRingR?.visible) e.poisonRingR.rotation.z -= dt * 2.6; if (e.deathTimer > 0) { e.deathTimer -= dt; e.group.scale.setScalar(Math.max(0.05, e.deathTimer / 0.7)); if (e.deathTimer <= 0) { mobContainer.remove(e.group); mobEntries.delete(id); } } }
+        camera.position.x = 0.2 + (shake > 0 ? (Math.random() - 0.5) * 0.25 : 0);
+        renderer.render(scene, camera);
+      } catch (err) {
+        console.error("[teemo rLoop error]", err);
       }
-      for (const [id, e] of mobEntries.entries()) { e.mixer?.update(dt); if (e.liandryRing?.visible) e.liandryRing.rotation.z += dt * 6.0; if (e.poisonRingE?.visible) e.poisonRingE.rotation.z += dt * 4.8; if (e.poisonRingR?.visible) e.poisonRingR.rotation.z -= dt * 2.6; if (e.deathTimer > 0) { e.deathTimer -= dt; e.group.scale.setScalar(Math.max(0.05, e.deathTimer / 0.7)); if (e.deathTimer <= 0) { mobContainer.remove(e.group); mobEntries.delete(id); } } }
-      camera.position.x = 0.2 + (shake > 0 ? (Math.random() - 0.5) * 0.25 : 0); renderer.render(scene, camera); requestAnimationFrame(rLoop);
+      requestAnimationFrame(rLoop);
     })(p);
   }
 
