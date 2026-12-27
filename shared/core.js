@@ -202,12 +202,21 @@
         { id: "total_cs", label: "처치" }
       ],
       matchFilter: () => true
+    },
+    survivor: {
+      title: "서바이버",
+      filters: [{ id: "all", label: "생존" }],
+      sorts: [
+        { id: "max_time", label: "최장시간" },
+        { id: "avg_time", label: "평균시간" }
+      ],
+      matchFilter: () => true
     }
   };
 
   const BUNDLE_KEYS = [
     "word", "sudoku", "baseball", "nonogram", "crowns", "numberlink",
-    "holdem", "seotda", "roulette", "lotto", "reaction", "simon", "yahtzee", "teemo"
+    "holdem", "seotda", "roulette", "lotto", "reaction", "simon", "yahtzee", "teemo", "survivor"
   ];
   const RECORD_SELECT_COLS = "user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, knockouts, created_at";
 
@@ -231,7 +240,8 @@
       reaction: null,
       simon: null,
       yahtzee: null,
-      teemo: null
+      teemo: null,
+      survivor: null
     },
     selectedStatsGame: PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE,
     activeStatsSubTab: "my",
@@ -817,7 +827,8 @@
       { id: "reaction", label: "반응속도" },
       { id: "simon", label: "사이먼" },
       { id: "yahtzee", label: "야찌" },
-      { id: "teemo", label: "티모키우기" }
+      { id: "teemo", label: "티모키우기" },
+      { id: "survivor", label: "서바이버" }
     ];
 
     tabsWrap.className = "grid grid-cols-3 sm:grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[10px] sm:text-xs font-extrabold";
@@ -1735,6 +1746,62 @@
       return matchesGameRankingFilter(r, gType, hubState.rankFilter);
     });
 
+    if (gType === "survivor") {
+      const uMap = new Map();
+      for (const r of filtered) {
+        const uid = r.user_id || "unknown";
+        if (!uMap.has(uid)) {
+          uMap.set(uid, {
+            userId: uid,
+            name: r.player_name || (uid === hubState.currentUser?.id ? getUserDisplayName(hubState.currentUser) : `플레이어 ${uid.slice(0, 5)}`),
+            played: 0,
+            maxTime: 0,
+            sumTime: 0
+          });
+        }
+        const e = uMap.get(uid);
+        if (r.player_name) e.name = r.player_name;
+        const sec = Math.max(0, Number(r.clear_seconds) || 0);
+        e.played += 1;
+        e.sumTime += sec;
+        if (sec > e.maxTime) e.maxTime = sec;
+      }
+
+      const items = Array.from(uMap.values())
+        .map((it) => ({ ...it, avgTime: it.played > 0 ? Math.round(it.sumTime / it.played) : 0 }))
+        .sort((a, b) => (hubState.rankSort === "avg_time" ? (b.avgTime - a.avgTime || b.maxTime - a.maxTime) : (b.maxTime - a.maxTime || b.avgTime - a.avgTime)));
+
+      if (!items.length) {
+        listEl.innerHTML = '<div class="text-center text-zinc-500 py-6">기록된 랭킹 데이터가 없습니다.</div>';
+        return;
+      }
+      listEl.innerHTML = "";
+      items.forEach((p, idx) => {
+        const isMe = p.userId === hubState.currentUser?.id;
+        const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}위`;
+        const isAvg = hubState.rankSort === "avg_time";
+        const row = document.createElement("div");
+        row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border ${isMe ? "bg-emerald-950/35 border-emerald-600/50" : "bg-zinc-950 border-zinc-800"}`;
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="font-black text-sm w-7 text-center shrink-0">${medal}</span>
+            <div class="min-w-0">
+              <div class="font-extrabold text-white truncate flex items-center gap-1.5">
+                <span>${p.name}</span>
+                ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 font-bold">나</span>' : ""}
+              </div>
+              <div class="text-[11px] text-zinc-400">최장 ${p.maxTime}s · 평균 ${p.avgTime}s</div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-black ${isAvg ? "text-amber-300" : "text-cyan-400"} text-sm">${isAvg ? `${p.avgTime}s` : `${p.maxTime}s`}</div>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+      return;
+    }
+
     if (gType === "teemo") {
       const uMap = new Map();
       for (const r of filtered) {
@@ -2642,7 +2709,8 @@
       { id: "reaction", label: "반응속도" },
       { id: "simon", label: "사이먼" },
       { id: "yahtzee", label: "야찌" },
-      { id: "teemo", label: "티모키우기" }
+      { id: "teemo", label: "티모키우기" },
+      { id: "survivor", label: "서바이버" }
     ];
     wrap.className = "grid grid-cols-3 sm:grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[10px] sm:text-xs font-extrabold";
     wrap.innerHTML = "";
@@ -2696,6 +2764,8 @@
       hubState.rankSort = "best_score";
     } else if (gType === "teemo") {
       hubState.rankSort = "best_wave";
+    } else if (gType === "survivor") {
+      hubState.rankSort = "max_time";
     } else {
       hubState.rankSort = "wins";
     }
@@ -2766,6 +2836,7 @@
     document.getElementById("card-select-simon")?.addEventListener("click", () => { location.href = `${gamePrefix}/simon.html`; });
     document.getElementById("card-select-yahtzee")?.addEventListener("click", () => { location.href = `${gamePrefix}/yahtzee.html`; });
     document.getElementById("card-select-teemo")?.addEventListener("click", () => { location.href = `${gamePrefix}/teemo.html`; });
+    document.getElementById("card-select-survivor")?.addEventListener("click", () => { location.href = `${gamePrefix}/survivor.html`; });
 
     document.getElementById("btn-new-game")?.addEventListener("click", () => {
       const mod = gameModules[PAGE_TYPE];
