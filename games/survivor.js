@@ -33,7 +33,7 @@
     splashLv: 5,
     orbitCount: 4,
     dmg: 140,
-    magnetRadius: 320,
+    magnetLv: 6,
     leechRatio: 0.032
   };
 
@@ -54,10 +54,10 @@
     },
     {
       id: "fire_rate",
-      title: "연사 속도 +0.35/s",
-      desc: "초당 발사 횟수가 단리로 0.35 증가합니다.",
+      title: "연사 속도 +0.50/s",
+      desc: "초당 발사 횟수가 단리로 0.50 증가합니다.",
       isAvailable: (p) => p.fireRate < CAPS.fireRate,
-      apply: (p) => { p.fireRate = Math.min(CAPS.fireRate, Number((p.fireRate + 0.35).toFixed(2))); }
+      apply: (p) => { p.fireRate = Math.min(CAPS.fireRate, Number((p.fireRate + 0.5).toFixed(2))); }
     },
     {
       id: "pierce",
@@ -87,8 +87,11 @@
       id: "magnet",
       title: "자석 코어 +35",
       desc: "경험치 코어 흡입 범위를 단리로 35 늘립니다.",
-      isAvailable: (p) => p.magnetRadius < CAPS.magnetRadius,
-      apply: (p) => { p.magnetRadius = Math.min(CAPS.magnetRadius, p.magnetRadius + 35); }
+      isAvailable: (p) => p.magnetLv < CAPS.magnetLv,
+      apply: (p) => {
+        p.magnetLv = Math.min(CAPS.magnetLv, p.magnetLv + 1);
+        p.magnetRadius += 35;
+      }
     },
     {
       id: "power_flat",
@@ -119,11 +122,11 @@
     player = {
       x: w / 2, y: h / 2, r: 12,
       speed: 225, hp: 120, maxHp: 120,
-      dmg: 30, fireCd: 0, fireRate: 1.8,
+      dmg: 30, fireCd: 0, fireRate: 1.5,
       burstCount: 1, burstInterval: 0.08,
       projectiles: 1, pierce: 1,
       splashLv: 0, splashRadius: 38,
-      orbitCount: 0, magnetRadius: 115, leechRatio: 0,
+      orbitCount: 0, magnetLv: 0, magnetRadius: 115, leechRatio: 0,
       xp: 0, xpNeed: 4, lv: 1,
       invuln: 0, flash: 0, hitAnim: 0
     };
@@ -157,7 +160,7 @@
     setT("hud-time", `${elapsed.toFixed(1)}s`);
     setT(
       "build-summary",
-      `사방 ${player.projectiles}/${CAPS.projectiles} · 연사 ${player.burstCount}/${CAPS.burstCount} · 속도 ${player.fireRate.toFixed(2)} · 관통 ${player.pierce}/${CAPS.pierce} · 폭발 ${player.splashLv}/${CAPS.splashLv}`
+      `공격력 ${player.dmg}/${CAPS.dmg} · 사방 ${player.projectiles}/${CAPS.projectiles} · 연사 ${player.burstCount}/${CAPS.burstCount} · 속도 ${player.fireRate.toFixed(2)}/s · 관통 ${player.pierce}/${CAPS.pierce} · 폭발 ${player.splashLv}/${CAPS.splashLv} · 궤도 ${player.orbitCount}/${CAPS.orbitCount} · 자석 ${player.magnetLv}/${CAPS.magnetLv} · 흡혈 ${(player.leechRatio * 100).toFixed(1)}%/${(CAPS.leechRatio * 100).toFixed(1)}%`
     );
     setT("xp-summary", `XP ${player.xp} / ${player.xpNeed}`);
   }
@@ -556,7 +559,7 @@
     needsForfeit: () => !finished,
     getHelpContent: () => ({
       title: "코어 서바이버 규칙",
-      html: "<p>WASD/방향키 또는 터치로 이동하며 자동 사격합니다. 레벨업 시 1/2/3으로 사방 탄환·연사 횟수·연사 속도·관통·폭발·궤도 방어막을 강화하세요.</p>"
+      html: "<p>WASD/방향키 또는 터치로 이동하며 자동 사격합니다. 레벨업 시 1/2/3으로 사방 탄환·연사 횟수·연사 속도·관통·폭발·궤도 방어막·자석·흡혈을 강화하세요.</p>"
     })
   });
 })();
