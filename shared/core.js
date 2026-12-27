@@ -1029,28 +1029,6 @@
       }
       const avgTime = records.length > 0 ? Math.round(sumTime / records.length) : 0;
 
-      const targetWins = wWins + sWins + bWins + nWins + cWins + nlWins;
-      const totalWins = targetWins + hWins + sdWins;
-      const totalPoints = hPts + sdPts + rlPts + ltPts;
-      const targetPlayed = nonPointGames.length;
-      const targetWinRate = getWinRate(targetWins, targetPlayed);
-
-      setText("stats-modal-title", "전체 게임 전적 및 랭킹");
-      setText("stats-user-label", `${nickname} · 전체 ${totalPlayed}전 ${totalWins}승`);
-
-      const summaryGrid = document.querySelector("#panel-my-stats > div.grid");
-      if (summaryGrid) {
-        summaryGrid.className = "grid grid-cols-3 sm:grid-cols-6 gap-2 text-center mb-4";
-        summaryGrid.innerHTML = `
-          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black text-amber-400">${totalPlayed}전</div><div class="text-[10px] text-zinc-400">총 판수</div></div>
-          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black text-white">${totalWins}승</div><div class="text-[10px] text-zinc-400">승수</div></div>
-          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black ${totalPoints >= 0 ? "text-yellow-300" : "text-rose-400"}">${formatSignedPt(totalPoints)}</div><div class="text-[10px] text-zinc-400">포인트</div></div>
-          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black text-emerald-400">${targetWinRate}%</div><div class="text-[10px] text-zinc-400">승률</div></div>
-          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black text-lime-300">${targetWins}승</div><div class="text-[10px] text-zinc-400">대상승수</div></div>
-          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black text-sky-400">${targetPlayed}전</div><div class="text-[10px] text-zinc-400">대상판수</div></div>
-        `;
-      }
-
       subCards.className = "grid grid-cols-2 gap-2 mb-3 text-xs";
       subCards.innerHTML = `
         <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-center">
@@ -1656,14 +1634,27 @@
       if (m.cs > tmBestCs) tmBestCs = m.cs;
     }
 
+    const targetWins = wWins + sWins + bWins + nWins + cWins + nlWins;
+    const totalWins = targetWins + hWins + sdWins;
+    const totalPoints = hPts + sdPts + rlPts + ltPts;
+    const targetPlayed = nonPointGames.length;
+    const targetWinRate = getWinRate(targetWins, targetPlayed);
+
     setText("stats-modal-title", "전체 게임 전적 및 랭킹");
     setText("stats-user-label", `${nickname} · 전체 ${totalPlayed}전 ${totalWins}승`);
-    setText("st-wins", `${totalWins}승`);
-    setText("st-winrate", `${getWinRate(npWins, nonPointGames.length)}%`);
-    setText("st-metric3-lbl", "총 판수");
-    setText("st-metric3", `${totalPlayed}전`);
-    setText("st-metric4-lbl", "승률대상");
-    setText("st-metric4", `${nonPointGames.length}전`);
+
+    const summaryGrid = document.querySelector("#panel-my-stats > div.grid");
+    if (summaryGrid) {
+      summaryGrid.className = "grid grid-cols-3 sm:grid-cols-6 gap-2 text-center mb-4";
+      summaryGrid.innerHTML = `
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black text-amber-400">${totalPlayed}전</div><div class="text-[10px] text-zinc-400">총 판수</div></div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black text-white">${totalWins}승</div><div class="text-[10px] text-zinc-400">승수</div></div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black ${totalPoints >= 0 ? "text-yellow-300" : "text-rose-400"}">${formatSignedPt(totalPoints)}</div><div class="text-[10px] text-zinc-400">포인트</div></div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black text-emerald-400">${targetWinRate}%</div><div class="text-[10px] text-zinc-400">승률</div></div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black text-lime-300">${targetWins}승</div><div class="text-[10px] text-zinc-400">대상승수</div></div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black text-sky-400">${targetPlayed}전</div><div class="text-[10px] text-zinc-400">대상판수</div></div>
+      `;
+    }
 
     subCards.className = "grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3 text-xs";
     subCards.innerHTML = `
