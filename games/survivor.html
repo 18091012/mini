@@ -33,6 +33,18 @@
       overflow-x: hidden;
     }
 
+    #default-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    #lobby-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
     .arena-wrap {
       position: relative;
       width: 100%;
@@ -278,7 +290,7 @@
       </div>
 
       <div id="panel-my-stats">
-        <div class="grid grid-cols-4 gap-2 text-center mb-4">
+        <div id="default-summary-grid" class="grid grid-cols-4 gap-2 text-center mb-4">
           <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
             <div id="st-wins" class="text-lg font-black text-white">0s</div>
             <div class="text-[11px] text-zinc-400">생존초</div>
