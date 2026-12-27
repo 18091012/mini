@@ -11,6 +11,8 @@
   const gameoverOverlay = document.getElementById("gameover-overlay");
   const gameoverSummaryEl = document.getElementById("gameover-summary");
 
+  const MAX_LV = 4;
+
   const COLORS = {
     player: "#22c55e",
     playerFlash: "#a3e635",
@@ -25,87 +27,86 @@
     explosionStroke: "rgba(253, 186, 116, 0.85)"
   };
 
-  const CAPS = {
-    burstCount: 4,
-    projectiles: 8,
-    fireRate: 5.5,
-    pierce: 4,
-    splashLv: 5,
-    orbitCount: 4,
-    dmg: 140,
-    magnetLv: 6,
-    leechRatio: 0.032
-  };
-
   const UPGRADES = [
     {
-      id: "burst_count",
-      title: "투사체 연사 +1",
-      desc: "같은 쿨타임 안에서 따당- 하고 연속 발사 횟수 +1.",
-      isAvailable: (p) => p.burstCount < CAPS.burstCount,
-      apply: (p) => { p.burstCount = Math.min(CAPS.burstCount, p.burstCount + 1); }
+      id: "dmg",
+      lvKey: "dmgLv",
+      label: "공격",
+      title: "탄환 위력 +8",
+      desc: "기본 공격력이 단리로 8 증가합니다.",
+      apply: (p) => { p.dmg += 8; }
     },
     {
-      id: "multi_way",
+      id: "proj",
+      lvKey: "projLv",
+      label: "사방",
       title: "투사체 수 +1",
       desc: "사방 균등 분배 (2발 180°, 3발 120°, N발 360°/N).",
-      isAvailable: (p) => p.projectiles < CAPS.projectiles,
-      apply: (p) => { p.projectiles = Math.min(CAPS.projectiles, p.projectiles + 1); }
+      apply: (p) => { p.projectiles += 1; }
     },
     {
-      id: "fire_rate",
+      id: "burst",
+      lvKey: "burstLv",
+      label: "연사",
+      title: "투사체 연사 +1",
+      desc: "같은 쿨타임 안에서 따당- 하고 연속 발사 횟수 +1.",
+      apply: (p) => { p.burstCount += 1; }
+    },
+    {
+      id: "rate",
+      lvKey: "rateLv",
+      label: "속도",
       title: "연사 속도 +0.50/s",
       desc: "초당 발사 횟수가 단리로 0.50 증가합니다.",
-      isAvailable: (p) => p.fireRate < CAPS.fireRate,
-      apply: (p) => { p.fireRate = Math.min(CAPS.fireRate, Number((p.fireRate + 0.5).toFixed(2))); }
+      apply: (p) => { p.fireRate = Number((p.fireRate + 0.5).toFixed(2)); }
     },
     {
       id: "pierce",
+      lvKey: "pierceLv",
+      label: "관통",
       title: "투사체 관통 +1",
       desc: "탄환이 적을 뚫고 추가 대상에게 적중합니다.",
-      isAvailable: (p) => p.pierce < CAPS.pierce,
-      apply: (p) => { p.pierce = Math.min(CAPS.pierce, p.pierce + 1); }
+      apply: (p) => { p.pierce += 1; }
     },
     {
       id: "splash",
-      title: "스플래시 폭발 강화",
+      lvKey: "splashLv",
+      label: "폭발",
+      title: "스플래시 폭발 +1",
       desc: "적중 시 범위 폭발 피해와 반경이 증가합니다.",
-      isAvailable: (p) => p.splashLv < CAPS.splashLv,
-      apply: (p) => {
-        p.splashLv = Math.min(CAPS.splashLv, p.splashLv + 1);
-        p.splashRadius += 18;
-      }
+      apply: (p) => { p.splashRadius += 18; }
     },
     {
-      id: "orbit_shield",
+      id: "orbit",
+      lvKey: "orbitLv",
+      label: "궤도",
       title: "궤도 방어막 +1",
       desc: "주변을 공전하는 실드 코어를 추가합니다.",
-      isAvailable: (p) => p.orbitCount < CAPS.orbitCount,
-      apply: (p) => { p.orbitCount = Math.min(CAPS.orbitCount, p.orbitCount + 1); }
+      apply: (p) => { p.orbitCount += 1; }
     },
     {
       id: "magnet",
-      title: "자석 코어 +35",
+      lvKey: "magnetLv",
+      label: "자석",
+      title: "자석 범위 +35",
       desc: "경험치 코어 흡입 범위를 단리로 35 늘립니다.",
-      isAvailable: (p) => p.magnetLv < CAPS.magnetLv,
-      apply: (p) => {
-        p.magnetLv = Math.min(CAPS.magnetLv, p.magnetLv + 1);
-        p.magnetRadius += 35;
-      }
+      apply: (p) => { p.magnetRadius += 35; }
     },
     {
-      id: "power_flat",
-      title: "탄환 위력 +6",
-      desc: "기본 공격력이 단리로 6 증가합니다.",
-      isAvailable: (p) => p.dmg < CAPS.dmg,
-      apply: (p) => { p.dmg = Math.min(CAPS.dmg, p.dmg + 6); }
-    },
-    {
-      id: "leech_lite",
+      id: "leech",
+      lvKey: "leechLv",
+      label: "흡혈",
       title: "미약한 흡혈 +0.8%",
-      desc: "처치 시 최대HP의 0.8% 회복 (상한 3.2%).",
-      isAvailable: (p) => p.leechRatio < CAPS.leechRatio,
-      apply: (p) => { p.leechRatio = Math.min(CAPS.leechRatio, Number((p.leechRatio + 0.008).toFixed(3))); }
+      desc: "처치 시 최대HP의 0.8% 회복 (최대 3.2%).",
+      apply: (p) => { p.leechRatio = Number((p.leechRatio + 0.008).toFixed(3)); }
+    },
+    {
+      id: "speed",
+      lvKey: "speedLv",
+      label: "이속",
+      title: "이동속도 +30",
+      desc: "이동속도가 단리로 30 증가합니다.",
+      apply: (p) => { p.speed += 30; }
     }
   ];
 
@@ -125,8 +126,10 @@
       dmg: 30, fireCd: 0, fireRate: 1.5,
       burstCount: 1, burstInterval: 0.08,
       projectiles: 1, pierce: 1,
-      splashLv: 0, splashRadius: 38,
-      orbitCount: 0, magnetLv: 0, magnetRadius: 115, leechRatio: 0,
+      splashRadius: 38, orbitCount: 0,
+      magnetRadius: 115, leechRatio: 0,
+      dmgLv: 0, projLv: 0, burstLv: 0, rateLv: 0, pierceLv: 0,
+      splashLv: 0, orbitLv: 0, magnetLv: 0, leechLv: 0, speedLv: 0,
       xp: 0, xpNeed: 4, lv: 1,
       invuln: 0, flash: 0, hitAnim: 0
     };
@@ -158,10 +161,10 @@
     setT("hud-lv", player.lv);
     setT("hud-kills", kills);
     setT("hud-time", `${elapsed.toFixed(1)}s`);
-    setT(
-      "build-summary",
-      `공격력 ${player.dmg}/${CAPS.dmg} · 사방 ${player.projectiles}/${CAPS.projectiles} · 연사 ${player.burstCount}/${CAPS.burstCount} · 속도 ${player.fireRate.toFixed(2)}/s · 관통 ${player.pierce}/${CAPS.pierce} · 폭발 ${player.splashLv}/${CAPS.splashLv} · 궤도 ${player.orbitCount}/${CAPS.orbitCount} · 자석 ${player.magnetLv}/${CAPS.magnetLv} · 흡혈 ${(player.leechRatio * 100).toFixed(1)}%/${(CAPS.leechRatio * 100).toFixed(1)}%`
-    );
+    const summary = UPGRADES
+      .map((u) => `${u.label} ${Math.min(MAX_LV, player[u.lvKey] || 0)}/${MAX_LV}`)
+      .join(" · ");
+    setT("build-summary", summary);
     setT("xp-summary", `XP ${player.xp} / ${player.xpNeed}`);
   }
 
@@ -170,7 +173,7 @@
   }
 
   function openLevelUpChoices() {
-    const available = UPGRADES.filter((u) => u.isAvailable(player));
+    const available = UPGRADES.filter((u) => (player[u.lvKey] || 0) < MAX_LV);
     if (!available.length) {
       levelUpChoices = null;
       levelupOverlay?.classList.add("hidden");
@@ -184,10 +187,11 @@
 
     levelupChoicesEl.innerHTML = "";
     levelUpChoices.forEach((opt, idx) => {
+      const nextLv = (player[opt.lvKey] || 0) + 1;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "choice-btn";
-      btn.innerHTML = `<div class="text-xs font-black text-amber-300">[${idx + 1}] ${opt.title}</div><div class="text-[11px] text-zinc-300 mt-0.5">${opt.desc}</div>`;
+      btn.innerHTML = `<div class="text-xs font-black text-amber-300">[${idx + 1}] ${opt.title} <span class="text-sky-300">(${nextLv}/${MAX_LV})</span></div><div class="text-[11px] text-zinc-300 mt-0.5">${opt.desc}</div>`;
       btn.addEventListener("click", () => applyChoice(idx));
       levelupChoicesEl.appendChild(btn);
     });
@@ -196,7 +200,11 @@
 
   function applyChoice(idx) {
     if (!levelUpChoices || !levelUpChoices[idx]) return;
-    levelUpChoices[idx].apply(player);
+    const opt = levelUpChoices[idx];
+    if ((player[opt.lvKey] || 0) < MAX_LV) {
+      player[opt.lvKey] += 1;
+      opt.apply(player);
+    }
     levelUpChoices = null;
     levelupOverlay?.classList.add("hidden");
     syncHud();
@@ -559,7 +567,7 @@
     needsForfeit: () => !finished,
     getHelpContent: () => ({
       title: "코어 서바이버 규칙",
-      html: "<p>WASD/방향키 또는 터치로 이동하며 자동 사격합니다. 레벨업 시 1/2/3으로 사방 탄환·연사 횟수·연사 속도·관통·폭발·궤도 방어막·자석·흡혈을 강화하세요.</p>"
+      html: "<p>WASD/방향키 또는 터치로 이동하며 자동 사격합니다. 레벨업 시 1/2/3으로 10종 업그레이드(각 4단계)를 선택하세요.</p>"
     })
   });
 })();
