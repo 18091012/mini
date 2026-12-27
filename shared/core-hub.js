@@ -329,7 +329,6 @@
   }
 
   function bindCommonEvents() {
-    const statsBridge = window.__HubStats;
     document.getElementById("btn-gate-kakao-login")?.addEventListener("click", startKakaoSignIn);
     document.getElementById("btn-kakao-logout")?.addEventListener("click", signOutKakao);
 
@@ -352,22 +351,23 @@
     document.getElementById("btn-cancel-forfeit")?.addEventListener("click", () => { hubState.pendingAction = null; document.getElementById("modal-forfeit")?.classList.add("hidden"); });
     document.getElementById("btn-confirm-forfeit")?.addEventListener("click", async () => { const act = hubState.pendingAction; hubState.pendingAction = null; document.getElementById("modal-forfeit")?.classList.add("hidden"); if (act) await act(); });
 
-    document.getElementById("btn-help")?.addEventListener("click", () => statsBridge?.openHelpModal());
+    document.getElementById("btn-help")?.addEventListener("click", () => window.__HubStats?.openHelpModal?.());
     document.getElementById("btn-close-help")?.addEventListener("click", closeAllModals);
     document.getElementById("btn-confirm-help")?.addEventListener("click", closeAllModals);
 
-    document.getElementById("btn-stats")?.addEventListener("click", () => statsBridge?.openStatsModal());
+    document.getElementById("btn-stats")?.addEventListener("click", () => window.__HubStats?.openStatsModal?.());
     document.getElementById("btn-close-stats")?.addEventListener("click", closeAllModals);
     document.getElementById("tab-my-stats")?.addEventListener("click", () => {
       hubState.activeStatsSubTab = "my";
-      statsBridge?.syncStatsSubTabButtons();
+      window.__HubStats?.syncStatsSubTabButtons?.();
+      window.__HubStats?.renderMyStatsPanel?.(hubState.selectedStatsGame);
     });
     document.getElementById("tab-ranking")?.addEventListener("click", async () => {
       hubState.activeStatsSubTab = "ranking";
-      statsBridge?.syncStatsSubTabButtons();
-      await statsBridge?.fetchAndDrawRanking(true);
+      window.__HubStats?.syncStatsSubTabButtons?.();
+      await window.__HubStats?.fetchAndDrawRanking?.(true);
     });
-    document.getElementById("btn-refresh-ranking")?.addEventListener("click", () => statsBridge?.fetchAndDrawRanking(true));
+    document.getElementById("btn-refresh-ranking")?.addEventListener("click", () => window.__HubStats?.fetchAndDrawRanking?.(true));
 
     ["modal-forfeit", "modal-result", "modal-help", "modal-stats"].forEach((id) => {
       document.getElementById(id)?.addEventListener("click", (e) => {
