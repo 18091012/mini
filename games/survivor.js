@@ -32,80 +32,80 @@
       id: "dmg",
       lvKey: "dmgLv",
       label: "공격",
-      title: "탄환 위력 +8",
-      desc: "기본 공격력이 단리로 8 증가합니다.",
+      icon: "⚔️",
+      title: "투사체 위력 +8",
       apply: (p) => { p.dmg += 8; }
     },
     {
       id: "proj",
       lvKey: "projLv",
       label: "사방",
+      icon: "✳️",
       title: "투사체 수 +1",
-      desc: "사방 균등 분배 (2발 180°, 3발 120°, N발 360°/N).",
       apply: (p) => { p.projectiles += 1; }
     },
     {
       id: "burst",
       lvKey: "burstLv",
       label: "연사",
+      icon: "🔥",
       title: "투사체 연사 +1",
-      desc: "같은 쿨타임 안에서 따당- 하고 연속 발사 횟수 +1.",
       apply: (p) => { p.burstCount += 1; }
     },
     {
       id: "rate",
       lvKey: "rateLv",
       label: "속도",
+      icon: "⚡",
       title: "연사 속도 +0.50/s",
-      desc: "초당 발사 횟수가 단리로 0.50 증가합니다.",
       apply: (p) => { p.fireRate = Number((p.fireRate + 0.5).toFixed(2)); }
     },
     {
       id: "pierce",
       lvKey: "pierceLv",
       label: "관통",
+      icon: "🏹",
       title: "투사체 관통 +1",
-      desc: "탄환이 적을 뚫고 추가 대상에게 적중합니다.",
       apply: (p) => { p.pierce += 1; }
     },
     {
       id: "splash",
       lvKey: "splashLv",
       label: "폭발",
+      icon: "💥",
       title: "스플래시 폭발 +1",
-      desc: "적중 시 범위 폭발 피해와 반경이 증가합니다.",
       apply: (p) => { p.splashRadius += 18; }
     },
     {
       id: "orbit",
       lvKey: "orbitLv",
       label: "궤도",
+      icon: "🛡️",
       title: "궤도 방어막 +1",
-      desc: "주변을 공전하는 실드 코어를 추가합니다.",
       apply: (p) => { p.orbitCount += 1; }
     },
     {
       id: "magnet",
       lvKey: "magnetLv",
       label: "자석",
+      icon: "🧲",
       title: "자석 범위 +35",
-      desc: "경험치 코어 흡입 범위를 단리로 35 늘립니다.",
       apply: (p) => { p.magnetRadius += 35; }
     },
     {
       id: "leech",
       lvKey: "leechLv",
       label: "흡혈",
-      title: "미약한 흡혈 +0.8%",
-      desc: "처치 시 최대HP의 0.8% 회복 (최대 3.2%).",
+      icon: "🩸",
+      title: "흡혈 +0.8%",
       apply: (p) => { p.leechRatio = Number((p.leechRatio + 0.008).toFixed(3)); }
     },
     {
       id: "speed",
       lvKey: "speedLv",
       label: "이속",
+      icon: "👟",
       title: "이동속도 +30",
-      desc: "이동속도가 단리로 30 증가합니다.",
       apply: (p) => { p.speed += 30; }
     }
   ];
@@ -162,7 +162,7 @@
     setT("hud-kills", kills);
     setT("hud-time", `${elapsed.toFixed(1)}s`);
     const summary = UPGRADES
-      .map((u) => `${u.label} ${Math.min(MAX_LV, player[u.lvKey] || 0)}/${MAX_LV}`)
+      .map((u) => `${u.icon} ${u.label} ${Math.min(MAX_LV, player[u.lvKey] || 0)}/${MAX_LV}`)
       .join(" · ");
     setT("build-summary", summary);
     setT("xp-summary", `XP ${player.xp} / ${player.xpNeed}`);
@@ -190,8 +190,14 @@
       const nextLv = (player[opt.lvKey] || 0) + 1;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "choice-btn";
-      btn.innerHTML = `<div class="text-xs font-black text-amber-300">[${idx + 1}] ${opt.title} <span class="text-sky-300">(${nextLv}/${MAX_LV})</span></div><div class="text-[11px] text-zinc-300 mt-0.5">${opt.desc}</div>`;
+      btn.className = "choice-btn flex items-center gap-3";
+      btn.innerHTML = `
+        <span class="w-9 h-9 rounded-lg bg-zinc-900 border border-zinc-700 flex items-center justify-center text-lg shrink-0">${opt.icon}</span>
+        <div class="flex-1 min-w-0">
+          <div class="text-xs font-black text-amber-300">[${idx + 1}] ${opt.title}</div>
+          <div class="text-[11px] font-bold text-sky-300 mt-0.5">${nextLv}/${MAX_LV}</div>
+        </div>
+      `;
       btn.addEventListener("click", () => applyChoice(idx));
       levelupChoicesEl.appendChild(btn);
     });
