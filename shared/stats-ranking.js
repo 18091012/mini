@@ -449,6 +449,7 @@
       lobbyGrid.style.display = "grid";
       lobbyGrid.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
       lobbyGrid.style.gap = "8px";
+      lobbyGrid.style.marginBottom = "24px";
       if (distWrap) {
         distWrap.classList.add("hidden");
         distWrap.style.display = "none";
@@ -457,6 +458,7 @@
     } else {
       lobbyGrid.classList.add("hidden");
       lobbyGrid.style.display = "none";
+      lobbyGrid.style.marginBottom = "";
       defaultGrid.classList.remove("hidden");
       defaultGrid.style.display = "grid";
       defaultGrid.style.gridTemplateColumns = "repeat(4, minmax(0, 1fr))";
