@@ -653,8 +653,82 @@
     projectMobHeadHook = (id) => { const e = mobEntries.get(id); if (!e) return null; e.group.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(e.group); const v = new THREE.Vector3(e.group.position.x, (Number.isFinite(b.max.y) ? b.max.y : 1.3) + 0.25, e.group.position.z).project(camera); return { x: v.x * 0.5 + 0.5, y: -v.y * 0.5 + 0.5 }; };
     syncWBuffHook = (on) => { wBuffGroup.visible = Boolean(on); };
     syncPoisonAuraHook = (list) => { const map = new Map(); for (const m of list) { if (m.hp <= 0 || !m.dots?.length) continue; map.set(m.id, { hasE: m.dots.some((d) => (d.source || "E") === "E"), hasR: m.dots.some((d) => d.source === "R"), hasL: m.dots.some((d) => d.source === "LIANDRY") }); } for (const [id, entry] of mobEntries.entries()) { const s = map.get(id); entry.poisonRingE && (entry.poisonRingE.visible = Boolean(s?.hasE)); entry.poisonRingR && (entry.poisonRingR.visible = Boolean(s?.hasR)); entry.liandryRing && (entry.liandryRing.visible = Boolean(s?.hasL)); } };
-    spawnChainLightning3DHook = (orderedMobs) => { const pts = [new THREE.Vector3(-1.6, 1.05, 0)]; for (const m of orderedMobs) { const e = mobEntries.get(m.id); pts.push(e ? e.group.position.clone().add(new THREE.Vector3(0, 0.85, 0)) : new THREE.Vector3(2.0, 0.85, 0)); } for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], segs = []; for (let s = 0; s <= 5; s++) { const v = a.clone().lerp(b, s / 5); if (s > 0 && s < 5) { v.x += (Math.random() - 0.5) * 0.25; v.y += (Math.random() - 0.5) * 0.35; v.z += (Math.random() - 0.5) * 0.25; } segs.push(v); } const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(segs), new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.95 })); projContainer.add(line); activeBolts.push({ line, life: 0.22 }); } };
+    spawnChainLightning3DHook = (orderedMobs) => {
+      const BOLT_LIFE = 0.55;
+      const pts = [new THREE.Vector3(-1.6, 1.05, 0)];
+      for (const m of orderedMobs) {
+        const e = mobEntries.get(m.id);
+        pts.push(e ? e.group.position.clone().add(new THREE.Vector3(0, 0.85, 0)) : new THREE.Vector3(2.0, 0.85, 0));
+      }
 
+      const up = new THREE.Vector3(0, 1, 0);
+      const coreGeo = new THREE.CylinderGeometry(0.055, 0.055, 1, 8, 1, true);
+      const glowGeo = new THREE.CylinderGeometry(0.14, 0.14, 1, 10, 1, true);
+
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const segCount = 5;
+        const nodes = [];
+        for (let s = 0; s <= segCount; s++) {
+          const v = a.clone().lerp(b, s / segCount);
+          if (s > 0 && s < segCount) {
+            v.x += (Math.random() - 0.5) * 0.28;
+            v.y += (Math.random() - 0.5) * 0.38;
+            v.z += (Math.random() - 0.5) * 0.28;
+          }
+          nodes.push(v);
+        }
+
+        const segGroup = new THREE.Group();
+        const coreMat = new THREE.MeshBasicMaterial({
+          color: 0xe0f2fe,
+          transparent: true,
+          opacity: 0.98,
+          depthWrite: false
+        });
+        const glowMat = new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.52,
+          depthWrite: false
+        });
+
+        for (let s = 0; s < nodes.length - 1; s++) {
+          const p0 = nodes[s], p1 = nodes[s + 1];
+          const dirVec = p1.clone().sub(p0);
+          const len = dirVec.length();
+          if (len < 0.001) continue;
+
+          const mid = p0.clone().add(p1).multiplyScalar(0.5);
+          const quat = new THREE.Quaternion().setFromUnitVectors(up, dirVec.normalize());
+
+          const glowMesh = new THREE.Mesh(glowGeo, glowMat);
+          glowMesh.position.copy(mid);
+          glowMesh.quaternion.copy(quat);
+          glowMesh.scale.set(1, len, 1);
+
+          const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+          coreMesh.position.copy(mid);
+          coreMesh.quaternion.copy(quat);
+          coreMesh.scale.set(1, len, 1);
+
+          segGroup.add(glowMesh, coreMesh);
+        }
+
+        projContainer.add(segGroup);
+        activeBolts.push({
+          group: segGroup,
+          coreMat,
+          glowMat,
+          coreGeo,
+          glowGeo,
+          life: BOLT_LIFE,
+          maxLife: BOLT_LIFE,
+          flickerAcc: 0
+        });
+      }
+    };
+    
     const createDartMesh = (kind) => { const palette = { BA: { body: 0x84cc16, tip: 0xfef08a, fin: 0x4d7c0f, scale: 0.9 }, Q: { body: 0x38bdf8, tip: 0xe0f2fe, fin: 0x0284c7, scale: 1.2 }, E: { body: 0x22c55e, tip: 0xdcfce7, fin: 0x15803d, scale: 1.05 } }, p = palette[kind] || palette.BA, g = new THREE.Group(); const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.62, 10), new THREE.MeshStandardMaterial({ color: p.body, emissive: p.body, emissiveIntensity: 0.35, metalness: 0.3, roughness: 0.3 })); shaft.rotation.z = -Math.PI / 2; shaft.position.x = -0.02; const tip = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.34, 10), new THREE.MeshStandardMaterial({ color: p.tip, emissive: p.tip, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.2 })); tip.rotation.z = -Math.PI / 2; tip.position.x = 0.44; const finMat = new THREE.MeshStandardMaterial({ color: p.fin, emissive: p.fin, emissiveIntensity: 0.2, side: THREE.DoubleSide }), finGeo = new THREE.BoxGeometry(0.24, 0.2, 0.03), finA = new THREE.Mesh(finGeo, finMat); finA.position.x = -0.24; const finB = new THREE.Mesh(finGeo, finMat); finB.rotation.x = Math.PI / 2; finB.position.x = -0.24; const trail = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.72, 8, 1, true), new THREE.MeshBasicMaterial({ color: p.body, transparent: true, opacity: 0.45, side: THREE.DoubleSide })); trail.rotation.z = Math.PI / 2; trail.position.x = -0.7; g.add(shaft, tip, finA, finB, trail); g.scale.setScalar(p.scale); return g; };
     spawnDartHook = (targetMob, kind, dur) => { const start = new THREE.Vector3(-1.6, 1.05, 0), entry = targetMob && mobEntries.get(targetMob.id), end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.75, 0)) : new THREE.Vector3(2.2, 0.75, 0), mesh = createDartMesh(kind); mesh.position.copy(start); mesh.quaternion.copy(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), end.clone().sub(start).normalize())); projContainer.add(mesh); activeDarts.push({ mesh, start, end, t: 0, dur }); };
     throwTeemoRHook = (targetMob, dur) => { const mesh = teemoRTemplate ? skeletonClone(teemoRTemplate.scene) : new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 0), new THREE.MeshStandardMaterial({ color: 0x84cc16 })); if (teemoRTemplate) mesh.scale.setScalar(UNIT_SCALE.teemoR); const entry = targetMob && mobEntries.get(targetMob.id), end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.65, 0)) : new THREE.Vector3(2.2, 0.65, 0), start = new THREE.Vector3(-1.6, 1.05, 0); mesh.position.copy(start); projContainer.add(mesh); activeArcs.push({ mesh, start, end, peak: 2.3, t: 0, dur }); };
@@ -694,7 +768,26 @@
       const dt = Math.min(0.05, (now - p) / 1000) * speedMul; p = now; teemoMixer?.update(dt); if (wBuffGroup.visible) wBuffGroup.rotation.y += dt * 3.5;
       for (let i = activeDarts.length - 1; i >= 0; i--) { const d = activeDarts[i]; d.t += dt; d.mesh.position.lerpVectors(d.start, d.end, Math.min(1, d.t / d.dur)); if (d.t >= d.dur) { projContainer.remove(d.mesh); activeDarts.splice(i, 1); } }
       for (let i = activeArcs.length - 1; i >= 0; i--) { const a = activeArcs[i]; a.t += dt; const k = Math.min(1, a.t / a.dur); a.mesh.position.lerpVectors(a.start, a.end, k); a.mesh.position.y += 4 * a.peak * k * (1 - k); a.mesh.rotation.z -= dt * 11; if (k >= 1) { projContainer.remove(a.mesh); activeArcs.splice(i, 1); } }
-      for (let i = activeBolts.length - 1; i >= 0; i--) { const b = activeBolts[i]; b.life -= dt; b.line.material.opacity = Math.max(0, b.life / 0.22); if (b.life <= 0) { projContainer.remove(b.line); b.line.geometry.dispose(); b.line.material.dispose(); activeBolts.splice(i, 1); } }
+      for (let i = activeBolts.length - 1; i >= 0; i--) {
+        const b = activeBolts[i];
+        b.life -= dt;
+        b.flickerAcc += dt;
+        const ratio = Math.max(0, b.life / b.maxLife);
+        const pulse = 0.72 + 0.28 * Math.sin(b.flickerAcc * 48);
+        b.coreMat.opacity = ratio * pulse;
+        b.glowMat.opacity = ratio * 0.55 * pulse;
+        const s = 0.85 + 0.35 * pulse;
+        b.group.scale.set(s, 1, s);
+
+        if (b.life <= 0) {
+          projContainer.remove(b.group);
+          b.coreGeo.dispose();
+          b.glowGeo.dispose();
+          b.coreMat.dispose();
+          b.glowMat.dispose();
+          activeBolts.splice(i, 1);
+        }
+      }
       for (const [id, e] of mobEntries.entries()) { e.mixer?.update(dt); if (e.liandryRing?.visible) e.liandryRing.rotation.z += dt * 6.0; if (e.poisonRingE?.visible) e.poisonRingE.rotation.z += dt * 4.8; if (e.poisonRingR?.visible) e.poisonRingR.rotation.z -= dt * 2.6; if (e.deathTimer > 0) { e.deathTimer -= dt; e.group.scale.setScalar(Math.max(0.05, e.deathTimer / 0.7)); if (e.deathTimer <= 0) { mobContainer.remove(e.group); mobEntries.delete(id); } } }
       camera.position.x = 0.2 + (shake > 0 ? (Math.random() - 0.5) * 0.25 : 0); renderer.render(scene, camera); requestAnimationFrame(rLoop);
     })(p);
