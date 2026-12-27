@@ -3,12 +3,117 @@
   if (!hub) return;
 
   const UPGRADES = [
-    { id: "atk", name: "공격력 강화", desc: "무기 피해 +25%", apply: (s) => { s.atkLv += 1; } },
-    { id: "fireRate", name: "공격 속도", desc: "쿨타임 -12%", apply: (s) => { s.rateLv += 1; } },
-    { id: "proj", name: "투사체 추가", desc: "동시 발사 수 +1", apply: (s) => { s.projLv += 1; } },
-    { id: "speed", name: "이동 속도", desc: "이동속도 +15%", apply: (s) => { s.speedLv += 1; } },
-    { id: "maxHp", name: "최대 체력", desc: "최대 HP +30 및 회복", apply: (s) => { s.maxHp += 30; s.hp = Math.min(s.maxHp, s.hp + 45); } }
+    {
+      id: "dmg",
+      lvKey: "dmgLv",
+      label: "공격",
+      icon: "⚔️",
+      title: "투사체 위력",
+      apply: (p) => { p.dmg += 10; }
+    },
+    {
+      id: "proj",
+      lvKey: "projLv",
+      label: "사방",
+      icon: "✳️",
+      title: "투사체 수",
+      apply: (p) => { p.projectiles += 1; }
+    },
+    {
+      id: "burst",
+      lvKey: "burstLv",
+      label: "연사",
+      icon: "🔥",
+      title: "투사체 연사",
+      apply: (p) => { p.burstCount += 1; }
+    },
+    {
+      id: "rate",
+      lvKey: "rateLv",
+      label: "속도",
+      icon: "⚡",
+      title: "연사 속도",
+      apply: (p) => { p.fireRate = Number((p.fireRate + 0.5).toFixed(2)); }
+    },
+    {
+      id: "pierce",
+      lvKey: "pierceLv",
+      label: "관통",
+      icon: "🏹",
+      title: "투사체 관통",
+      apply: (p) => { p.pierce += 1; }
+    },
+    {
+      id: "splash",
+      lvKey: "splashLv",
+      label: "폭발",
+      icon: "💥",
+      title: "스플래시 폭발",
+      apply: (p) => { p.splashRadius += 18; }
+    },
+    {
+      id: "orbit",
+      lvKey: "orbitLv",
+      label: "위성",
+      icon: "🛰️",
+      title: "공격 위성",
+      apply: (p) => { p.orbitCount += 1; }
+    },
+    {
+      id: "magnet",
+      lvKey: "magnetLv",
+      label: "자석",
+      icon: "🧲",
+      title: "자석 범위",
+      apply: (p) => { p.magnetRadius += 35; }
+    },
+    {
+      id: "leech",
+      lvKey: "leechLv",
+      label: "흡혈",
+      icon: "🩸",
+      title: "흡혈",
+      apply: (p) => { p.leechRatio = Number((p.leechRatio + 0.008).toFixed(3)); }
+    },
+    {
+      id: "speed",
+      lvKey: "speedLv",
+      label: "이속",
+      icon: "👟",
+      title: "이동속도",
+      apply: (p) => { p.speed += 30; }
+    }
   ];
+
+  function createDefaultPlayer(w = 600, h = 400) {
+    return {
+      x: w * 0.5,
+      y: h * 0.5,
+      r: 13,
+      hp: 120,
+      maxHp: 120,
+      dmg: 18,
+      projectiles: 1,
+      burstCount: 1,
+      fireRate: 1.4,
+      pierce: 1,
+      splashRadius: 0,
+      orbitCount: 0,
+      magnetRadius: 95,
+      leechRatio: 0,
+      speed: 175,
+      dmgLv: 0,
+      projLv: 0,
+      burstLv: 0,
+      rateLv: 0,
+      pierceLv: 0,
+      splashLv: 0,
+      orbitLv: 0,
+      magnetLv: 0,
+      leechLv: 0,
+      speedLv: 0
+    };
+  }
 
   const state = {
     hasEntered: false,
@@ -18,135 +123,129 @@
     level: 1,
     xp: 0,
     xpNeed: 4,
-    hp: 120,
-    maxHp: 120,
-    atkLv: 1,
-    rateLv: 1,
-    projLv: 1,
-    speedLv: 1,
     updatedAt: 0
   };
 
+  let p = createDefaultPlayer();
   let canvas = null;
   let ctx = null;
   let rafId = null;
   let lastTs = 0;
-  let fireCd = 0;
-  let spawnCd = 0;
-  let pendingChoices = [];
+  let bound = false;
   let savedRecordOnce = false;
+  let pendingChoices = [];
 
   const keys = new Set();
   let pointerTarget = null;
-  let player = { x: 300, y: 200, r: 13 };
   let enemies = [];
   let bullets = [];
   let gems = [];
+  let bursts = [];
+  let spawnCd = 0;
+  let fireCd = 0;
+  let burstRemain = 0;
+  let burstGapCd = 0;
+  let orbitAngle = 0;
+  let orbitHitCd = new Map();
 
   const setT = (id, val) => {
     const el = document.getElementById(id);
     if (el) el.textContent = val;
   };
 
-  function resetRunState(keepEntered = true) {
-    state.hasEntered = keepEntered;
+  function resetRun() {
+    const w = canvas?.width || 600;
+    const h = canvas?.height || 400;
+    state.hasEntered = true;
     state.alive = true;
     state.elapsed = 0;
     state.kills = 0;
     state.level = 1;
     state.xp = 0;
     state.xpNeed = 4;
-    state.maxHp = 120;
-    state.hp = 120;
-    state.atkLv = 1;
-    state.rateLv = 1;
-    state.projLv = 1;
-    state.speedLv = 1;
     state.updatedAt = Date.now();
-    fireCd = 0;
-    spawnCd = 0;
-    pendingChoices = [];
-    savedRecordOnce = false;
-    pointerTarget = null;
-    player = { x: 300, y: 200, r: 13 };
+    p = createDefaultPlayer(w, h);
     enemies = [];
     bullets = [];
     gems = [];
+    bursts = [];
+    spawnCd = 0;
+    fireCd = 0;
+    burstRemain = 0;
+    burstGapCd = 0;
+    orbitAngle = 0;
+    orbitHitCd = new Map();
+    pendingChoices = [];
+    savedRecordOnce = false;
+    pointerTarget = null;
     document.getElementById("levelup-overlay")?.classList.add("hidden");
     document.getElementById("gameover-overlay")?.classList.add("hidden");
   }
 
-  function renderHudAndSummary() {
+  function renderHud() {
     if (hub.pageType !== "survivor") return;
-    setT("hud-hp", `${Math.max(0, Math.ceil(state.hp))}`);
+    setT("hud-hp", `${Math.max(0, Math.ceil(p.hp))}`);
     setT("hud-xp", `${state.xp} / ${state.xpNeed}`);
     setT("hud-lv", `${state.level}`);
     setT("hud-kills", `${state.kills}`);
     setT("hud-time", `${state.elapsed.toFixed(1)}s`);
 
-    const summaryEl = document.getElementById("build-summary");
-    if (!summaryEl) return;
-    const cells = [
-      ["Lv", `Lv.${state.level}`],
-      ["HP", `${Math.ceil(state.hp)}/${state.maxHp}`],
-      ["공격", `Lv.${state.atkLv}`],
-      ["속도", `Lv.${state.rateLv}`],
-      ["투사체", `${state.projLv}발`],
-      ["이속", `Lv.${state.speedLv}`],
-      ["처치", `${state.kills}`],
-      ["경험치", `${state.xp}/${state.xpNeed}`],
-      ["생존", `${state.elapsed.toFixed(0)}s`],
-      ["상태", state.alive ? "생존중" : "종료"]
-    ];
-    summaryEl.innerHTML = cells.map(([lbl, val]) => `
-      <div class="stat-cell">
-        <div class="stat-cell-top">${lbl}</div>
-        <div class="stat-cell-val">${val}</div>
-      </div>
-    `).join("");
+    const summary = document.getElementById("build-summary");
+    if (!summary) return;
+    summary.innerHTML = UPGRADES.map((u) => {
+      const lv = Number(p[u.lvKey] || 0);
+      return `
+        <div class="stat-cell">
+          <div class="stat-cell-top"><span>${u.icon}</span><span>${u.label}</span></div>
+          <div class="stat-cell-val">Lv.${lv}</div>
+        </div>
+      `;
+    }).join("");
   }
 
-  function openLevelUpChoices() {
+  function openLevelUp() {
     const overlay = document.getElementById("levelup-overlay");
-    const wrap = document.getElementById("levelup-choices");
-    if (!overlay || !wrap) return;
-
+    const box = document.getElementById("levelup-choices");
+    if (!overlay || !box) return;
     const pool = [...UPGRADES].sort(() => Math.random() - 0.5).slice(0, 3);
     pendingChoices = pool;
-    wrap.innerHTML = pool.map((u, idx) => `
-      <button type="button" class="choice-btn" data-pick="${idx}">
-        <div class="text-sm font-black text-amber-300">${idx + 1}. ${u.name}</div>
-        <div class="text-xs text-zinc-300 mt-0.5">${u.desc}</div>
-      </button>
-    `).join("");
-    wrap.querySelectorAll(".choice-btn").forEach((btn) => {
-      btn.addEventListener("click", () => pickUpgrade(Number(btn.dataset.pick)));
+    box.innerHTML = pool.map((u, idx) => {
+      const curLv = Number(p[u.lvKey] || 0);
+      return `
+        <button type="button" class="choice-btn" data-pick="${idx}">
+          <div class="text-sm font-black text-amber-300">${idx + 1}. ${u.icon} ${u.title} <span class="text-xs text-zinc-400">(Lv.${curLv} → Lv.${curLv + 1})</span></div>
+          <div class="text-xs text-zinc-300 mt-0.5">${u.label} 강화</div>
+        </button>
+      `;
+    }).join("");
+    box.querySelectorAll(".choice-btn").forEach((btn) => {
+      btn.addEventListener("click", () => applyChoice(Number(btn.dataset.pick)));
     });
     overlay.classList.remove("hidden");
   }
 
-  function pickUpgrade(idx) {
-    const chosen = pendingChoices[idx];
-    if (!chosen) return;
-    chosen.apply(state);
+  function applyChoice(idx) {
+    const u = pendingChoices[idx];
+    if (!u) return;
+    u.apply(p);
+    p[u.lvKey] = Number(p[u.lvKey] || 0) + 1;
     pendingChoices = [];
     document.getElementById("levelup-overlay")?.classList.add("hidden");
-    renderHudAndSummary();
-    hub.persistActiveBundle();
+    renderHud();
+    hub.persistActiveBundle?.();
   }
 
-  async function finishRun() {
+  async function endRun() {
     if (!state.alive && savedRecordOnce) return;
     state.alive = false;
     state.updatedAt = Date.now();
-    renderHudAndSummary();
-    hub.persistActiveBundle();
+    renderHud();
+    hub.persistActiveBundle?.();
 
     const sec = Math.max(1, Math.round(state.elapsed));
-    const overlay = document.getElementById("gameover-overlay");
-    const summary = document.getElementById("gameover-summary");
-    if (summary) summary.textContent = `생존 ${sec}s · 처치 ${state.kills} · Lv.${state.level}`;
-    overlay?.classList.remove("hidden");
+    const sumEl = document.getElementById("gameover-summary");
+    if (sumEl) sumEl.textContent = `생존 ${sec}s · 처치 ${state.kills} · Lv.${state.level}`;
+    document.getElementById("gameover-overlay")?.classList.remove("hidden");
 
     if (!savedRecordOnce) {
       savedRecordOnce = true;
@@ -161,42 +260,101 @@
     }
   }
 
+  function damageEnemy(idx, dmg) {
+    const e = enemies[idx];
+    if (!e) return;
+    e.hp -= dmg;
+    if (p.leechRatio > 0 && p.hp > 0) {
+      p.hp = Math.min(p.maxHp, p.hp + dmg * p.leechRatio);
+    }
+    if (e.hp <= 0) {
+      gems.push({ x: e.x, y: e.y });
+      enemies.splice(idx, 1);
+      state.kills += 1;
+    }
+  }
+
+  function triggerSplash(x, y, dmg) {
+    if (p.splashRadius <= 0) return;
+    bursts.push({ x, y, r: p.splashRadius, life: 0.22, maxLife: 0.22 });
+    const splashDmg = dmg * 0.5;
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      if (Math.hypot(e.x - x, e.y - y) <= p.splashRadius + e.r) {
+        damageEnemy(i, splashDmg);
+      }
+    }
+  }
+
   function spawnEnemy() {
     const w = canvas?.width || 600;
     const h = canvas?.height || 400;
-    const edge = Math.floor(Math.random() * 4);
-    let x = 0;
-    let y = 0;
-    if (edge === 0) { x = Math.random() * w; y = -12; }
-    else if (edge === 1) { x = w + 12; y = Math.random() * h; }
-    else if (edge === 2) { x = Math.random() * w; y = h + 12; }
-    else { x = -12; y = Math.random() * h; }
-
-    const hpScale = 1 + state.elapsed * 0.04;
+    const side = Math.floor(Math.random() * 4);
+    const x = side === 1 ? w + 12 : side === 3 ? -12 : Math.random() * w;
+    const y = side === 2 ? h + 12 : side === 0 ? -12 : Math.random() * h;
+    const scale = 1 + state.elapsed * 0.04;
     enemies.push({
+      id: `${Date.now()}-${Math.random()}`,
       x,
       y,
       r: 11,
-      hp: 26 * hpScale,
+      hp: 26 * scale,
       spd: 56 + Math.min(60, state.elapsed * 0.7),
       dmg: 10 + Math.floor(state.elapsed / 25) * 3
     });
   }
 
-  function fireWeapons() {
+  function fireVolley() {
     if (!enemies.length) return;
-    const sorted = [...enemies].sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y));
-    const dmg = 18 * (1 + (state.atkLv - 1) * 0.25);
-    const count = Math.min(state.projLv, sorted.length);
+    const nearest = [...enemies].sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    const baseAngle = nearest ? Math.atan2(nearest.y - p.y, nearest.x - p.x) : 0;
+    const count = Math.max(1, p.projectiles);
+    const spread = count === 1 ? 0 : Math.min(Math.PI * 2, count >= 4 ? Math.PI * 2 : 0.65);
+
     for (let i = 0; i < count; i++) {
-      const target = sorted[i];
-      const ang = Math.atan2(target.y - player.y, target.x - player.x);
-      bullets.push({ x: player.x, y: player.y, vx: Math.cos(ang) * 340, vy: Math.sin(ang) * 340, dmg, life: 1.2 });
+      const ang = count === 1
+        ? baseAngle
+        : (count >= 4
+          ? baseAngle + (Math.PI * 2 * i) / count
+          : baseAngle - spread * 0.5 + (spread * i) / (count - 1));
+      bullets.push({
+        x: p.x,
+        y: p.y,
+        vx: Math.cos(ang) * 340,
+        vy: Math.sin(ang) * 340,
+        dmg: p.dmg,
+        pierceLeft: Math.max(1, p.pierce),
+        hitIds: new Set(),
+        life: 1.25
+      });
     }
   }
 
-  function stepFrame(dt) {
+  function drawGrid() {
+    if (!canvas || !ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#0b101b";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = "rgba(148,163,184,0.08)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= canvas.width; x += 40) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, canvas.height);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= canvas.height; y += 40) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(canvas.width, y);
+      ctx.stroke();
+    }
+  }
+
+  function step(dt) {
     if (!canvas || !ctx || hub.pageType !== "survivor") return;
+
     if (state.alive && pendingChoices.length === 0) {
       state.elapsed += dt;
       let dx = 0;
@@ -206,22 +364,21 @@
       if (keys.has("a") || keys.has("arrowleft")) dx -= 1;
       if (keys.has("d") || keys.has("arrowright")) dx += 1;
 
-      const spd = 175 * (1 + (state.speedLv - 1) * 0.15);
-      if (dx !== 0 || dy !== 0) {
+      if (dx || dy) {
         const len = Math.hypot(dx, dy);
-        player.x += (dx / len) * spd * dt;
-        player.y += (dy / len) * spd * dt;
+        p.x += (dx / len) * p.speed * dt;
+        p.y += (dy / len) * p.speed * dt;
       } else if (pointerTarget) {
-        const tx = pointerTarget.x - player.x;
-        const ty = pointerTarget.y - player.y;
-        const dist = Math.hypot(tx, ty);
-        if (dist > 6) {
-          player.x += (tx / dist) * spd * dt;
-          player.y += (ty / dist) * spd * dt;
+        const tx = pointerTarget.x - p.x;
+        const ty = pointerTarget.y - p.y;
+        const d = Math.hypot(tx, ty);
+        if (d > 6) {
+          p.x += (tx / d) * p.speed * dt;
+          p.y += (ty / d) * p.speed * dt;
         }
       }
-      player.x = Math.max(16, Math.min(canvas.width - 16, player.x));
-      player.y = Math.max(16, Math.min(canvas.height - 16, player.y));
+      p.x = Math.max(16, Math.min(canvas.width - 16, p.x));
+      p.y = Math.max(16, Math.min(canvas.height - 16, p.y));
 
       spawnCd -= dt;
       if (spawnCd <= 0) {
@@ -229,10 +386,43 @@
         spawnCd = Math.max(0.28, 1.05 - state.elapsed * 0.012);
       }
 
-      fireCd -= dt;
-      if (fireCd <= 0) {
-        fireWeapons();
-        fireCd = Math.max(0.22, 0.72 * (0.88 ** (state.rateLv - 1)));
+      if (burstRemain > 0) {
+        burstGapCd -= dt;
+        if (burstGapCd <= 0) {
+          fireVolley();
+          burstRemain -= 1;
+          burstGapCd = 0.09;
+        }
+      } else {
+        fireCd -= dt;
+        if (fireCd <= 0) {
+          fireVolley();
+          burstRemain = Math.max(0, p.burstCount - 1);
+          burstGapCd = 0.09;
+          fireCd = Math.max(0.18, 1 / Math.max(0.4, p.fireRate));
+        }
+      }
+
+      orbitAngle += dt * 3.2;
+      for (const [eid, t] of orbitHitCd.entries()) {
+        if (t - dt <= 0) orbitHitCd.delete(eid);
+        else orbitHitCd.set(eid, t - dt);
+      }
+      if (p.orbitCount > 0) {
+        const orbitR = 54;
+        for (let i = 0; i < p.orbitCount; i++) {
+          const ang = orbitAngle + (Math.PI * 2 * i) / p.orbitCount;
+          const ox = p.x + Math.cos(ang) * orbitR;
+          const oy = p.y + Math.sin(ang) * orbitR;
+          for (let j = enemies.length - 1; j >= 0; j--) {
+            const e = enemies[j];
+            if (orbitHitCd.has(e.id)) continue;
+            if (Math.hypot(e.x - ox, e.y - oy) <= e.r + 8) {
+              orbitHitCd.set(e.id, 0.35);
+              damageEnemy(j, p.dmg * 0.65);
+            }
+          }
+        }
       }
 
       for (let i = bullets.length - 1; i >= 0; i--) {
@@ -240,32 +430,32 @@
         b.x += b.vx * dt;
         b.y += b.vy * dt;
         b.life -= dt;
-        let hit = false;
         for (let j = enemies.length - 1; j >= 0; j--) {
           const e = enemies[j];
+          if (b.hitIds.has(e.id)) continue;
           if (Math.hypot(e.x - b.x, e.y - b.y) <= e.r + 5) {
-            e.hp -= b.dmg;
-            hit = true;
-            if (e.hp <= 0) {
-              gems.push({ x: e.x, y: e.y });
-              enemies.splice(j, 1);
-              state.kills += 1;
+            b.hitIds.add(e.id);
+            triggerSplash(b.x, b.y, b.dmg);
+            damageEnemy(j, b.dmg);
+            b.pierceLeft -= 1;
+            if (b.pierceLeft <= 0) {
+              b.life = 0;
+              break;
             }
-            break;
           }
         }
-        if (hit || b.life <= 0) bullets.splice(i, 1);
+        if (b.life <= 0) bullets.splice(i, 1);
       }
 
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
-        const ang = Math.atan2(player.y - e.y, player.x - e.x);
+        const ang = Math.atan2(p.y - e.y, p.x - e.x);
         e.x += Math.cos(ang) * e.spd * dt;
         e.y += Math.sin(ang) * e.spd * dt;
-        if (Math.hypot(player.x - e.x, player.y - e.y) <= player.r + e.r) {
-          state.hp -= e.dmg * dt * 2.2;
-          if (state.hp <= 0) {
-            finishRun();
+        if (Math.hypot(p.x - e.x, p.y - e.y) <= p.r + e.r) {
+          p.hp -= e.dmg * dt * 2.2;
+          if (p.hp <= 0) {
+            endRun();
             break;
           }
         }
@@ -273,33 +463,41 @@
 
       for (let i = gems.length - 1; i >= 0; i--) {
         const g = gems[i];
-        const dist = Math.hypot(player.x - g.x, player.y - g.y);
-        if (dist < 85) {
-          g.x += ((player.x - g.x) / Math.max(1, dist)) * 240 * dt;
-          g.y += ((player.y - g.y) / Math.max(1, dist)) * 240 * dt;
+        const d = Math.hypot(p.x - g.x, p.y - g.y);
+        if (d < p.magnetRadius) {
+          g.x += ((p.x - g.x) / Math.max(1, d)) * 260 * dt;
+          g.y += ((p.y - g.y) / Math.max(1, d)) * 260 * dt;
         }
-        if (dist <= player.r + 8) {
+        if (d <= p.r + 8) {
           gems.splice(i, 1);
           state.xp += 1;
           if (state.xp >= state.xpNeed) {
             state.xp -= state.xpNeed;
             state.level += 1;
             state.xpNeed = Math.round(state.xpNeed * 1.35 + 2);
-            openLevelUpChoices();
+            openLevelUp();
           }
         }
       }
-      renderHudAndSummary();
+
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        bursts[i].life -= dt;
+        if (bursts[i].life <= 0) bursts.splice(i, 1);
+      }
+
+      renderHud();
     }
 
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#0b101b";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    drawGrid();
 
-    ctx.strokeStyle = "rgba(148,163,184,0.08)";
-    ctx.lineWidth = 1;
-    for (let x = 0; x < canvas.width; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
-    for (let y = 0; y < canvas.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+    for (const b of bursts) {
+      const alpha = Math.max(0, b.life / b.maxLife) * 0.45;
+      ctx.strokeStyle = `rgba(251,146,60,${alpha})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     ctx.fillStyle = "#38bdf8";
     for (const g of gems) { ctx.beginPath(); ctx.arc(g.x, g.y, 4.5, 0, Math.PI * 2); ctx.fill(); }
@@ -310,9 +508,20 @@
     ctx.fillStyle = "#f43f5e";
     for (const e of enemies) { ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill(); }
 
+    if (p.orbitCount > 0) {
+      const orbitR = 54;
+      ctx.fillStyle = "#a855f7";
+      for (let i = 0; i < p.orbitCount; i++) {
+        const ang = orbitAngle + (Math.PI * 2 * i) / p.orbitCount;
+        ctx.beginPath();
+        ctx.arc(p.x + Math.cos(ang) * orbitR, p.y + Math.sin(ang) * orbitR, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
     ctx.fillStyle = "#34d399";
     ctx.beginPath();
-    ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -322,14 +531,15 @@
     const tick = (now) => {
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
-      stepFrame(dt);
+      step(dt);
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
   }
 
-  function bindEventsOnce() {
-    if (hub.pageType !== "survivor") return;
+  function bindOnce() {
+    if (bound || hub.pageType !== "survivor") return;
+    bound = true;
     canvas = document.getElementById("survivor-canvas");
     ctx = canvas?.getContext("2d") || null;
 
@@ -337,34 +547,26 @@
       const k = e.key.toLowerCase();
       keys.add(k);
       if (pendingChoices.length > 0 && ["1", "2", "3"].includes(k)) {
-        pickUpgrade(Number(k) - 1);
+        applyChoice(Number(k) - 1);
       }
     });
     window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
 
-    const updatePointer = (e) => {
+    const setPointer = (e) => {
       if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
+      const r = canvas.getBoundingClientRect();
       pointerTarget = {
-        x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width,
-        y: ((e.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height
+        x: ((e.clientX - r.left) / Math.max(1, r.width)) * canvas.width,
+        y: ((e.clientY - r.top) / Math.max(1, r.height)) * canvas.height
       };
     };
-    canvas?.addEventListener("pointerdown", (e) => { canvas.setPointerCapture?.(e.pointerId); updatePointer(e); });
-    canvas?.addEventListener("pointermove", (e) => { if (pointerTarget) updatePointer(e); });
+    canvas?.addEventListener("pointerdown", (e) => { canvas.setPointerCapture?.(e.pointerId); setPointer(e); });
+    canvas?.addEventListener("pointermove", (e) => { if (pointerTarget) setPointer(e); });
     canvas?.addEventListener("pointerup", () => { pointerTarget = null; });
     canvas?.addEventListener("pointercancel", () => { pointerTarget = null; });
 
-    document.getElementById("btn-new-game")?.addEventListener("click", () => {
-      resetRunState(true);
-      renderHudAndSummary();
-      hub.persistActiveBundle();
-    });
-    document.getElementById("btn-gameover-retry")?.addEventListener("click", () => {
-      resetRunState(true);
-      renderHudAndSummary();
-      hub.persistActiveBundle();
-    });
+    document.getElementById("btn-new-game")?.addEventListener("click", () => { resetRun(); renderHud(); hub.persistActiveBundle?.(); });
+    document.getElementById("btn-gameover-retry")?.addEventListener("click", () => { resetRun(); renderHud(); hub.persistActiveBundle?.(); });
   }
 
   function applySavedState(saved) {
@@ -377,19 +579,16 @@
       level: Math.max(1, Number(saved.level) || 1),
       xp: Math.max(0, Number(saved.xp) || 0),
       xpNeed: Math.max(4, Number(saved.xpNeed) || 4),
-      hp: Number(saved.hp) || 120,
-      maxHp: Math.max(120, Number(saved.maxHp) || 120),
-      atkLv: Math.max(1, Number(saved.atkLv) || 1),
-      rateLv: Math.max(1, Number(saved.rateLv) || 1),
-      projLv: Math.max(1, Number(saved.projLv) || 1),
-      speedLv: Math.max(1, Number(saved.speedLv) || 1),
-      updatedAt: hub.parseTs(saved.updatedAt) || Date.now()
+      updatedAt: hub.parseTs?.(saved.updatedAt) || Date.now()
     });
+    if (saved.player && typeof saved.player === "object") {
+      p = { ...createDefaultPlayer(), ...saved.player };
+    }
   }
 
   hub.registerGame("survivor", {
     applySavedState,
-    getSnapshot: () => ({ ...state, updatedAt: Date.now() }),
+    getSnapshot: () => ({ ...state, player: { ...p }, updatedAt: Date.now() }),
     updateLobbyBadge(saved) {
       const badge = document.getElementById("badge-survivor");
       if (!badge) return;
@@ -399,19 +598,19 @@
         return;
       }
       const sec = Math.max(0, Math.round(Number(saved.elapsed) || 0));
-      badge.textContent = `최고/진행 ${sec}s`;
+      badge.textContent = `진행 중 (${sec}s)`;
       badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 font-bold mb-1.5";
     },
     renderAll() {
       state.hasEntered = true;
-      bindEventsOnce();
-      renderHudAndSummary();
+      bindOnce();
+      renderHud();
       startLoop();
     },
     needsForfeit: () => state.alive && state.elapsed > 3,
     getHelpContent: () => ({
       title: "서바이버 규칙",
-      html: "<p>WASD/방향키 또는 터치로 이동하며 자동 발사 무기로 적을 처치하세요. 레벨업 시 1·2·3 키 또는 카드로 업그레이드를 선택합니다.</p>"
+      html: "<p>WASD/방향키 또는 터치로 이동하며 자동 발사 무기로 적을 처치하세요. 레벨업 시 1·2·3 키 또는 카드로 10종 업그레이드를 선택합니다.</p>"
     })
   });
 })();
