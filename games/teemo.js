@@ -114,7 +114,7 @@
   const E_MP_PER_SEC = [1, 2, 3, 4, 5], E_DOT_MULT = [0.1, 0.2, 0.3, 0.4, 0.5];
   const R_CD = [35, 30, 25], R_MP = [75, 55, 35];
   const R_MULT = [1.5, 2.5, 3.5];
-  const R_DOT_MULT = [0.1, 0.3, 0.5];
+  const R_DOT_MULT = [0.2, 0.6, 1.0];
   const CYCLE_GROUPS = [
     ["melee", "melee", "melee", "ranged", "ranged", "ranged"],
     ["melee", "melee", "melee", "ranged", "ranged", "ranged"],
@@ -379,7 +379,9 @@
     popups.push({ mobId: mob?.id || null, x: (proj ? proj.x * w : w * 0.65) + (Math.random() - 0.5) * 16, y: (proj ? proj.y * h : h * 0.42) - (big ? 8 : 0), text, color, big, life: 0.72 });
   }
 
-  function queueHit(delaySec, mob, mult, prefix, isDot, dotInfo = null, chainSource = null) { pendingHits.push({ at: simTime + Math.max(0, delaySec), mobId: mob.id, mult, prefix, isDot, dotInfo, chainSource }); }
+  function queueHit(delaySec, mob, mult, prefix, isDot, dotInfo = null, chainSource = null, allowCrit = !isDot) {
+    pendingHits.push({ at: simTime + Math.max(0, delaySec), mobId: mob.id, mult, prefix, isDot, dotInfo, chainSource, allowCrit });
+  }
 
   function upsertMobDot(mob, dotInfo) {
     if (!mob || !dotInfo) return;
@@ -389,9 +391,10 @@
     else mob.dots.push(next);
   }
 
-  function applyDamageToMob(m, mult, prefix = "", isDot = false, forceCritMult = null) {
+  function applyDamageToMob(m, mult, prefix = "", isDot = false, forceCritMult = null, allowCrit = !isDot) {
     if (!m || m.hp <= 0) return;
-    const isCrit = !isDot && Math.random() * 100 < getCritChance(), critMult = forceCritMult ?? getCritDmgMult(m);
+    const canCrit = !isDot && allowCrit;
+    const isCrit = canCrit && Math.random() * 100 < getCritChance(), critMult = forceCritMult ?? getCritDmgMult(m);
     const dmg = Math.max(1, Math.round(getAd() * mult * (isCrit ? critMult : 1)));
     m.hp -= dmg;
     if (!isDot) { hitFlash = 0.1; shake = mult >= 2.5 ? 0.14 : 0.05; }
@@ -421,9 +424,8 @@
     spawnChainLightning3DHook?.(ordered);
     const eOn = state.eEnabled && state.skE > 0;
     for (const m of ordered) {
-      applyDamageToMob(m, 0.5, "⚡", false, 1.0);
+      applyDamageToMob(m, 0.5, "⚡", false, 1.0, false);
       if (eOn) upsertMobDot(m, { source: "E", timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1] });
-      if (hasItem("liandrys_torment")) upsertMobDot(m, { source: "LIANDRY", timer: 5.0, dmgPerSec: m.maxHp * 0.01 });
     }
     checkWaveClear();
   }
@@ -436,8 +438,7 @@
     spawnDartHook?.(target, eOn ? "E" : "BA", 0.14);
     const dots = [];
     if (eOn) dots.push({ timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1], source: "E" });
-    if (hasItem("liandrys_torment") && eOn) dots.push({ timer: 5.0, dmgPerSec: target.maxHp * 0.01, source: "LIANDRY" });
-    queueHit(0.14, target, 1.0, "", false, dots, "BA");
+    queueHit(0.14, target, 1.0, "", false, dots, "BA", true);
   }
 
   function castQ() {
@@ -446,7 +447,7 @@
     if (cd.q > 0 || !target || state.mp < mpCost) return;
     state.mp -= mpCost; cd.q = 7 * getCdMul(); teemoPlayAnimHook?.("spell1"); spawnDartHook?.(target, "Q", 0.13);
     const dots = hasItem("liandrys_torment") ? [{ timer: 5.0, dmgPerSec: target.maxHp * 0.01, source: "LIANDRY" }] : [];
-    queueHit(0.13, target, Q_MULT[state.skQ - 1], "", false, dots, "Q");
+    queueHit(0.13, target, Q_MULT[state.skQ - 1], "", false, dots, "Q", true);
   }
 
   function castW() { if (state.skW <= 0 || cd.w > 0 || state.mp < 40) return; state.mp -= 40; cd.w = 14 * getCdMul(); wBuffTimer = 5; teemoPlayAnimHook?.("spell2"); syncWBuffHook?.(true); }
@@ -462,7 +463,7 @@
       const dur = 0.52 + i * 0.06; throwTeemoRHook?.(m, dur);
       const dots = [{ timer: 4.0, dmgPerSec: getAd() * rDotMul, source: "R" }];
       if (hasItem("liandrys_torment")) dots.push({ timer: 5.0, dmgPerSec: m.maxHp * 0.01, source: "LIANDRY" });
-      queueHit(dur, m, R_MULT[rIdx], "", false, dots, "R");
+      queueHit(dur, m, R_MULT[rIdx], "", false, dots, "R", true);
     });
   }
 
@@ -620,10 +621,10 @@
       for (let i = pendingHits.length - 1; i >= 0; i--) {
         const h = pendingHits[i]; if (simTime < h.at) continue; pendingHits.splice(i, 1);
         const mob = mobs.find((m) => m.id === h.mobId && m.hp > 0);
-        if (mob) { applyDamageToMob(mob, h.mult, h.prefix, h.isDot); if (Array.isArray(h.dotInfo)) h.dotInfo.forEach((d) => upsertMobDot(mob, d)); if (h.chainSource === "BA" && hasItem("statikk_shiv")) { statikkCount += 1; if (statikkCount >= 10) { statikkCount = 0; triggerStatikkChain(mob); } } }
+        if (mob) { applyDamageToMob(mob, h.mult, h.prefix, h.isDot, null, h.allowCrit); if (Array.isArray(h.dotInfo)) h.dotInfo.forEach((d) => upsertMobDot(mob, d)); if (h.chainSource === "BA" && hasItem("statikk_shiv")) { statikkCount += 1; if (statikkCount >= 10) { statikkCount = 0; triggerStatikkChain(mob); } } }
       }
       checkWaveClear(); dotAcc += dt;
-      if (dotAcc >= 1.0) { dotAcc -= 1.0; for (const m of mobs) { if (m.hp <= 0 || !m.dots.length) continue; let sum = 0; for (let i = m.dots.length - 1; i >= 0; i--) { sum += m.dots[i].dmgPerSec; m.dots[i].timer -= 1; if (m.dots[i].timer <= 0) m.dots.splice(i, 1); } if (sum > 0) applyDamageToMob(m, sum / Math.max(1, getAd()), "", true, 1.0); } checkWaveClear(); }
+      if (dotAcc >= 1.0) { dotAcc -= 1.0; for (const m of mobs) { if (m.hp <= 0 || !m.dots.length) continue; let sum = 0; for (let i = m.dots.length - 1; i >= 0; i--) { sum += m.dots[i].dmgPerSec; m.dots[i].timer -= 1; if (m.dots[i].timer <= 0) m.dots[i].splice(i, 1); } if (sum > 0) applyDamageToMob(m, sum / Math.max(1, getAd()), "", true, 1.0, false); } checkWaveClear(); }
       syncPoisonAuraHook?.(mobs);
       if (mobs.some((m) => m.hp > 0)) { atkCd -= dt; if (atkCd <= 0) { performAutoAttack(); atkCd = 1 / Math.max(0.1, getAs()); } } else teemoPlayAnimHook?.("idle");
       const dpr = window.devicePixelRatio || 1, rect = fxCanvas.getBoundingClientRect(), w = Math.max(300, rect.width || 600), h = Math.max(200, rect.height || 340);
@@ -728,7 +729,7 @@
         });
       }
     };
-    
+
     const createDartMesh = (kind) => { const palette = { BA: { body: 0x84cc16, tip: 0xfef08a, fin: 0x4d7c0f, scale: 0.9 }, Q: { body: 0x38bdf8, tip: 0xe0f2fe, fin: 0x0284c7, scale: 1.2 }, E: { body: 0x22c55e, tip: 0xdcfce7, fin: 0x15803d, scale: 1.05 } }, p = palette[kind] || palette.BA, g = new THREE.Group(); const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.62, 10), new THREE.MeshStandardMaterial({ color: p.body, emissive: p.body, emissiveIntensity: 0.35, metalness: 0.3, roughness: 0.3 })); shaft.rotation.z = -Math.PI / 2; shaft.position.x = -0.02; const tip = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.34, 10), new THREE.MeshStandardMaterial({ color: p.tip, emissive: p.tip, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.2 })); tip.rotation.z = -Math.PI / 2; tip.position.x = 0.44; const finMat = new THREE.MeshStandardMaterial({ color: p.fin, emissive: p.fin, emissiveIntensity: 0.2, side: THREE.DoubleSide }), finGeo = new THREE.BoxGeometry(0.24, 0.2, 0.03), finA = new THREE.Mesh(finGeo, finMat); finA.position.x = -0.24; const finB = new THREE.Mesh(finGeo, finMat); finB.rotation.x = Math.PI / 2; finB.position.x = -0.24; const trail = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.72, 8, 1, true), new THREE.MeshBasicMaterial({ color: p.body, transparent: true, opacity: 0.45, side: THREE.DoubleSide })); trail.rotation.z = Math.PI / 2; trail.position.x = -0.7; g.add(shaft, tip, finA, finB, trail); g.scale.setScalar(p.scale); return g; };
     spawnDartHook = (targetMob, kind, dur) => { const start = new THREE.Vector3(-1.6, 1.05, 0), entry = targetMob && mobEntries.get(targetMob.id), end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.75, 0)) : new THREE.Vector3(2.2, 0.75, 0), mesh = createDartMesh(kind); mesh.position.copy(start); mesh.quaternion.copy(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), end.clone().sub(start).normalize())); projContainer.add(mesh); activeDarts.push({ mesh, start, end, t: 0, dur }); };
     throwTeemoRHook = (targetMob, dur) => { const mesh = teemoRTemplate ? skeletonClone(teemoRTemplate.scene) : new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 0), new THREE.MeshStandardMaterial({ color: 0x84cc16 })); if (teemoRTemplate) mesh.scale.setScalar(UNIT_SCALE.teemoR); const entry = targetMob && mobEntries.get(targetMob.id), end = entry ? entry.group.position.clone().add(new THREE.Vector3(0, 0.65, 0)) : new THREE.Vector3(2.2, 0.65, 0), start = new THREE.Vector3(-1.6, 1.05, 0); mesh.position.copy(start); projContainer.add(mesh); activeArcs.push({ mesh, start, end, peak: 2.3, t: 0, dur }); };
@@ -831,3 +832,4 @@
     getHelpContent: () => ({ title: "티모키우기 규칙", html: "<p>6칸 슬롯과 상하위 조합식(중복 구매 및 특수능력 중첩 방지)을 지원하는 3D 방치형 자동전투 게임입니다.</p>" })
   });
 })();
+```[cite: 2]
