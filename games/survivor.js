@@ -758,7 +758,7 @@
     }
 
     const src = saved || (hasEntered ? buildSnapshot() : null);
-    if (!src) {
+    if (!src || src.finished) {
       badge.textContent = "새 판";
       badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5";
       return;
@@ -775,7 +775,7 @@
       return;
     }
 
-    badge.textContent = src.finished ? `최고 ${sec}s` : `진행 중 (Lv.${lv})`;
+    badge.textContent = `진행 중 (Lv.${lv})`;
     badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 font-bold mb-1.5";
   }
 
