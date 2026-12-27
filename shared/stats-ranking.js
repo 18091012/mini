@@ -422,8 +422,10 @@
 
   function ensureLobbySummaryGrid() {
     const panel = document.getElementById("panel-my-stats");
-    const stWins = document.getElementById("st-wins");
-    const defaultGrid = stWins ? stWins.parentElement : null;
+    const defaultGrid =
+      document.getElementById("default-summary-grid") ||
+      document.getElementById("st-wins")?.parentElement ||
+      null;
     if (!panel || !defaultGrid) return { defaultGrid: null, lobbyGrid: null };
 
     let lobbyGrid = document.getElementById("lobby-summary-grid");
@@ -445,6 +447,8 @@
       defaultGrid.style.display = "none";
       lobbyGrid.classList.remove("hidden");
       lobbyGrid.style.display = "grid";
+      lobbyGrid.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
+      lobbyGrid.style.gap = "8px";
       if (distWrap) {
         distWrap.classList.add("hidden");
         distWrap.style.display = "none";
@@ -454,8 +458,9 @@
       lobbyGrid.classList.add("hidden");
       lobbyGrid.style.display = "none";
       defaultGrid.classList.remove("hidden");
-      defaultGrid.style.display = "";
-      defaultGrid.className = "grid grid-cols-4 gap-2 text-center mb-4";
+      defaultGrid.style.display = "grid";
+      defaultGrid.style.gridTemplateColumns = "repeat(4, minmax(0, 1fr))";
+      defaultGrid.style.gap = "8px";
       if (distWrap) {
         distWrap.style.display = "";
       }
@@ -477,10 +482,6 @@
       { label: "대상 판수", value: `${data.targetPlayed}전`, cls: "text-sky-400" }
     ];
 
-    lobbyGrid.className = "grid grid-cols-3 gap-2 text-center mb-4";
-    lobbyGrid.style.display = "grid";
-    lobbyGrid.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
-    lobbyGrid.style.gap = "8px";
     lobbyGrid.innerHTML = cards.map((c) => `
       <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 min-w-0">
         <div class="text-xs sm:text-sm font-black ${c.cls} whitespace-nowrap overflow-hidden text-ellipsis">${c.value}</div>
