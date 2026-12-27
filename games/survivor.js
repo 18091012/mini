@@ -13,6 +13,8 @@
   const buildSummaryEl = document.getElementById("build-summary");
 
   const MAX_LV = 4;
+  const HP_REGEN_PER_SEC = 1.2;
+  const ORBIT_HIT_CD = 0.35;
 
   const COLORS = {
     player: "#22c55e",
@@ -99,7 +101,7 @@
       label: "흡혈",
       icon: "🩸",
       title: "흡혈",
-      apply: (p) => { p.leechRatio = Number((p.leechRatio + 0.008).toFixed(3)); }
+      apply: (p) => { p.leechRatio = Number((p.leechRatio + 0.002).toFixed(4)); }
     },
     {
       id: "speed",
@@ -115,8 +117,13 @@
   let pointerTarget = null;
   let player, enemies, bullets, explosions, gems, popups;
   let spawnCd, elapsed, kills, levelUpChoices, finished, recordedThisRun, started, lastTime, hasEntered;
-  let shakeTimer = 0, orbitAngle = 0, aimAngle = 0;
+  let shakeTimer = 0, orbitAngle = 0, aimAngle = 0, enemySeq = 0;
   let burstRemaining = 0, burstGapTimer = 0;
+
+  function persistNow() {
+    if (!hasEntered) return;
+    hub.persistActiveBundle?.();
+  }
 
   function renderBuildGrid() {
     if (!buildSummaryEl) return;
@@ -155,6 +162,7 @@
     spawnCd = 0.35;
     elapsed = 0;
     kills = 0;
+    enemySeq = 0;
     hasEntered = true;
     shakeTimer = 0;
     orbitAngle = 0;
@@ -167,8 +175,9 @@
     pointerTarget = null;
     levelupOverlay?.classList.add("hidden");
     gameoverOverlay?.classList.add("hidden");
+    hub.closeAllModals?.();
     syncHud();
-    hub.persistActiveBundle?.();
+    persistNow();
   }
 
   function syncHud() {
@@ -183,6 +192,44 @@
 
   function addPopup(x, y, text, color) {
     popups.push({ x, y, text, color, life: 0.6 });
+  }
+
+  function openSurvivorResultModal() {
+    const sec = Math.floor(elapsed);
+    const emoji = document.getElementById("result-emoji");
+    const title = document.getElementById("result-title");
+    const subtitle = document.getElementById("result-subtitle");
+    const box = document.getElementById("result-extra-box");
+    if (emoji) emoji.textContent = "💀";
+    if (title) title.textContent = "게임 오버";
+    if (subtitle) subtitle.textContent = `${sec}초 동안 생존했습니다.`;
+    if (box) {
+      box.classList.remove("hidden");
+      box.innerHTML = `<div class="text-xs text-zinc-400 mb-1">최종 달성</div><div class="text-xl font-black text-amber-400">Lv.${player.lv} · 처치 ${kills}</div>`;
+    }
+    const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setT("res-lbl1", "생존시간"); setT("res-col1", `${sec}s`);
+    setT("res-lbl2", "처치수"); setT("res-col2", `${kills}`);
+    setT("res-lbl3", "레벨"); setT("res-col3", `Lv.${player.lv}`);
+    const nextBtn = document.getElementById("btn-modal-next");
+    if (nextBtn) {
+      nextBtn.textContent = "다시 시작";
+      nextBtn.onclick = () => resetRun();
+    }
+    document.getElementById("modal-result")?.classList.remove("hidden");
+  }
+
+  async function recordSurvivorOutcome() {
+    if (recordedThisRun) return;
+    recordedThisRun = true;
+    await hub.insertRecordToSupabase?.({
+      game_type: "survivor",
+      mode: "survival",
+      target_word: `kills:${kills}|lv:${player.lv}`,
+      attempts: kills,
+      is_win: false,
+      clear_seconds: Math.floor(elapsed)
+    });
   }
 
   function openLevelUpChoices() {
@@ -227,7 +274,7 @@
     levelUpChoices = null;
     levelupOverlay?.classList.add("hidden");
     syncHud();
-    hub.persistActiveBundle?.();
+    persistNow();
   }
 
   function spawnEnemy() {
@@ -243,13 +290,15 @@
     const isTank = elapsed > 20 && Math.random() < Math.min(0.28, (elapsed - 20) * 0.004);
     const hp = (isTank ? 75 : 26) * Math.pow(1.03, elapsed / 14);
     enemies.push({
+      id: ++enemySeq,
       x: pos.x, y: pos.y,
       r: isTank ? 15 : 10.5,
       hp, maxHp: hp,
       speed: (isTank ? 44 : 62) + elapsed * 0.75,
       contactDmg: (isTank ? 20 : 12) + Math.floor(elapsed / 25) * 3,
       isTank,
-      flash: 0
+      flash: 0,
+      orbitCd: 0
     });
   }
 
@@ -296,6 +345,9 @@
 
     elapsed += dt;
     orbitAngle += dt * 3.5;
+    if (player.hp > 0 && player.hp < player.maxHp) {
+      player.hp = Math.min(player.maxHp, player.hp + HP_REGEN_PER_SEC * dt);
+    }
     if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
     if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
     if (player.flash > 0) player.flash = Math.max(0, player.flash - dt);
@@ -386,15 +438,22 @@
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
       if (e.flash > 0) e.flash = Math.max(0, e.flash - dt);
+      if (e.orbitCd > 0) e.orbitCd = Math.max(0, e.orbitCd - dt);
 
       const ang = Math.atan2(player.y - e.y, player.x - e.x);
       e.x += Math.cos(ang) * e.speed * dt;
       e.y += Math.sin(ang) * e.speed * dt;
 
-      for (const op of orbitPositions) {
-        if (Math.hypot(e.x - op.x, e.y - op.y) < e.r + 10) {
-          e.hp -= player.dmg * 2.2 * dt;
-          e.flash = 0.06;
+      if (e.orbitCd <= 0) {
+        for (const op of orbitPositions) {
+          if (Math.hypot(e.x - op.x, e.y - op.y) < e.r + 10) {
+            const oDmg = Math.max(1, Math.round(player.dmg * 0.85));
+            e.hp -= oDmg;
+            e.flash = 0.1;
+            e.orbitCd = ORBIT_HIT_CD;
+            addPopup(e.x, e.y - 10, `🛰️${oDmg}`, COLORS.orbit);
+            break;
+          }
         }
       }
 
@@ -407,8 +466,9 @@
         enemies.splice(i, 1);
         kills += 1;
         if (player.leechRatio > 0) {
-          player.hp = Math.min(player.maxHp, player.hp + player.maxHp * player.leechRatio);
+          player.hp = Math.min(player.maxHp, player.hp + player.maxHp * player.leechRatio * 0.65);
         }
+        persistNow();
       }
     }
 
@@ -428,6 +488,7 @@
           player.xp = 0;
           player.xpNeed = Math.round(player.xpNeed * 1.25 + 3);
           openLevelUpChoices();
+          persistNow();
           break;
         }
       }
@@ -449,17 +510,8 @@
         gameoverSummaryEl.textContent = `생존 ${elapsed.toFixed(1)}초 · 처치 ${kills} · Lv.${player.lv}`;
       }
       gameoverOverlay?.classList.remove("hidden");
-      if (!recordedThisRun) {
-        recordedThisRun = true;
-        hub.insertRecordToSupabase?.({
-          game_type: "survivor",
-          mode: "survival",
-          target_word: `kills:${kills}|lv:${player.lv}`,
-          attempts: kills,
-          is_win: false,
-          clear_seconds: Math.floor(elapsed)
-        });
-      }
+      persistNow();
+      recordSurvivorOutcome().then(() => openSurvivorResultModal());
     }
     syncHud();
   }
@@ -582,18 +634,54 @@
   });
   window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
 
-  document.getElementById("btn-new-game")?.addEventListener("click", resetRun);
+  document.getElementById("btn-new-game")?.addEventListener("click", () => {
+    if (hub.runWithForfeitGuard && !finished && (elapsed || 0) > 0) {
+      hub.runWithForfeitGuard(
+        async () => resetRun(),
+        `서바이버에서 <strong>${Math.floor(elapsed)}초</strong> 생존(처치 ${kills}, Lv.${player?.lv || 1})했습니다. 새 게임을 시작하면 현재 상태로 결과가 저장되고 초기화됩니다.`
+      );
+      return;
+    }
+    resetRun();
+  });
   document.getElementById("btn-restart")?.addEventListener("click", resetRun);
   document.getElementById("btn-gameover-retry")?.addEventListener("click", resetRun);
 
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) persistNow();
+  });
+  window.addEventListener("pagehide", persistNow);
+  window.addEventListener("beforeunload", persistNow);
+
   function applySavedState(saved) {
     if (!saved?.player) return;
-    resetRun();
-    player = { ...player, ...saved.player };
+    const w = canvas.width || 600;
+    const h = canvas.height || 400;
+    player = {
+      x: w / 2, y: h / 2, r: 12,
+      speed: 225, hp: 120, maxHp: 120,
+      dmg: 30, fireCd: 0, fireRate: 1.5,
+      burstCount: 1, burstInterval: 0.08,
+      projectiles: 1, pierce: 1,
+      splashRadius: 38, orbitCount: 0,
+      magnetRadius: 115, leechRatio: 0,
+      dmgLv: 0, projLv: 0, burstLv: 0, rateLv: 0, pierceLv: 0,
+      splashLv: 0, orbitLv: 0, magnetLv: 0, leechLv: 0, speedLv: 0,
+      xp: 0, xpNeed: 4, lv: 1,
+      invuln: 0, flash: 0, hitAnim: 0,
+      ...saved.player
+    };
+    enemies = [];
+    bullets = [];
+    explosions = [];
+    gems = [];
+    popups = [];
+    spawnCd = 0.35;
     elapsed = Number(saved.elapsed) || 0;
     kills = Number(saved.kills) || 0;
     finished = Boolean(saved.finished);
     hasEntered = Boolean(saved.hasEntered);
+    recordedThisRun = Boolean(saved.recordedThisRun);
     syncHud();
   }
 
@@ -602,6 +690,7 @@
     getSnapshot: () => ({
       hasEntered: Boolean(hasEntered),
       finished: Boolean(finished),
+      recordedThisRun: Boolean(recordedThisRun),
       elapsed: Number(elapsed) || 0,
       kills: Number(kills) || 0,
       player: player ? { ...player } : null,
@@ -636,6 +725,17 @@
       }
     },
     needsForfeit: () => !finished && (elapsed || 0) > 0,
+    getForfeitMessage(actionLabel) {
+      return `서바이버에서 <strong>${Math.floor(elapsed)}초</strong> 생존했습니다. ${actionLabel}하면 현재 상태로 결과가 저장되고 새 게임이 시작됩니다.`;
+    },
+    async onForfeitConfirmed() {
+      finished = true;
+      persistNow();
+      await recordSurvivorOutcome();
+    },
+    async startNewGame() {
+      resetRun();
+    },
     getHelpContent: () => ({
       title: "서바이버 규칙",
       html: "<p>WASD/방향키 또는 터치로 이동하며 자동 사격합니다. 레벨업 시 1/2/3으로 10종 업그레이드(각 4단계)를 선택하세요.</p>"
