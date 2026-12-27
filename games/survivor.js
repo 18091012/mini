@@ -40,9 +40,9 @@
     },
     {
       id: "fire_rate",
-      title: "연사 속도 +20%",
-      desc: "발사 쿨타임이 20% 빨라집니다.",
-      apply: (p) => { p.fireRate *= 1.2; }
+      title: "연사 속도 +25%",
+      desc: "발사 쿨타임이 25% 빨라집니다.",
+      apply: (p) => { p.fireRate *= 1.25; }
     },
     {
       id: "pierce",
@@ -53,8 +53,8 @@
     {
       id: "splash",
       title: "스플래시 폭발 강화",
-      desc: "적중 시 범위 폭발 피해와 반경이 커집니다.",
-      apply: (p) => { p.splashLv += 1; p.splashRadius += 16; }
+      desc: "적중 시 범위 폭발 피해와 반경이 크게 증가합니다.",
+      apply: (p) => { p.splashLv += 1; p.splashRadius += 20; }
     },
     {
       id: "orbit_shield",
@@ -65,14 +65,14 @@
     {
       id: "magnet",
       title: "자석 코어 확장",
-      desc: "경험치 코어 흡입 범위 +40%, 공격력 +12%.",
-      apply: (p) => { p.magnetRadius *= 1.4; p.dmg *= 1.12; }
+      desc: "경험치 코어 흡입 범위 +45%, 공격력 +20%.",
+      apply: (p) => { p.magnetRadius *= 1.45; p.dmg *= 1.2; }
     },
     {
       id: "leech_lite",
       title: "미약한 흡혈",
-      desc: "처치 시 최대HP의 0.8% 회복 (과도한 유지력 방지).",
-      apply: (p) => { p.leechRatio = Math.min(0.032, p.leechRatio + 0.008); }
+      desc: "처치 시 최대HP의 1.0% 회복 (상한 3.5%).",
+      apply: (p) => { p.leechRatio = Math.min(0.035, p.leechRatio + 0.01); }
     }
   ];
 
@@ -88,13 +88,13 @@
     const h = canvas.height || 400;
     player = {
       x: w / 2, y: h / 2, r: 12,
-      speed: 215, hp: 100, maxHp: 100,
-      dmg: 22, fireCd: 0, fireRate: 1.6,
-      burstCount: 1, burstInterval: 0.09,
-      projectiles: 1, pierce: 0,
-      splashLv: 0, splashRadius: 34,
-      orbitCount: 0, magnetRadius: 95, leechRatio: 0,
-      xp: 0, xpNeed: 6, lv: 1,
+      speed: 225, hp: 120, maxHp: 120,
+      dmg: 30, fireCd: 0, fireRate: 1.9,
+      burstCount: 1, burstInterval: 0.08,
+      projectiles: 1, pierce: 1,
+      splashLv: 0, splashRadius: 38,
+      orbitCount: 0, magnetRadius: 115, leechRatio: 0,
+      xp: 0, xpNeed: 4, lv: 1,
       invuln: 0, flash: 0, hitAnim: 0
     };
     enemies = [];
@@ -102,7 +102,7 @@
     explosions = [];
     gems = [];
     popups = [];
-    spawnCd = 0.25;
+    spawnCd = 0.35;
     elapsed = 0;
     kills = 0;
     shakeTimer = 0;
@@ -170,14 +170,14 @@
       { x: -16, y: Math.random() * h },
       { x: w + 16, y: Math.random() * h }
     ][edge];
-    const isTank = Math.random() < Math.min(0.35, elapsed * 0.005);
-    const hp = (isTank ? 95 : 34) + elapsed * (isTank ? 3.2 : 1.5);
+    const isTank = elapsed > 20 && Math.random() < Math.min(0.22, (elapsed - 20) * 0.003);
+    const hp = (isTank ? 65 : 22) + elapsed * (isTank ? 1.1 : 0.45);
     enemies.push({
       x: pos.x, y: pos.y,
-      r: isTank ? 16 : 11,
+      r: isTank ? 15 : 10.5,
       hp, maxHp: hp,
-      speed: (isTank ? 46 : 68) + Math.min(68, elapsed * 0.85),
-      contactDmg: isTank ? 24 : 14,
+      speed: (isTank ? 40 : 58) + Math.min(48, elapsed * 0.45),
+      contactDmg: isTank ? 18 : 10,
       isTank,
       flash: 0
     });
@@ -189,10 +189,10 @@
       const ang = baseAng + (Math.PI * 2 * i) / count;
       bullets.push({
         x: player.x, y: player.y,
-        vx: Math.cos(ang) * 460, vy: Math.sin(ang) * 460,
+        vx: Math.cos(ang) * 480, vy: Math.sin(ang) * 480,
         pierceLeft: player.pierce,
         hitIds: new Set(),
-        life: 1.35
+        life: 1.4
       });
     }
   }
@@ -200,7 +200,7 @@
   function triggerSplash(x, y, originEnemy) {
     if (player.splashLv <= 0) return;
     const r = player.splashRadius;
-    const dmg = Math.round(player.dmg * (0.45 + player.splashLv * 0.22));
+    const dmg = Math.round(player.dmg * (0.65 + player.splashLv * 0.3));
     explosions.push({ x, y, r, life: 0.25, maxLife: 0.25 });
     for (const e of enemies) {
       if (e !== originEnemy && e.hp > 0 && Math.hypot(e.x - x, e.y - y) <= r + e.r) {
@@ -214,8 +214,8 @@
   function damagePlayer(amount) {
     if (player.invuln > 0 || finished) return;
     player.hp -= amount;
-    player.invuln = 0.55;
-    player.flash = 0.42;
+    player.invuln = 0.65;
+    player.flash = 0.45;
     player.hitAnim = 0.24;
     shakeTimer = 0.18;
     addPopup(player.x, player.y - 18, `-${Math.ceil(amount)}`, "#f43f5e");
@@ -225,7 +225,7 @@
     if (finished || levelUpChoices) return;
 
     elapsed += dt;
-    orbitAngle += dt * 3.2;
+    orbitAngle += dt * 3.5;
     if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
     if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
     if (player.flash > 0) player.flash = Math.max(0, player.flash - dt);
@@ -259,10 +259,9 @@
     spawnCd -= dt;
     if (spawnCd <= 0) {
       spawnEnemy();
-      spawnCd = Math.max(0.22, 1.05 - elapsed * 0.014);
+      spawnCd = Math.max(0.38, 1.25 - elapsed * 0.008);
     }
 
-    // 쿨타임마다 버스트 시작, 남은 연사는 짧은 간격으로 연속 발사
     player.fireCd -= dt;
     if (player.fireCd <= 0 && enemies.length && burstRemaining === 0) {
       const nearest = enemies.reduce((best, e) =>
@@ -271,7 +270,7 @@
       aimAngle = Math.atan2(nearest.y - player.y, nearest.x - player.x);
       burstRemaining = Math.max(1, player.burstCount);
       burstGapTimer = 0;
-      player.fireCd = 1 / Math.max(0.4, player.fireRate);
+      player.fireCd = 1 / Math.max(0.5, player.fireRate);
     }
 
     if (burstRemaining > 0) {
@@ -293,7 +292,7 @@
       for (let j = 0; j < enemies.length && !removeBullet; j++) {
         const e = enemies[j];
         if (e.hp <= 0 || b.hitIds.has(j)) continue;
-        if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + 6) {
+        if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + 6.5) {
           b.hitIds.add(j);
           const dmg = Math.round(player.dmg);
           e.hp -= dmg;
@@ -307,7 +306,7 @@
       if (removeBullet) bullets.splice(i, 1);
     }
 
-    const orbitRadius = 46;
+    const orbitRadius = 48;
     const orbitPositions = [];
     for (let i = 0; i < player.orbitCount; i++) {
       const a = orbitAngle + (Math.PI * 2 * i) / player.orbitCount;
@@ -323,8 +322,8 @@
       e.y += Math.sin(ang) * e.speed * dt;
 
       for (const op of orbitPositions) {
-        if (Math.hypot(e.x - op.x, e.y - op.y) < e.r + 9) {
-          e.hp -= player.dmg * 1.6 * dt;
+        if (Math.hypot(e.x - op.x, e.y - op.y) < e.r + 10) {
+          e.hp -= player.dmg * 2.6 * dt;
           e.flash = 0.06;
         }
       }
@@ -347,17 +346,17 @@
       const g = gems[i];
       const dist = Math.hypot(player.x - g.x, player.y - g.y);
       if (dist < player.magnetRadius) {
-        const pull = Math.max(180, (player.magnetRadius - dist) * 5.5);
+        const pull = Math.max(200, (player.magnetRadius - dist) * 6);
         g.x += ((player.x - g.x) / Math.max(1, dist)) * pull * dt;
         g.y += ((player.y - g.y) / Math.max(1, dist)) * pull * dt;
       }
-      if (dist < player.r + 8) {
+      if (dist < player.r + 9) {
         player.xp += g.val;
         gems.splice(i, 1);
         if (player.xp >= player.xpNeed) {
           player.lv += 1;
           player.xp -= player.xpNeed;
-          player.xpNeed = Math.round(player.xpNeed * 1.35 + 3);
+          player.xpNeed = Math.min(36, Math.round(player.xpNeed * 1.15 + 2));
           openLevelUpChoices();
           break;
         }
@@ -442,8 +441,8 @@
 
     for (let i = 0; i < player.orbitCount; i++) {
       const a = orbitAngle + (Math.PI * 2 * i) / player.orbitCount;
-      const ox = player.x + Math.cos(a) * 46;
-      const oy = player.y + Math.sin(a) * 46;
+      const ox = player.x + Math.cos(a) * 48;
+      const oy = player.y + Math.sin(a) * 48;
       ctx.beginPath();
       ctx.arc(ox, oy, 8, 0, Math.PI * 2);
       ctx.fillStyle = COLORS.orbit;
