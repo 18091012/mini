@@ -829,12 +829,12 @@
         title: "숫자야구",
         m3Lbl: "승리 평균",
         m4Lbl: "총 판수",
-        grid: "grid-cols-4",
+        grid: "grid-cols-2",
         modes: [
           ["3_nodup", "3자리", "text-amber-300"],
-          ["3_dup", "3중복", "text-orange-400"],
+          ["3_dup", "3자리(중복)", "text-orange-400"],
           ["4_nodup", "4자리", "text-sky-400"],
-          ["4_dup", "4중복", "text-violet-400"]
+          ["4_dup", "4자리(중복)", "text-violet-400"]
         ]
       },
       nonogram: {
