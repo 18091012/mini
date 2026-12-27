@@ -2848,11 +2848,13 @@
   async function openStatsModal() {
     closeAllModals();
     const initialGame = PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE;
-    hubState.activeStatsSubTab = "ranking";
+    hubState.activeStatsSubTab = "my";
     hubState.rankFilter = "all";
     await selectStatsGameTab(initialGame, "all");
     document.getElementById("modal-stats")?.classList.remove("hidden");
-    await fetchAndDrawRanking(true);
+    if (hubState.cachedAllRecords.length === 0) {
+      await fetchAndDrawRanking(true);
+    }
   }
 
   async function startKakaoSignIn() {
