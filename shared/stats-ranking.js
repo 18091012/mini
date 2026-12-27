@@ -420,41 +420,53 @@
     `;
   }
 
-  function getSummaryGridEl() {
+  function ensureLobbySummaryGrid() {
+    const panel = document.getElementById("panel-my-stats");
     const stWins = document.getElementById("st-wins");
-    return stWins ? stWins.parentElement : null;
+    const defaultGrid = stWins ? stWins.parentElement : null;
+    if (!panel || !defaultGrid) return { defaultGrid: null, lobbyGrid: null };
+
+    let lobbyGrid = document.getElementById("lobby-summary-grid");
+    if (!lobbyGrid) {
+      lobbyGrid = document.createElement("div");
+      lobbyGrid.id = "lobby-summary-grid";
+      defaultGrid.insertAdjacentElement("beforebegin", lobbyGrid);
+    }
+    return { defaultGrid, lobbyGrid };
   }
 
-  const DEFAULT_SUMMARY_GRID_HTML = `
-    <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-wins" class="text-lg font-black">1</div><div class="text-[11px] text-zinc-400">웨이브</div></div>
-    <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-winrate" class="text-lg font-black text-emerald-400">0</div><div class="text-[11px] text-zinc-400">처치</div></div>
-    <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-metric3" class="text-lg font-black text-amber-400">1</div><div id="st-metric3-lbl" class="text-[11px] text-zinc-400">웨이브</div></div>
-    <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-metric4" class="text-lg font-black text-sky-400">0</div><div id="st-metric4-lbl" class="text-[11px] text-zinc-400">처치</div></div>
-  `;
-
-  function restoreDefaultSummaryGrid() {
-    const gridEl = getSummaryGridEl();
-    if (!gridEl) return;
-    gridEl.style.display = "";
-    gridEl.style.gridTemplateColumns = "";
-    gridEl.style.gap = "";
-    if (!document.getElementById("st-wins")) {
-      gridEl.innerHTML = DEFAULT_SUMMARY_GRID_HTML;
-    }
-    gridEl.className = "grid grid-cols-4 gap-2 text-center mb-4";
+  function setSummaryGridMode(isLobby) {
+    const { defaultGrid, lobbyGrid } = ensureLobbySummaryGrid();
     const distWrap = document.getElementById("word-dist-wrap");
-    if (distWrap) distWrap.style.display = "";
+    if (!defaultGrid || !lobbyGrid) return;
+
+    if (isLobby) {
+      defaultGrid.classList.add("hidden");
+      defaultGrid.style.display = "none";
+      lobbyGrid.classList.remove("hidden");
+      lobbyGrid.style.display = "grid";
+      if (distWrap) {
+        distWrap.classList.add("hidden");
+        distWrap.style.display = "none";
+        distWrap.innerHTML = "";
+      }
+    } else {
+      lobbyGrid.classList.add("hidden");
+      lobbyGrid.style.display = "none";
+      defaultGrid.classList.remove("hidden");
+      defaultGrid.style.display = "";
+      defaultGrid.className = "grid grid-cols-4 gap-2 text-center mb-4";
+      if (distWrap) {
+        distWrap.style.display = "";
+      }
+    }
   }
 
   function renderLobbySummaryGrid(data) {
-    const gridEl = getSummaryGridEl();
-    if (!gridEl) return;
-    const distWrap = document.getElementById("word-dist-wrap");
-    if (distWrap) {
-      distWrap.classList.add("hidden");
-      distWrap.style.display = "none";
-      distWrap.innerHTML = "";
-    }
+    setSummaryGridMode(true);
+    const { lobbyGrid } = ensureLobbySummaryGrid();
+    if (!lobbyGrid) return;
+
     const ptColor = data.points >= 0 ? "text-yellow-300" : "text-rose-400";
     const cards = [
       { label: "포인트", value: formatSignedPt(data.points), cls: ptColor },
@@ -464,14 +476,15 @@
       { label: "대상 승수", value: `${data.targetWins}승`, cls: "text-amber-300" },
       { label: "대상 판수", value: `${data.targetPlayed}전`, cls: "text-sky-400" }
     ];
-    gridEl.className = "grid grid-cols-3 gap-2 text-center mb-4";
-    gridEl.style.display = "grid";
-    gridEl.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
-    gridEl.style.gap = "8px";
-    gridEl.innerHTML = cards.map((c) => `
+
+    lobbyGrid.className = "grid grid-cols-3 gap-2 text-center mb-4";
+    lobbyGrid.style.display = "grid";
+    lobbyGrid.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
+    lobbyGrid.style.gap = "8px";
+    lobbyGrid.innerHTML = cards.map((c) => `
       <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 min-w-0">
-        <div class="text-sm sm:text-base font-black ${c.cls} truncate">${c.value}</div>
-        <div class="text-[11px] text-zinc-400">${c.label}</div>
+        <div class="text-xs sm:text-sm font-black ${c.cls} whitespace-nowrap overflow-hidden text-ellipsis">${c.value}</div>
+        <div class="text-[11px] text-zinc-400 mt-0.5">${c.label}</div>
       </div>
     `).join("");
   }
@@ -637,7 +650,7 @@
     const records = getUserRecordsByType(gType);
 
     if (gType !== "lobby") {
-      restoreDefaultSummaryGrid();
+      setSummaryGridMode(false);
     }
 
     if (gType === "teemo") {
