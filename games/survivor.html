@@ -15,10 +15,9 @@
       --bg-surface: #1e1e20;
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
-      user-select: none;
     }
 
     body {
@@ -31,29 +30,34 @@
       display: flex;
       flex-direction: column;
       overflow-x: hidden;
+      user-select: none;
+    }
+
+    #view-survivor {
+      touch-action: none;
     }
 
     .arena-wrap {
       position: relative;
       width: 100%;
-      background: #060910;
-      border: 2px solid #272c38;
+      aspect-ratio: 3 / 2;
+      background: #0b101b;
+      border: 1px solid #27272a;
       border-radius: 16px;
       overflow: hidden;
     }
 
     #survivor-canvas {
-      display: block;
       width: 100%;
-      height: auto;
-      aspect-ratio: 3 / 2;
+      height: 100%;
+      display: block;
       touch-action: none;
     }
 
     .choice-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(6, 9, 16, 0.9);
+      background: rgba(6, 9, 16, 0.92);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -76,45 +80,41 @@
       transition: border-color 0.15s ease, background-color 0.15s ease;
     }
 
-    .choice-btn:hover {
-      border-color: #f59e0b;
-      background: #202633;
+    .choice-btn:hover,
+    .choice-btn:focus-visible {
+      border-color: #fbbf24;
+      background: #1e2432;
+      outline: none;
     }
 
-    .stat-grid-5x2 {
-      display: grid !important;
-      grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
-      gap: 6px !important;
-      width: 100%;
+    #build-summary {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
     }
 
     .stat-cell {
-      background: #1b202c;
-      border: 1px solid #2b3242;
+      background: #18181b;
+      border: 1px solid #27272a;
       border-radius: 10px;
-      padding: 7px 6px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      min-width: 0;
+      padding: 6px 4px;
+      text-align: center;
     }
 
     .stat-cell-top {
+      font-size: 10px;
+      color: #a1a1aa;
       display: flex;
       align-items: center;
-      gap: 4px;
-      font-size: 11px;
-      font-weight: 800;
-      color: #cbd5e1;
-      white-space: nowrap;
+      justify-content: center;
+      gap: 2px;
     }
 
     .stat-cell-val {
-      font-size: 11.5px;
-      font-weight: 900;
-      color: #fbbf24;
+      font-size: 12px;
+      font-weight: 800;
+      color: #f4f4f5;
+      margin-top: 2px;
       font-variant-numeric: tabular-nums;
     }
   </style>
@@ -162,62 +162,70 @@
           <button id="btn-kakao-logout" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] sm:text-xs font-bold transition whitespace-nowrap shrink-0">
             로그아웃
           </button>
-          <button id="btn-new-game" type="button" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 active:scale-95 text-amber-200 text-[11px] sm:text-xs font-bold shadow-sm transition whitespace-nowrap shrink-0">
+          <button id="btn-new-game" type="button" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-95 text-zinc-950 text-[11px] sm:text-xs font-extrabold shadow-sm transition whitespace-nowrap shrink-0">
             새 게임
           </button>
         </div>
       </div>
 
-      <!-- 서브 바: 서바이버 -->
-      <div id="subbar-survivor" class="max-w-xl mx-auto px-3 pb-2 flex items-center justify-between gap-2 text-[11px] text-zinc-400">
-        <div class="flex items-center gap-3">
-          <span>HP <strong id="hud-hp" class="text-emerald-400">120</strong></span>
-          <span>XP <strong id="hud-xp" class="text-amber-300">0 / 4</strong></span>
-          <span>Lv.<strong id="hud-lv" class="text-amber-400">1</strong></span>
-          <span>처치 <strong id="hud-kills" class="text-rose-400">0</strong></span>
-          <span>시간 <strong id="hud-time" class="text-cyan-400">0.0s</strong></span>
+      <!-- HUD 바 -->
+      <div class="max-w-xl mx-auto px-3 pb-2 flex items-center justify-between gap-2 text-xs font-bold tabular-nums">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="text-emerald-400">HP <span id="hud-hp">120</span></span>
+          <span class="text-sky-400">XP <span id="hud-xp">0 / 4</span></span>
+          <span class="text-amber-300">Lv.<span id="hud-lv">1</span></span>
+          <span class="text-rose-400">처치 <span id="hud-kills">0</span></span>
+          <span class="text-zinc-300">시간 <span id="hud-time">0.0s</span></span>
         </div>
-        <span class="hidden sm:inline text-zinc-500 font-bold whitespace-nowrap">WASD / 방향키 / 터치 이동</span>
       </div>
     </header>
 
     <!-- 토스트 영역 -->
     <div id="toast-container" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-xs px-4"></div>
 
-    <!-- 서바이버 화면 -->
-    <main id="view-survivor" class="flex-1 w-full max-w-xl mx-auto px-3 py-3 flex flex-col justify-center gap-3">
+    <!-- 서바이버 메인 뷰 -->
+    <main id="view-survivor" class="flex-1 w-full max-w-xl mx-auto px-3 py-3 flex flex-col gap-3">
       <div class="arena-wrap">
         <canvas id="survivor-canvas" width="600" height="400"></canvas>
 
+        <!-- 레벨업 오버레이 -->
         <div id="levelup-overlay" class="choice-overlay hidden">
-          <div class="text-lg sm:text-xl font-black text-amber-300 tracking-tight">업그레이드 선택 (1 / 2 / 3)</div>
-          <div id="levelup-choices" class="w-full flex flex-col items-center gap-2.5"></div>
+          <div class="text-xs sm:text-sm font-black text-amber-300 tracking-wide">레벨업! 업그레이드 선택 (1/2/3)</div>
+          <div id="levelup-choices" class="w-full flex flex-col items-center gap-1.5"></div>
         </div>
 
-        <div id="gameover-overlay" class="choice-overlay hidden">
-          <div class="text-2xl font-black text-rose-400">게임 오버</div>
-          <div id="gameover-summary" class="text-sm text-zinc-300"></div>
-          <button id="btn-gameover-retry" type="button" class="mt-2 px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-sm font-black transition">다시 시작</button>
+        <!-- 게임오버 보조 오버레이 -->
+        <div id="gameover-overlay" class="choice-overlay hidden justify-center">
+          <div class="text-lg font-black text-rose-400">게임 오버</div>
+          <div id="gameover-summary" class="text-xs text-zinc-300"></div>
+          <button id="btn-gameover-retry" type="button" class="mt-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-extrabold text-xs">
+            다시 시작
+          </button>
         </div>
       </div>
 
-      <div class="bg-[#141720] border border-[#272c38] rounded-xl p-2.5 shadow-lg">
-        <div id="build-summary" class="stat-grid-5x2"></div>
-      </div>
+      <!-- 10종 업그레이드 현황 -->
+      <section class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-2.5">
+        <div class="flex items-center justify-between mb-2 px-0.5">
+          <span class="text-[11px] font-extrabold text-zinc-300">업그레이드 현황</span>
+          <button id="btn-restart" type="button" class="text-[11px] font-bold text-zinc-400 hover:text-white">즉시 초기화</button>
+        </div>
+        <div id="build-summary"></div>
+      </section>
     </main>
   </div>
 
-  <!-- 패배 처리 경고 모달 -->
+  <!-- 패배/종료 처리 경고 모달 -->
   <div id="modal-forfeit" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-rose-500/50 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl">
       <div class="text-3xl mb-2">⚠️</div>
-      <h2 class="text-lg font-black text-white mb-1.5">진행 중인 판이 종료됩니다</h2>
+      <h2 class="text-lg font-black text-white mb-1.5">새 게임을 시작할까요?</h2>
       <p id="forfeit-desc" class="text-xs sm:text-sm text-zinc-300 leading-relaxed mb-4">
-        새 게임을 시작하면 현재 진행 중인 판은 기록 후 초기화됩니다.
+        현재 상태로 결과가 저장되고 새 게임이 시작됩니다.
       </p>
       <div class="flex gap-2">
         <button type="button" id="btn-cancel-forfeit" class="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-sm transition">계속 플레이</button>
-        <button type="button" id="btn-confirm-forfeit" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm transition">새 게임 시작</button>
+        <button type="button" id="btn-confirm-forfeit" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm transition">저장 후 시작</button>
       </div>
     </div>
   </div>
@@ -225,7 +233,7 @@
   <!-- 게임 종료 결과 모달 -->
   <div id="modal-result" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl">
-      <div id="result-emoji" class="text-4xl mb-2">🏆</div>
+      <div id="result-emoji" class="text-4xl mb-2">💀</div>
       <h2 id="result-title" class="text-xl font-black text-white mb-1">게임 오버</h2>
       <p id="result-subtitle" class="text-sm text-zinc-400 mb-4"></p>
       <div id="result-extra-box" class="hidden bg-zinc-950 border border-zinc-800 rounded-xl p-3 mb-4"></div>
@@ -243,7 +251,7 @@
           <div id="res-lbl3" class="text-[11px] text-zinc-400">레벨</div>
         </div>
       </div>
-      <button type="button" id="btn-modal-next" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm transition">다시 시작</button>
+      <button type="button" id="btn-modal-next" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-extrabold text-sm transition">다시 시작</button>
     </div>
   </div>
 
@@ -282,27 +290,23 @@
         <div id="default-summary-grid" class="grid grid-cols-4 gap-2 text-center mb-4">
           <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
             <div id="st-wins" class="text-lg font-black text-white">0s</div>
-            <div class="text-[11px] text-zinc-400">생존초</div>
+            <div class="text-[11px] text-zinc-400">최장시간</div>
           </div>
           <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
-            <div id="st-winrate" class="text-lg font-black text-emerald-400">0</div>
-            <div class="text-[11px] text-zinc-400">처치</div>
+            <div id="st-winrate" class="text-lg font-black text-emerald-400">0s</div>
+            <div class="text-[11px] text-zinc-400">평균시간</div>
           </div>
           <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
-            <div id="st-metric3" class="text-lg font-black text-amber-400">1</div>
-            <div id="st-metric3-lbl" class="text-[11px] text-zinc-400">레벨</div>
+            <div id="st-metric3" class="text-lg font-black text-amber-400">0</div>
+            <div id="st-metric3-lbl" class="text-[11px] text-zinc-400">최대 처치</div>
           </div>
           <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
-            <div id="st-metric4" class="text-lg font-black text-sky-400">0</div>
-            <div id="st-metric4-lbl" class="text-[11px] text-zinc-400">판수</div>
+            <div id="st-metric4" class="text-lg font-black text-sky-400">0판</div>
+            <div id="st-metric4-lbl" class="text-[11px] text-zinc-400">총 판수</div>
           </div>
         </div>
-
         <div id="stats-sub-cards" class="grid grid-cols-3 gap-2 mb-4 text-xs"></div>
-        <div id="word-dist-wrap" class="hidden">
-          <div class="text-xs font-bold text-zinc-300 mb-2">시도 횟수별 성공 분포</div>
-          <div id="guess-distribution" class="space-y-1.5 text-xs"></div>
-        </div>
+        <div id="word-dist-wrap" class="hidden"></div>
       </div>
 
       <div id="panel-ranking" class="hidden">
