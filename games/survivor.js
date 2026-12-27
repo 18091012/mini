@@ -201,13 +201,13 @@
       const nextLv = (player[opt.lvKey] || 0) + 1;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "choice-btn flex items-center gap-3";
+      btn.className = "choice-btn flex items-center justify-between gap-3";
       btn.innerHTML = `
-        <span class="w-9 h-9 rounded-lg bg-zinc-900 border border-zinc-700 flex items-center justify-center text-lg shrink-0">${opt.icon}</span>
-        <div class="flex-1 min-w-0">
-          <div class="text-xs font-black text-amber-300">[${idx + 1}] ${opt.title}</div>
-          <div class="text-[11px] font-bold text-sky-300 mt-0.5">${nextLv}/${MAX_LV}</div>
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-700 flex items-center justify-center text-2xl shrink-0">${opt.icon}</span>
+          <span class="text-base sm:text-lg font-black text-amber-300 truncate">[${idx + 1}] ${opt.title}</span>
         </div>
+        <span class="text-base sm:text-lg font-black text-sky-300 shrink-0 tabular-nums">${nextLv}/${MAX_LV}</span>
       `;
       btn.addEventListener("click", () => applyChoice(idx));
       levelupChoicesEl.appendChild(btn);
@@ -583,7 +583,7 @@
     },
     needsForfeit: () => !finished,
     getHelpContent: () => ({
-      title: "코어 서바이버 규칙",
+      title: "서바이버 규칙",
       html: "<p>WASD/방향키 또는 터치로 이동하며 자동 사격합니다. 레벨업 시 1/2/3으로 10종 업그레이드(각 4단계)를 선택하세요.</p>"
     })
   });
