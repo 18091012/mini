@@ -483,9 +483,9 @@
     ];
 
     lobbyGrid.innerHTML = cards.map((c) => `
-      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 min-w-0">
-        <div class="text-xs sm:text-sm font-black ${c.cls} whitespace-nowrap overflow-hidden text-ellipsis">${c.value}</div>
-        <div class="text-[11px] text-zinc-400 mt-0.5">${c.label}</div>
+      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center min-w-0">
+        <div class="text-lg sm:text-xl font-black ${c.cls} whitespace-nowrap overflow-hidden text-ellipsis leading-tight">${c.value}</div>
+        <div class="text-[11px] text-zinc-400 mt-0.5 text-center">${c.label}</div>
       </div>
     `).join("");
   }
