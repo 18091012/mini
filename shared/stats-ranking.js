@@ -420,6 +420,48 @@
     `;
   }
 
+  function getSummaryGridEl() {
+    const stWins = document.getElementById("st-wins");
+    return stWins ? stWins.parentElement : null;
+  }
+
+  const DEFAULT_SUMMARY_GRID_HTML = `
+    <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-wins" class="text-lg font-black">1</div><div class="text-[11px] text-zinc-400">웨이브</div></div>
+    <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-winrate" class="text-lg font-black text-emerald-400">0</div><div class="text-[11px] text-zinc-400">처치</div></div>
+    <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-metric3" class="text-lg font-black text-amber-400">1</div><div id="st-metric3-lbl" class="text-[11px] text-zinc-400">웨이브</div></div>
+    <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-metric4" class="text-lg font-black text-sky-400">0</div><div id="st-metric4-lbl" class="text-[11px] text-zinc-400">처치</div></div>
+  `;
+
+  function restoreDefaultSummaryGrid() {
+    const gridEl = getSummaryGridEl();
+    if (!gridEl) return;
+    if (!document.getElementById("st-wins")) {
+      gridEl.innerHTML = DEFAULT_SUMMARY_GRID_HTML;
+    }
+    gridEl.className = "grid grid-cols-4 gap-2 text-center mb-4";
+  }
+
+  function renderLobbySummaryGrid(data) {
+    const gridEl = getSummaryGridEl();
+    if (!gridEl) return;
+    const ptColor = data.points >= 0 ? "text-yellow-300" : "text-rose-400";
+    const cards = [
+      { label: "포인트", value: formatSignedPt(data.points), cls: ptColor },
+      { label: "총 승수", value: `${data.totalWins}승`, cls: "text-white" },
+      { label: "총 판수", value: `${data.totalPlayed}전`, cls: "text-amber-400" },
+      { label: "승률", value: `${data.winRate}%`, cls: "text-emerald-400" },
+      { label: "대상 승수", value: `${data.targetWins}승`, cls: "text-amber-300" },
+      { label: "대상 판수", value: `${data.targetPlayed}전`, cls: "text-sky-400" }
+    ];
+    gridEl.className = "grid grid-cols-3 gap-2 text-center mb-4";
+    gridEl.innerHTML = cards.map((c) => `
+      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+        <div class="text-base sm:text-lg font-black ${c.cls}">${c.value}</div>
+        <div class="text-[11px] text-zinc-400">${c.label}</div>
+      </div>
+    `).join("");
+  }
+
   function renderHelpModalContent(gameKey) {
     const tabsWrap = document.getElementById("help-game-tabs");
     const title = document.getElementById("help-title");
@@ -579,6 +621,10 @@
 
     distWrap.classList.add("hidden");
     const records = getUserRecordsByType(gType);
+
+    if (gType !== "lobby") {
+      restoreDefaultSummaryGrid();
+    }
 
     if (gType === "teemo") {
       const snap = (PAGE_TYPE === "teemo" && gameModules.teemo?.getSnapshot)
@@ -905,6 +951,7 @@
 
     // lobby (14개 게임 전부)
     const totalPlayed = records.length;
+    const totalPoints = records.reduce((acc, r) => acc + getRecordPoints(r), 0);
     const winCountGames = records.filter((r) => !LUCK_GAME_TYPES.has(r.game_type || "word") && r.game_type !== "reaction" && r.game_type !== "teemo");
     const totalWins = winCountGames.filter((r) => Boolean(r.is_win)).length;
     const nonPointGames = records.filter((r) => !POINT_GAME_TYPES.has(r.game_type || "word") && !LUCK_GAME_TYPES.has(r.game_type || "word") && r.game_type !== "reaction" && r.game_type !== "teemo");
@@ -936,12 +983,14 @@
 
     setText("stats-modal-title", "전체 게임 전적 및 랭킹");
     setText("stats-user-label", `${nickname} · 전체 ${totalPlayed}전 ${totalWins}승`);
-    setText("st-wins", `${totalWins}승`);
-    setText("st-winrate", `${getWinRate(npWins, nonPointGames.length)}%`);
-    setText("st-metric3-lbl", "총 판수");
-    setText("st-metric3", `${totalPlayed}전`);
-    setText("st-metric4-lbl", "승률대상");
-    setText("st-metric4", `${nonPointGames.length}전`);
+    renderLobbySummaryGrid({
+      points: totalPoints,
+      totalWins,
+      totalPlayed,
+      winRate: getWinRate(npWins, nonPointGames.length),
+      targetWins: npWins,
+      targetPlayed: nonPointGames.length
+    });
 
     const cards = [
       ["word", "단어추리", "text-emerald-400", "hover:border-emerald-500/50", "win"],
