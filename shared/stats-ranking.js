@@ -9,6 +9,46 @@
     showToast, closeAllModals, fetchAllRecordsFromDb, getUserRecordsByType
   } = internal;
 
+  const TEEMO_SKIN_IMAGES = {
+    happy_elf: "/games/assets/skins/행복한_엘프_티모.png",
+    recon_squad: "/games/assets/skins/정찰부대_티모.png",
+    badger: "/games/assets/skins/오소리_티모.png",
+    cottontail: "/games/assets/skins/복실복실_티모.png",
+    super: "/games/assets/skins/슈퍼_티모.png",
+    panda: "/games/assets/skins/판다_티모.png",
+    astronaut: "/games/assets/skins/우주비행사_티모.png",
+    little_devil: "/games/assets/skins/작은_악마_티모.png",
+    beemo: "/games/assets/skins/꿀잼_티모.png",
+    spirit_blossom: "/games/assets/skins/영혼의_꽃_티모.png",
+    firecracker: "/games/assets/skins/불꽃놀이_티모.png",
+    spirit_blossom_springs: "/games/assets/skins/영혼의_꽃_온천_티모.png",
+    omega_squad: "/games/assets/skins/오메가_분대_티모.png",
+    space_groove: "/games/assets/skins/우주_그루브_티모.png",
+    prestige_spirit_blossom: "/games/assets/skins/프레스티지_영혼의_꽃_티모.png"
+  };
+
+  function getTeemoOwnedSkinIds(snap, records) {
+    const set = new Set();
+    if (Array.isArray(snap?.ownedSkins)) {
+      for (const id of snap.ownedSkins) {
+        if (TEEMO_SKIN_IMAGES[id]) set.add(id);
+      }
+    }
+    if (snap?.equippedSkin && TEEMO_SKIN_IMAGES[snap.equippedSkin]) {
+      set.add(snap.equippedSkin);
+    }
+    for (const r of records || []) {
+      const raw = String(r.target_word || "");
+      const m = raw.match(/(?:skins|ownedSkins)=([^|]+)/);
+      if (m?.[1]) {
+        for (const id of m[1].split(",").map((s) => s.trim())) {
+          if (TEEMO_SKIN_IMAGES[id]) set.add(id);
+        }
+      }
+    }
+    return Array.from(set);
+  }
+
   const RANKING_DEFS = {
     word: {
       title: "단어추리",
@@ -420,6 +460,13 @@
     `;
   }
 
+  function setSummaryLabels(lbl1, lbl2) {
+    const wEl = document.getElementById("st-wins");
+    const rEl = document.getElementById("st-winrate");
+    if (wEl?.nextElementSibling) wEl.nextElementSibling.textContent = lbl1;
+    if (rEl?.nextElementSibling) rEl.nextElementSibling.textContent = lbl2;
+  }
+
   function ensureLobbySummaryGrid() {
     const panel = document.getElementById("panel-my-stats");
     const defaultGrid =
@@ -484,6 +531,7 @@
       { label: "대상 판수", value: `${data.targetPlayed}전`, cls: "text-sky-400" }
     ];
 
+    lobbyGrid.className = "grid grid-cols-3 gap-2 text-center mb-6";
     lobbyGrid.innerHTML = cards.map((c) => `
       <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center min-w-0">
         <div class="text-lg sm:text-xl font-black ${c.cls} whitespace-nowrap overflow-hidden text-ellipsis leading-tight">${c.value}</div>
@@ -667,19 +715,33 @@
         if (m.waveSet > bestWave) bestWave = m.waveSet;
         if (m.cs > totalCs) totalCs = m.cs;
       }
+      const ownedSkins = getTeemoOwnedSkinIds(snap, records);
+      const equippedSkin = snap?.equippedSkin || "";
+
       setText("stats-modal-title", "티모키우기 전적 및 랭킹");
       setText("stats-user-label", `${nickname} · 방치형 이어하기`);
+      setSummaryLabels("웨이브", "처치");
       setText("st-wins", `${bestWave}`);
       setText("st-winrate", totalCs.toLocaleString());
       setText("st-metric3-lbl", "웨이브");
       setText("st-metric3", `${bestWave}`);
       setText("st-metric4-lbl", "처치");
       setText("st-metric4", totalCs.toLocaleString());
-      subCards.className = "grid grid-cols-2 gap-2 mb-3 text-xs";
-      subCards.innerHTML = `
-        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-center"><div class="font-black text-sky-400 mb-1">웨이브</div><div class="text-white text-base font-black">${bestWave}</div></div>
-        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 text-center"><div class="font-black text-lime-400 mb-1">처치</div><div class="text-white text-base font-black">${totalCs.toLocaleString()}</div></div>
-      `;
+
+      subCards.className = "bg-zinc-950 border border-zinc-800 rounded-xl p-3 mb-3 text-xs";
+      if (!ownedSkins.length) {
+        subCards.innerHTML = '<div class="text-center text-zinc-500 py-2">보유 스킨 기록이 없습니다.</div>';
+      } else {
+        subCards.innerHTML = `
+          <div class="text-[11px] font-black text-lime-300 mb-2">보유 스킨 (${ownedSkins.length})</div>
+          <div class="flex flex-wrap gap-2">
+            ${ownedSkins.map((id) => {
+              const isEq = id === equippedSkin;
+              return `<img src="${TEEMO_SKIN_IMAGES[id]}" alt="${id}" class="w-12 h-12 rounded-lg object-cover border ${isEq ? "border-amber-400 ring-1 ring-amber-400/60" : "border-zinc-700"}" onerror="this.style.display='none'" />`;
+            }).join("")}
+          </div>
+        `;
+      }
       return;
     }
 
@@ -692,6 +754,7 @@
       const avg = played > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / played) : null;
       setText("stats-modal-title", "야찌 전적 및 랭킹");
       setText("stats-user-label", `${nickname} · 총 ${played}판`);
+      setSummaryLabels("최고점수", "평균점수");
       setText("st-wins", best !== null ? `${best}점` : "-");
       setText("st-winrate", avg !== null ? `${avg}점` : "-");
       setText("st-metric3-lbl", "야찌횟수");
@@ -715,6 +778,7 @@
       const last = played > 0 ? scores[scores.length - 1] : null;
       setText("stats-modal-title", "사이먼 전적 및 랭킹");
       setText("stats-user-label", `${nickname} · 총 ${played}판`);
+      setSummaryLabels("최고기록", "평균기록");
       setText("st-wins", best !== null ? `${best}R` : "-");
       setText("st-winrate", avg !== null ? `${avg}R` : "-");
       setText("st-metric3-lbl", "총 판수");
@@ -745,6 +809,7 @@
       const overallAvg = avgCnt > 0 ? Math.round(avgSum / avgCnt) : null;
       setText("stats-modal-title", "반응속도 전적 및 랭킹");
       setText("stats-user-label", `${nickname} · 총 ${played}판`);
+      setSummaryLabels("1회 최고", "1판 최고");
       setText("st-wins", bestSingle !== null ? `${bestSingle}ms` : "-");
       setText("st-winrate", bestGame !== null ? `${bestGame}ms` : "-");
       setText("st-metric3-lbl", "평균속도");
@@ -776,6 +841,7 @@
       }
       setText("stats-modal-title", "로또 전적 및 랭킹");
       setText("stats-user-label", `${nickname} · 총 ${played}회 ${wins}당첨`);
+      setSummaryLabels("당첨횟수", "포인트");
       setText("st-wins", `${wins}회`);
       setText("st-winrate", formatSignedPt(points));
       setText("st-metric3-lbl", "최고등수");
@@ -803,7 +869,8 @@
       }
       setText("stats-modal-title", "룰렛 전적 및 랭킹");
       setText("stats-user-label", `${nickname} · 총 ${played}스핀 ${hits}판 적중`);
-      setText("st-wins", `${hits}판`);
+      setSummaryLabels("구역 적중", "포인트");
+      setText("st-wins", totalHits.toLocaleString());
       setText("st-winrate", formatSignedPt(points));
       setText("st-metric3-lbl", "최대획득");
       setText("st-metric3", played > 0 ? formatSignedPt(maxGain) : "0pt");
@@ -826,6 +893,7 @@
       for (const r of records) { const pl = Number(r.placement); if (counts[pl] !== undefined) counts[pl] += 1; }
       setText("stats-modal-title", "섯다 전적 및 랭킹");
       setText("stats-user-label", `${nickname} · 총 ${played}전 ${wins}우승`);
+      setSummaryLabels("우승", "포인트");
       setText("st-wins", `${wins}회`);
       setText("st-winrate", formatSignedPt(points));
       setText("st-metric3-lbl", "우승률");
@@ -857,6 +925,7 @@
       }
       setText("stats-modal-title", "텍사스홀덤 전적 및 랭킹");
       setText("stats-user-label", `${nickname} · 총 ${played}전 ${wins}우승`);
+      setSummaryLabels("우승", "포인트");
       setText("st-wins", `${wins}회`);
       setText("st-winrate", formatSignedPt(points));
       setText("st-metric3-lbl", "우승률");
@@ -953,6 +1022,7 @@
       const s = summarizeRecords(records);
       setText("stats-modal-title", `${cfg.title} 전적 및 랭킹`);
       setText("stats-user-label", `${nickname} · 총 ${s.played}전 ${s.wins}승`);
+      setSummaryLabels("승수", "승률");
       setText("st-wins", `${s.wins}승`);
       setText("st-winrate", `${s.winRate}%`);
       setText("st-metric3-lbl", cfg.m3Lbl);
