@@ -435,15 +435,26 @@
   function restoreDefaultSummaryGrid() {
     const gridEl = getSummaryGridEl();
     if (!gridEl) return;
+    gridEl.style.display = "";
+    gridEl.style.gridTemplateColumns = "";
+    gridEl.style.gap = "";
     if (!document.getElementById("st-wins")) {
       gridEl.innerHTML = DEFAULT_SUMMARY_GRID_HTML;
     }
     gridEl.className = "grid grid-cols-4 gap-2 text-center mb-4";
+    const distWrap = document.getElementById("word-dist-wrap");
+    if (distWrap) distWrap.style.display = "";
   }
 
   function renderLobbySummaryGrid(data) {
     const gridEl = getSummaryGridEl();
     if (!gridEl) return;
+    const distWrap = document.getElementById("word-dist-wrap");
+    if (distWrap) {
+      distWrap.classList.add("hidden");
+      distWrap.style.display = "none";
+      distWrap.innerHTML = "";
+    }
     const ptColor = data.points >= 0 ? "text-yellow-300" : "text-rose-400";
     const cards = [
       { label: "포인트", value: formatSignedPt(data.points), cls: ptColor },
@@ -454,9 +465,12 @@
       { label: "대상 판수", value: `${data.targetPlayed}전`, cls: "text-sky-400" }
     ];
     gridEl.className = "grid grid-cols-3 gap-2 text-center mb-4";
+    gridEl.style.display = "grid";
+    gridEl.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
+    gridEl.style.gap = "8px";
     gridEl.innerHTML = cards.map((c) => `
-      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
-        <div class="text-base sm:text-lg font-black ${c.cls}">${c.value}</div>
+      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 min-w-0">
+        <div class="text-sm sm:text-base font-black ${c.cls} truncate">${c.value}</div>
         <div class="text-[11px] text-zinc-400">${c.label}</div>
       </div>
     `).join("");
