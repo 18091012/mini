@@ -20,7 +20,7 @@
 
   const BUNDLE_KEYS = [
     "word", "sudoku", "baseball", "nonogram", "crowns", "numberlink",
-    "holdem", "seotda", "roulette", "lotto", "reaction", "simon", "yahtzee", "teemo"
+    "holdem", "seotda", "roulette", "lotto", "reaction", "simon", "yahtzee", "teemo", "survivor"
   ];
   const RECORD_SELECT_COLS = "user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, knockouts, created_at";
 
@@ -32,7 +32,7 @@
     activeBundle: {
       updatedAt: 0,
       word: null, sudoku: null, baseball: null, nonogram: null, crowns: null, numberlink: null,
-      holdem: null, seotda: null, roulette: null, lotto: null, reaction: null, simon: null, yahtzee: null, teemo: null
+      holdem: null, seotda: null, roulette: null, lotto: null, reaction: null, simon: null, yahtzee: null, teemo: null, survivor: null
     },
     selectedStatsGame: PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE,
     activeStatsSubTab: "my",
@@ -335,7 +335,7 @@
     const homeTarget = PAGE_TYPE === "lobby" ? "./index.html" : "../index.html";
     const gamePrefix = PAGE_TYPE === "lobby" ? "./games" : ".";
     document.getElementById("btn-lobby")?.addEventListener("click", () => flushAndNavigate(homeTarget));
-    ["word", "sudoku", "baseball", "nonogram", "crowns", "numberlink", "holdem", "seotda", "roulette", "lotto", "reaction", "simon", "yahtzee", "teemo"].forEach((id) => {
+    BUNDLE_KEYS.forEach((id) => {
       document.getElementById(`card-select-${id}`)?.addEventListener("click", () => { location.href = `${gamePrefix}/${id}.html`; });
     });
 
