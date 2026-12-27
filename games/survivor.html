@@ -10,21 +10,29 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <style>
+    :root {
+      --bg-main: #121213;
+      --bg-surface: #1e1e20;
+    }
+
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
     }
+
     body {
       font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #0e1015;
+      background-color: var(--bg-main);
       color: #ffffff;
       margin: 0;
+      padding: 0;
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
       overflow-x: hidden;
     }
+
     .arena-wrap {
       position: relative;
       width: 100%;
@@ -33,6 +41,7 @@
       border-radius: 16px;
       overflow: hidden;
     }
+
     #survivor-canvas {
       display: block;
       width: 100%;
@@ -40,6 +49,7 @@
       aspect-ratio: 3 / 2;
       touch-action: none;
     }
+
     .choice-overlay {
       position: absolute;
       inset: 0;
@@ -52,6 +62,7 @@
       padding: 18px;
       z-index: 10;
     }
+
     .choice-btn {
       width: 100%;
       max-width: 430px;
@@ -63,16 +74,19 @@
       cursor: pointer;
       transition: border-color 0.15s ease, background-color 0.15s ease;
     }
+
     .choice-btn:hover {
       border-color: #f59e0b;
       background: #202633;
     }
+
     .stat-grid-5x2 {
       display: grid !important;
       grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
       gap: 6px !important;
       width: 100%;
     }
+
     .stat-cell {
       background: #1b202c;
       border: 1px solid #2b3242;
@@ -85,6 +99,7 @@
       gap: 2px;
       min-width: 0;
     }
+
     .stat-cell-top {
       display: flex;
       align-items: center;
@@ -94,6 +109,7 @@
       color: #cbd5e1;
       white-space: nowrap;
     }
+
     .stat-cell-val {
       font-size: 11.5px;
       font-weight: 900;
@@ -103,37 +119,56 @@
   </style>
 </head>
 <body data-page="survivor">
-  <div id="auth-gate" class="fixed inset-0 z-50 bg-[#0e1015] flex items-center justify-center p-4">
+  <!-- 필수 카카오 로그인 게이트 -->
+  <div id="auth-gate" class="fixed inset-0 z-50 bg-[#121213] flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
       <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 text-xs font-bold mb-3">
         서바이버 · 미니게임 허브
       </div>
       <h1 class="text-2xl font-black text-white mb-2">카카오 로그인이 필요합니다</h1>
       <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed mb-5">
-        전적·랭킹 기록을 위해 카카오 계정으로 로그인해 주세요.
+        계정별 전적, 사람들 랭킹, 진행 중인 게임 자동 저장을 위해 카카오 계정으로 로그인해 주세요.
       </p>
-      <button id="btn-gate-kakao-login" type="button" class="w-full py-3 rounded-xl bg-[#FEE500] text-[#191919] font-extrabold text-sm">
+      <button id="btn-gate-kakao-login" type="button" class="w-full py-3 rounded-xl bg-[#FEE500] hover:bg-[#f5dc00] active:scale-98 text-[#191919] font-extrabold text-sm transition">
         카카오로 계속하기
       </button>
       <p id="auth-gate-status" class="mt-3 text-xs text-zinc-500">세션 확인 중...</p>
     </div>
   </div>
 
+  <!-- 메인 앱 쉘 -->
   <div id="app-shell" class="hidden flex-1 flex flex-col">
-    <header class="w-full border-b border-zinc-800 bg-[#0e1015]/95 sticky top-0 z-30">
+    <!-- 공통 상단 헤더 -->
+    <header class="w-full border-b border-zinc-800 bg-[#121213]/95 sticky top-0 z-30">
       <div class="max-w-xl mx-auto px-2.5 sm:px-3 py-2 flex items-center justify-between gap-1.5">
         <div class="flex items-center gap-1 shrink-0">
-          <button id="btn-lobby" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] sm:text-xs font-bold">홈</button>
-          <button id="btn-help" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-[11px] sm:text-xs font-semibold">규칙</button>
-          <button id="btn-stats" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-[11px] sm:text-xs font-semibold">랭킹</button>
+          <button id="btn-lobby" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px] sm:text-xs font-bold transition whitespace-nowrap shrink-0">
+            홈
+          </button>
+          <button id="btn-help" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-[11px] sm:text-xs font-semibold transition whitespace-nowrap shrink-0">
+            규칙
+          </button>
+          <button id="btn-stats" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-[11px] sm:text-xs font-semibold transition whitespace-nowrap shrink-0">
+            랭킹
+          </button>
         </div>
-        <h1 class="text-base sm:text-xl font-black text-white truncate">서바이버</h1>
+
+        <div id="header-title-wrap" class="text-center min-w-0 truncate">
+          <h1 id="header-main-title" class="text-base sm:text-xl font-black tracking-tight text-white truncate">서바이버</h1>
+        </div>
+
         <div class="flex items-center gap-1 shrink-0">
-          <button id="btn-restart" type="button" class="px-2 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[11px] sm:text-xs font-bold">재시작</button>
-          <button id="btn-kakao-logout" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] sm:text-xs font-bold">로그아웃</button>
+          <button id="btn-kakao-logout" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] sm:text-xs font-bold transition whitespace-nowrap shrink-0">
+            로그아웃
+          </button>
+          <button id="btn-new-game" type="button" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 active:scale-95 text-amber-200 text-[11px] sm:text-xs font-bold shadow-sm transition whitespace-nowrap shrink-0">
+            새 게임
+          </button>
         </div>
       </div>
-      <div class="max-w-xl mx-auto px-3 pb-2 flex items-center justify-between text-[11px] text-zinc-400">
+
+      <!-- 서브 바: 서바이버 -->
+      <div id="subbar-survivor" class="max-w-xl mx-auto px-3 pb-2 flex items-center justify-between gap-2 text-[11px] text-zinc-400">
         <div class="flex items-center gap-3">
           <span>HP <strong id="hud-hp" class="text-emerald-400">120</strong></span>
           <span>XP <strong id="hud-xp" class="text-amber-300">0 / 4</strong></span>
@@ -141,13 +176,15 @@
           <span>처치 <strong id="hud-kills" class="text-rose-400">0</strong></span>
           <span>시간 <strong id="hud-time" class="text-cyan-400">0.0s</strong></span>
         </div>
-        <span class="hidden sm:inline text-zinc-500 font-bold">WASD / 방향키 / 터치 이동</span>
+        <span class="hidden sm:inline text-zinc-500 font-bold whitespace-nowrap">WASD / 방향키 / 터치 이동</span>
       </div>
     </header>
 
+    <!-- 토스트 영역 -->
     <div id="toast-container" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-xs px-4"></div>
 
-    <main class="flex-1 w-full max-w-xl mx-auto px-3 py-3 flex flex-col gap-3">
+    <!-- 서바이버 화면 -->
+    <main id="view-survivor" class="flex-1 w-full max-w-xl mx-auto px-3 py-3 flex flex-col justify-center gap-3">
       <div class="arena-wrap">
         <canvas id="survivor-canvas" width="600" height="400"></canvas>
 
@@ -159,21 +196,124 @@
         <div id="gameover-overlay" class="choice-overlay hidden">
           <div class="text-2xl font-black text-rose-400">게임 오버</div>
           <div id="gameover-summary" class="text-sm text-zinc-300"></div>
-          <button id="btn-gameover-retry" type="button" class="mt-2 px-6 py-2.5 rounded-xl bg-amber-500 text-zinc-950 text-sm font-black">다시 시작</button>
+          <button id="btn-gameover-retry" type="button" class="mt-2 px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-sm font-black transition">다시 시작</button>
         </div>
       </div>
 
-      <div class="bg-[#141720] border border-[#272c38] rounded-xl p-2.5">
+      <div class="bg-[#141720] border border-[#272c38] rounded-xl p-2.5 shadow-lg">
         <div id="build-summary" class="stat-grid-5x2"></div>
       </div>
     </main>
   </div>
 
-  <!-- core.js 공용 모달 4종 -->
-  <div id="modal-forfeit" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"><div class="bg-zinc-900 border border-rose-500/50 rounded-2xl max-w-sm w-full p-5 text-center"><div class="text-3xl mb-2">⚠️</div><h2 class="text-lg font-black mb-1.5">알림</h2><p id="forfeit-desc" class="text-xs text-zinc-300 mb-4"></p><div class="flex gap-2"><button id="btn-cancel-forfeit" type="button" class="flex-1 py-2.5 rounded-xl bg-zinc-800 text-sm font-bold">취소</button><button id="btn-confirm-forfeit" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-sm font-extrabold">확인</button></div></div></div>
-  <div id="modal-result" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"><div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-sm w-full p-5 text-center"><div id="result-emoji" class="text-4xl mb-2">🏆</div><h2 id="result-title" class="text-xl font-black mb-1">기록</h2><p id="result-subtitle" class="text-xs text-zinc-400 mb-4"></p><div id="result-extra-box" class="hidden bg-zinc-950 border border-zinc-800 rounded-xl p-3 mb-4"></div><div class="grid grid-cols-3 gap-2 mb-4"><div class="bg-zinc-800/70 rounded-xl p-2"><div id="res-col1" class="text-lg font-black">0</div><div id="res-lbl1" class="text-[11px] text-zinc-400">생존시간</div></div><div class="bg-zinc-800/70 rounded-xl p-2"><div id="res-col2" class="text-lg font-black text-emerald-400">0</div><div id="res-lbl2" class="text-[11px] text-zinc-400">처치수</div></div><div class="bg-zinc-800/70 rounded-xl p-2"><div id="res-col3" class="text-lg font-black text-amber-400">Lv.1</div><div id="res-lbl3" class="text-[11px] text-zinc-400">레벨</div></div></div><button id="btn-modal-next" type="button" class="w-full py-2.5 rounded-xl bg-emerald-600 text-sm font-extrabold">확인</button></div></div>
-  <div id="modal-help" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"><div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 max-h-[88dvh] overflow-y-auto"><div class="flex items-center justify-between mb-3"><h2 id="help-title" class="text-lg font-black">게임 규칙</h2><button id="btn-close-help" type="button" class="text-zinc-400 font-bold">✕</button></div><div id="help-game-tabs"></div><div id="help-body" class="space-y-2 text-xs text-zinc-300"></div><button id="btn-confirm-help" type="button" class="mt-4 w-full py-2.5 rounded-xl bg-emerald-600 text-sm font-bold">확인</button></div></div>
-  <div id="modal-stats" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"><div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 max-h-[90dvh] overflow-y-auto"><div class="flex items-center justify-between mb-3"><div><h2 id="stats-modal-title" class="text-lg font-black">전적 및 랭킹</h2><p id="stats-user-label" class="text-xs text-zinc-400"></p></div><button id="btn-close-stats" type="button" class="text-zinc-400 font-bold">✕</button></div><div id="stats-game-tabs"></div><div id="stats-sub-tabs" class="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-4 text-xs font-extrabold"><button id="tab-my-stats" type="button" class="py-2 rounded-lg">내 전적</button><button id="tab-ranking" type="button" class="py-2 rounded-lg">사람들 랭킹</button></div><div id="panel-my-stats"><div class="grid grid-cols-4 gap-2 text-center mb-4"><div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-wins" class="text-lg font-black">0</div><div class="text-[11px] text-zinc-400">생존초</div></div><div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-winrate" class="text-lg font-black text-emerald-400">0</div><div class="text-[11px] text-zinc-400">처치</div></div><div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-metric3" class="text-lg font-black text-amber-400">1</div><div id="st-metric3-lbl" class="text-[11px] text-zinc-400">레벨</div></div><div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-metric4" class="text-lg font-black text-sky-400">0</div><div id="st-metric4-lbl" class="text-[11px] text-zinc-400">기록</div></div></div><div id="stats-sub-cards"></div><div id="word-dist-wrap" class="hidden"><div id="guess-distribution"></div></div></div><div id="panel-ranking" class="hidden"><div id="rank-filter-bar"></div><div class="flex items-center justify-between gap-2 mb-3 text-xs"><div id="rank-sort-bar"></div><button id="btn-refresh-ranking" type="button" class="text-emerald-400 font-bold">새로고침</button></div><div id="ranking-list" class="space-y-2 text-xs"></div></div></div></div>
+  <!-- 패배 처리 경고 모달 -->
+  <div id="modal-forfeit" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-rose-500/50 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl">
+      <div class="text-3xl mb-2">⚠️</div>
+      <h2 class="text-lg font-black text-white mb-1.5">진행 중인 판이 종료됩니다</h2>
+      <p id="forfeit-desc" class="text-xs sm:text-sm text-zinc-300 leading-relaxed mb-4">
+        새 게임을 시작하면 현재 진행 중인 판은 기록 후 초기화됩니다.
+      </p>
+      <div class="flex gap-2">
+        <button type="button" id="btn-cancel-forfeit" class="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-sm transition">계속 플레이</button>
+        <button type="button" id="btn-confirm-forfeit" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm transition">새 게임 시작</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 게임 종료 결과 모달 -->
+  <div id="modal-result" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl">
+      <div id="result-emoji" class="text-4xl mb-2">🏆</div>
+      <h2 id="result-title" class="text-xl font-black text-white mb-1">게임 오버</h2>
+      <p id="result-subtitle" class="text-sm text-zinc-400 mb-4"></p>
+      <div id="result-extra-box" class="hidden bg-zinc-950 border border-zinc-800 rounded-xl p-3 mb-4"></div>
+      <div class="grid grid-cols-3 gap-2 mb-4 text-center">
+        <div class="bg-zinc-800/70 rounded-xl p-2">
+          <div id="res-col1" class="text-lg font-black text-white">0s</div>
+          <div id="res-lbl1" class="text-[11px] text-zinc-400">생존시간</div>
+        </div>
+        <div class="bg-zinc-800/70 rounded-xl p-2">
+          <div id="res-col2" class="text-lg font-black text-emerald-400">0</div>
+          <div id="res-lbl2" class="text-[11px] text-zinc-400">처치수</div>
+        </div>
+        <div class="bg-zinc-800/70 rounded-xl p-2">
+          <div id="res-col3" class="text-lg font-black text-amber-400">Lv.1</div>
+          <div id="res-lbl3" class="text-[11px] text-zinc-400">레벨</div>
+        </div>
+      </div>
+      <button type="button" id="btn-modal-next" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm transition">다시 시작</button>
+    </div>
+  </div>
+
+  <!-- 규칙 모달 -->
+  <div id="modal-help" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[88dvh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="help-title" class="text-lg font-black text-white">게임 규칙</h2>
+        <button type="button" id="btn-close-help" class="text-zinc-400 hover:text-white p-1 text-lg font-bold">✕</button>
+      </div>
+      <div id="help-game-tabs" class="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[11px] sm:text-xs font-extrabold"></div>
+      <div id="help-body" class="space-y-2.5 text-xs sm:text-sm text-zinc-300 leading-relaxed"></div>
+      <button type="button" id="btn-confirm-help" class="mt-4 w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">확인</button>
+    </div>
+  </div>
+
+  <!-- 전적 및 사람들 랭킹 모달 -->
+  <div id="modal-stats" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 id="stats-modal-title" class="text-lg font-black text-white">전적 및 사람들 랭킹</h2>
+          <p id="stats-user-label" class="text-xs text-zinc-400"></p>
+        </div>
+        <button type="button" id="btn-close-stats" class="text-zinc-400 hover:text-white p-1 text-lg font-bold">✕</button>
+      </div>
+
+      <div id="stats-game-tabs" class="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[11px] sm:text-xs font-extrabold"></div>
+
+      <div id="stats-sub-tabs" class="grid grid-cols-2 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-4 text-xs font-extrabold">
+        <button type="button" id="tab-my-stats" class="py-2 rounded-lg bg-zinc-700 text-white transition">내 전적</button>
+        <button type="button" id="tab-ranking" class="py-2 rounded-lg text-zinc-400 hover:text-white transition">사람들 랭킹</button>
+      </div>
+
+      <div id="panel-my-stats">
+        <div class="grid grid-cols-4 gap-2 text-center mb-4">
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+            <div id="st-wins" class="text-lg font-black text-white">0s</div>
+            <div class="text-[11px] text-zinc-400">생존초</div>
+          </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+            <div id="st-winrate" class="text-lg font-black text-emerald-400">0</div>
+            <div class="text-[11px] text-zinc-400">처치</div>
+          </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+            <div id="st-metric3" class="text-lg font-black text-amber-400">1</div>
+            <div id="st-metric3-lbl" class="text-[11px] text-zinc-400">레벨</div>
+          </div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
+            <div id="st-metric4" class="text-lg font-black text-sky-400">0</div>
+            <div id="st-metric4-lbl" class="text-[11px] text-zinc-400">판수</div>
+          </div>
+        </div>
+
+        <div id="stats-sub-cards" class="grid grid-cols-3 gap-2 mb-4 text-xs"></div>
+        <div id="word-dist-wrap" class="hidden">
+          <div class="text-xs font-bold text-zinc-300 mb-2">시도 횟수별 성공 분포</div>
+          <div id="guess-distribution" class="space-y-1.5 text-xs"></div>
+        </div>
+      </div>
+
+      <div id="panel-ranking" class="hidden">
+        <div id="rank-filter-bar" class="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2 text-xs font-extrabold"></div>
+        <div class="flex items-center justify-between gap-2 mb-3 text-xs">
+          <div id="rank-sort-bar" class="inline-flex bg-zinc-950 p-1 rounded-xl border border-zinc-800 font-extrabold"></div>
+          <button type="button" id="btn-refresh-ranking" class="text-emerald-400 hover:text-emerald-300 font-bold shrink-0">새로고침</button>
+        </div>
+        <div id="ranking-list" class="space-y-2 text-xs"></div>
+      </div>
+    </div>
+  </div>
 
   <script src="../shared/core.js"></script>
   <script src="./survivor.js"></script>
