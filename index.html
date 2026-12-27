@@ -34,6 +34,18 @@
       flex-direction: column;
       overflow-x: hidden;
     }
+
+    #default-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    #lobby-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
   </style>
 </head>
 <body data-page="lobby">
@@ -100,7 +112,6 @@
       </div>
 
       <div class="grid grid-cols-2 auto-rows-fr gap-3 sm:gap-4 items-stretch">
-        <!-- 카드 1: 단어추리 -->
         <button type="button" id="card-select-word" class="w-full h-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-emerald-500/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2.5">
@@ -120,7 +131,6 @@
           </div>
         </button>
 
-        <!-- 카드 2: 스도쿠 -->
         <button type="button" id="card-select-sudoku" class="w-full h-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-sky-500/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2.5">
@@ -138,7 +148,6 @@
           </div>
         </button>
 
-        <!-- 카드 3: 숫자야구 -->
         <button type="button" id="card-select-baseball" class="w-full h-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-amber-500/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2.5">
@@ -156,7 +165,6 @@
           </div>
         </button>
 
-        <!-- 카드 4: 노노그램 -->
         <button type="button" id="card-select-nonogram" class="w-full h-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-purple-500/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2.5">
@@ -175,7 +183,6 @@
           </div>
         </button>
 
-        <!-- 카드 5: 크라운즈 -->
         <button type="button" id="card-select-crowns" class="w-full h-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-rose-400/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2.5">
@@ -190,7 +197,6 @@
           </div>
         </button>
 
-        <!-- 카드 6: 넘버링크 -->
         <button type="button" id="card-select-numberlink" class="w-full h-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-cyan-400/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2.5">
@@ -205,7 +211,6 @@
           </div>
         </button>
 
-        <!-- 카드 7: 텍사스홀덤 -->
         <button type="button" id="card-select-holdem" class="w-full h-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-yellow-500/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2.5">
@@ -220,7 +225,6 @@
           </div>
         </button>
 
-        <!-- 카드 8: 섯다 -->
         <button type="button" id="card-select-seotda" class="w-full h-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-lime-500/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2.5">
@@ -235,7 +239,6 @@
           </div>
         </button>
 
-        <!-- 카드 9: 룰렛 -->
         <button type="button" id="card-select-roulette" class="w-full h-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-orange-400/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2.5">
@@ -250,7 +253,6 @@
           </div>
         </button>
 
-        <!-- 카드 10: 로또 -->
         <button type="button" id="card-select-lotto" class="w-full h-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-indigo-400/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2.5">
@@ -265,7 +267,6 @@
           </div>
         </button>
 
-        <!-- 카드 11: 반응속도 -->
         <button type="button" id="card-select-reaction" class="w-full h-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-rose-500/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2.5">
@@ -280,7 +281,6 @@
           </div>
         </button>
 
-        <!-- 카드 12: 사이먼 -->
         <button type="button" id="card-select-simon" class="w-full h-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-teal-400/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2.5">
@@ -295,7 +295,6 @@
           </div>
         </button>
 
-        <!-- 카드 13: 야찌 -->
         <button type="button" id="card-select-yahtzee" class="w-full h-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-amber-400/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2.5">
@@ -310,7 +309,6 @@
           </div>
         </button>
 
-        <!-- 카드 14: 티모키우기 -->
         <button type="button" id="card-select-teemo" class="w-full h-full text-left bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 hover:border-lime-400/60 rounded-2xl p-4 transition shadow-lg group flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-center justify-between gap-2 mb-2.5">
@@ -400,7 +398,7 @@
       </div>
 
       <div id="panel-my-stats">
-        <div class="grid grid-cols-4 gap-2 text-center mb-4">
+        <div id="default-summary-grid" class="grid grid-cols-4 gap-2 text-center mb-4">
           <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2">
             <div id="st-wins" class="text-lg font-black text-white">0승</div>
             <div class="text-[11px] text-zinc-400">승수</div>
