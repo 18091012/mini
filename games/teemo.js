@@ -597,17 +597,53 @@
   }
 
   function renderSkinCard(skinId) {
-    const skin = SKINS[skinId], card = document.getElementById(`skin-card-${skinId}`), badge = document.getElementById(`skin-badge-${skinId}`), btn = document.getElementById(`btn-skin-${skinId}`);
+    const skin = SKINS[skinId];
+    const card = document.getElementById(`skin-card-${skinId}`);
+    const badge = document.getElementById(`skin-badge-${skinId}`);
+    const btn = document.getElementById(`btn-skin-${skinId}`);
     if (!skin || !card || !badge || !btn) return;
-    const owned = (state.ownedSkins || []).includes(skinId), equipped = state.equippedSkin === skinId;
-    const unlocked = state.waveSet >= skin.unlockWave, canAfford = state.gold >= skin.price;
-    const priceText = skin.price ? `${fmt(skin.price)} G` : "?";
-    card.classList.toggle("equipped", equipped); btn.classList.toggle("equipped", equipped);
-    if (equipped) { card.classList.remove("locked"); badge.textContent = "착용 중"; badge.className = "skin-badge equipped"; btn.textContent = "해제"; btn.disabled = false; }
-    else if (owned) { card.classList.remove("locked"); badge.textContent = "보유 중"; badge.className = "skin-badge"; btn.textContent = "착용"; btn.disabled = false; }
-    else if (!unlocked) { card.classList.add("locked"); badge.textContent = `웨이브 ${skin.unlockWave}-1 필요`; badge.className = "skin-badge"; btn.textContent = priceText; btn.disabled = true; }
-    else if (!skin.price || !canAfford) { card.classList.remove("locked"); badge.textContent = skin.price ? "골드 부족" : "미보유"; badge.className = "skin-badge"; btn.textContent = priceText; btn.disabled = true; }
-    else { card.classList.remove("locked"); badge.textContent = "구매 가능"; badge.className = "skin-badge"; btn.textContent = priceText; btn.disabled = false; }
+
+    const owned = (state.ownedSkins || []).includes(skinId);
+    const equipped = state.equippedSkin === skinId;
+    const unlocked = state.waveSet >= skin.unlockWave;
+    const hasPrice = typeof skin.price === "number" && skin.price > 0;
+    const canAfford = hasPrice && state.gold >= skin.price;
+    const priceText = hasPrice ? `${fmt(skin.price)} G` : "?";
+
+    card.classList.toggle("equipped", equipped);
+    btn.classList.toggle("equipped", equipped);
+
+    if (equipped) {
+      card.classList.remove("locked");
+      badge.textContent = "착용 중";
+      badge.className = "skin-badge equipped";
+      btn.textContent = "해제";
+      btn.disabled = false;
+    } else if (owned) {
+      card.classList.remove("locked");
+      badge.textContent = "보유 중";
+      badge.className = "skin-badge";
+      btn.textContent = "착용";
+      btn.disabled = false;
+    } else if (!unlocked) {
+      card.classList.add("locked");
+      badge.textContent = `웨이브 ${skin.unlockWave}-1 필요`;
+      badge.className = "skin-badge";
+      btn.textContent = priceText;
+      btn.disabled = true;
+    } else if (!hasPrice || !canAfford) {
+      card.classList.remove("locked");
+      badge.textContent = hasPrice ? "골드 부족" : "미보유";
+      badge.className = "skin-badge";
+      btn.textContent = priceText;
+      btn.disabled = true;
+    } else {
+      card.classList.remove("locked");
+      badge.textContent = "구매 가능";
+      badge.className = "skin-badge";
+      btn.textContent = priceText;
+      btn.disabled = false;
+    }
   }
 
   function renderUI() {
