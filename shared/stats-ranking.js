@@ -803,12 +803,73 @@
     }
 
     const modeConfigs = {
-      word: { title: "단어추리", color: "text-emerald-400", m3Lbl: "평균 시도", m4Lbl: "최대 연승", grid: "grid-cols-3", modes: [["5","5칸"],["6","6칸"],["7","7칸"]] },
-      sudoku: { title: "스도쿠", color: "text-sky-400", m3Lbl: "최단 시간", m4Lbl: "평균 시간", grid: "grid-cols-3", modes: [["easy","쉬움"],["medium","보통"],["hard","어려움"]] },
-      baseball: { title: "숫자야구", color: "text-amber-400", m3Lbl: "승리 평균", m4Lbl: "총 판수", grid: "grid-cols-2", modes: [["3_nodup","3자리"],["3_dup","3자리(중복)"],["4_nodup","4자리"],["4_dup","4자리(중복)"]] },
-      nonogram: { title: "노노그램", color: "text-purple-400", m3Lbl: "최단 시간", m4Lbl: "평균 시간", grid: "grid-cols-3", modes: [["easy","5×5"],["medium","10×10"],["hard","15×15"]] },
-      crowns: { title: "크라운즈", color: "text-amber-300", m3Lbl: "최단 시간", m4Lbl: "평균 시간", grid: "grid-cols-3", modes: [["easy","5×5"],["medium","7×7"],["hard","9×9"]] },
-      numberlink: { title: "넘버링크", color: "text-cyan-300", m3Lbl: "최단 시간", m4Lbl: "평균 시간", grid: "grid-cols-3", modes: [["easy","6×6"],["medium","8×8"],["hard","10×10"]] }
+      word: {
+        title: "단어추리",
+        m3Lbl: "평균 시도",
+        m4Lbl: "최대 연승",
+        grid: "grid-cols-3",
+        modes: [
+          ["5", "5칸", "text-emerald-400"],
+          ["6", "6칸", "text-sky-400"],
+          ["7", "7칸", "text-amber-300"]
+        ]
+      },
+      sudoku: {
+        title: "스도쿠",
+        m3Lbl: "최단 시간",
+        m4Lbl: "평균 시간",
+        grid: "grid-cols-3",
+        modes: [
+          ["easy", "쉬움", "text-emerald-400"],
+          ["medium", "보통", "text-amber-300"],
+          ["hard", "어려움", "text-rose-400"]
+        ]
+      },
+      baseball: {
+        title: "숫자야구",
+        m3Lbl: "승리 평균",
+        m4Lbl: "총 판수",
+        grid: "grid-cols-4",
+        modes: [
+          ["3_nodup", "3자리", "text-amber-300"],
+          ["3_dup", "3중복", "text-orange-400"],
+          ["4_nodup", "4자리", "text-sky-400"],
+          ["4_dup", "4중복", "text-violet-400"]
+        ]
+      },
+      nonogram: {
+        title: "노노그램",
+        m3Lbl: "최단 시간",
+        m4Lbl: "평균 시간",
+        grid: "grid-cols-3",
+        modes: [
+          ["easy", "5×5", "text-emerald-400"],
+          ["medium", "10×10", "text-purple-400"],
+          ["hard", "15×15", "text-rose-400"]
+        ]
+      },
+      crowns: {
+        title: "크라운즈",
+        m3Lbl: "최단 시간",
+        m4Lbl: "평균 시간",
+        grid: "grid-cols-3",
+        modes: [
+          ["easy", "5×5", "text-emerald-400"],
+          ["medium", "7×7", "text-amber-300"],
+          ["hard", "9×9", "text-rose-400"]
+        ]
+      },
+      numberlink: {
+        title: "넘버링크",
+        m3Lbl: "최단 시간",
+        m4Lbl: "평균 시간",
+        grid: "grid-cols-3",
+        modes: [
+          ["easy", "6×6", "text-emerald-400"],
+          ["medium", "8×8", "text-cyan-300"],
+          ["hard", "10×10", "text-fuchsia-400"]
+        ]
+      }
     };
 
     if (modeConfigs[gType]) {
@@ -823,8 +884,8 @@
       setText("st-metric4-lbl", cfg.m4Lbl);
       setText("st-metric4", gType === "word" ? `${s.maxStreak}연승` : (gType === "baseball" ? `${s.played}전` : formatSec(s.avgSec)));
 
-      subCards.className = `${cfg.grid} gap-2 mb-3 text-xs`;
-      subCards.innerHTML = cfg.modes.map(([id, lbl]) => {
+      subCards.className = `grid ${cfg.grid} gap-1.5 mb-3 text-xs`;
+      subCards.innerHTML = cfg.modes.map(([id, lbl, colorClass]) => {
         const sub = summarizeRecords(records.filter((r) => String(r.mode) === id));
         const extra = gType === "word"
           ? `평균 ${sub.played > 0 ? sub.avgAttempts + "회" : "-"} · 연승 ${sub.maxStreak}`
@@ -832,10 +893,10 @@
             ? `평균 ${sub.avgWinAttempts}회 · 최소 ${sub.bestTries !== null ? sub.bestTries + "회" : "-"}`
             : `최단 ${formatSec(sub.bestSec)} · 평균 ${formatSec(sub.avgSec)}`);
         return `
-          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center">
-            <div class="font-black ${cfg.color} mb-1">${lbl}</div>
-            <div class="text-white font-bold">${sub.wins}승 / ${sub.played}전 (${sub.winRate}%)</div>
-            <div class="text-[10px] text-zinc-400 mt-0.5">${extra}</div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center min-w-0">
+            <div class="font-black ${colorClass} mb-1 truncate">${lbl}</div>
+            <div class="text-white font-bold whitespace-nowrap">${sub.wins}승 / ${sub.played}전 (${sub.winRate}%)</div>
+            <div class="text-[10px] text-zinc-400 mt-0.5 truncate">${extra}</div>
           </div>
         `;
       }).join("");
