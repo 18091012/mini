@@ -606,9 +606,7 @@
     const owned = (state.ownedSkins || []).includes(skinId);
     const equipped = state.equippedSkin === skinId;
     const unlocked = state.waveSet >= skin.unlockWave;
-    const hasPrice = typeof skin.price === "number" && skin.price > 0;
-    const canAfford = hasPrice && state.gold >= skin.price;
-    const priceText = hasPrice ? `${fmt(skin.price)} G` : "?";
+    const priceText = skin.price ? `${fmt(skin.price)} G` : "?";
 
     card.classList.toggle("equipped", equipped);
     card.classList.toggle("locked", !owned && !unlocked);
@@ -629,12 +627,12 @@
       badge.className = "skin-badge";
       btn.textContent = priceText;
       btn.disabled = true;
-    } else if (!hasPrice) {
+    } else if (!skin.price) {
       badge.textContent = "미보유";
       badge.className = "skin-badge";
       btn.textContent = "?";
       btn.disabled = true;
-    } else if (!canAfford) {
+    } else if (state.gold < skin.price) {
       badge.textContent = "골드 부족";
       badge.className = "skin-badge";
       btn.textContent = priceText;
