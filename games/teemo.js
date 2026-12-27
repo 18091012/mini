@@ -39,7 +39,7 @@
       id: "cottontail", name: "복실복실 티모",
       imageUrl: `${SKIN_IMG_BASE}복실복실_티모.png`,
       modelUrl: `${MODEL_BASE}복실복실_티모.glb`, rModelUrl: `${MODEL_BASE}복실복실_티모R.glb`,
-      price: null, unlockWave: 41, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
+      price: 1, unlockWave: 41, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
     },
     super: {
       id: "super", name: "슈퍼 티모",
