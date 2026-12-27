@@ -419,13 +419,20 @@
   }
 
   function triggerStatikkChain(originMob) {
-    const alive = mobs.filter((m) => m.hp > 0); if (!alive.length) return;
+    const alive = mobs.filter((m) => m.hp > 0);
+    if (!alive.length) return;
     const ordered = [originMob, ...alive.filter((m) => m.id !== originMob?.id)].filter(Boolean).slice(0, 3);
     spawnChainLightning3DHook?.(ordered);
     const eOn = state.eEnabled && state.skE > 0;
+    const hasLiandry = hasItem("liandrys_torment");
     for (const m of ordered) {
       applyDamageToMob(m, 0.5, "⚡", false, 1.0, false);
-      if (eOn) upsertMobDot(m, { source: "E", timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1] });
+      if (eOn) {
+        upsertMobDot(m, { source: "E", timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1] });
+        if (hasLiandry) {
+          upsertMobDot(m, { source: "LIANDRY", timer: 5.0, dmgPerSec: m.maxHp * 0.01 });
+        }
+      }
     }
     checkWaveClear();
   }
