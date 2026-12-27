@@ -34,6 +34,78 @@
       imageUrl: `${SKIN_IMG_BASE}오소리_티모.png`,
       modelUrl: `${MODEL_BASE}오소리_티모.glb`, rModelUrl: `${MODEL_BASE}오소리_티모R.glb`,
       price: 400000000, unlockWave: 31, bonusAd: 0, bonusAs: 0, bonusCritDmg: 1.0
+    },
+    cottontail: {
+      id: "cottontail", name: "복실복실 티모",
+      imageUrl: `${SKIN_IMG_BASE}복실복실_티모.png`,
+      modelUrl: `${MODEL_BASE}복실복실_티모.glb`, rModelUrl: `${MODEL_BASE}복실복실_티모R.glb`,
+      price: null, unlockWave: 41, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
+    },
+    super: {
+      id: "super", name: "슈퍼 티모",
+      imageUrl: `${SKIN_IMG_BASE}슈퍼_티모.png`,
+      modelUrl: `${MODEL_BASE}슈퍼_티모.glb`, rModelUrl: `${MODEL_BASE}슈퍼_티모R.glb`,
+      price: null, unlockWave: 51, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
+    },
+    panda: {
+      id: "panda", name: "판다 티모",
+      imageUrl: `${SKIN_IMG_BASE}판다_티모.png`,
+      modelUrl: `${MODEL_BASE}판다_티모.glb`, rModelUrl: `${MODEL_BASE}판다_티모R.glb`,
+      price: null, unlockWave: 61, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
+    },
+    astronaut: {
+      id: "astronaut", name: "우주비행사 티모",
+      imageUrl: `${SKIN_IMG_BASE}우주비행사_티모.png`,
+      modelUrl: `${MODEL_BASE}우주비행사_티모.glb`, rModelUrl: `${MODEL_BASE}우주비행사_티모R.glb`,
+      price: null, unlockWave: 71, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
+    },
+    little_devil: {
+      id: "little_devil", name: "작은 악마 티모",
+      imageUrl: `${SKIN_IMG_BASE}작은_악마_티모.png`,
+      modelUrl: `${MODEL_BASE}작은_악마_티모.glb`, rModelUrl: `${MODEL_BASE}작은_악마_티모R.glb`,
+      price: null, unlockWave: 81, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
+    },
+    beemo: {
+      id: "beemo", name: "꿀잼 티모",
+      imageUrl: `${SKIN_IMG_BASE}꿀잼_티모.png`,
+      modelUrl: `${MODEL_BASE}꿀잼_티모.glb`, rModelUrl: `${MODEL_BASE}꿀잼_티모R.glb`,
+      price: null, unlockWave: 91, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
+    },
+    spirit_blossom: {
+      id: "spirit_blossom", name: "영혼의 꽃 티모",
+      imageUrl: `${SKIN_IMG_BASE}영혼의_꽃_티모.png`,
+      modelUrl: `${MODEL_BASE}영혼의_꽃_티모.glb`, rModelUrl: `${MODEL_BASE}영혼의_꽃_티모R.glb`,
+      price: null, unlockWave: 101, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
+    },
+    firecracker: {
+      id: "firecracker", name: "불꽃놀이 티모",
+      imageUrl: `${SKIN_IMG_BASE}불꽃놀이_티모.png`,
+      modelUrl: `${MODEL_BASE}불꽃놀이_티모.glb`, rModelUrl: `${MODEL_BASE}불꽃놀이_티모R.glb`,
+      price: null, unlockWave: 111, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
+    },
+    spirit_blossom_springs: {
+      id: "spirit_blossom_springs", name: "영혼의 꽃 온천 티모",
+      imageUrl: `${SKIN_IMG_BASE}영혼의_꽃_온천_티모.png`,
+      modelUrl: `${MODEL_BASE}영혼의_꽃_온천_티모.glb`, rModelUrl: `${MODEL_BASE}영혼의_꽃_온천_티모R.glb`,
+      price: null, unlockWave: 121, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
+    },
+    omega_squad: {
+      id: "omega_squad", name: "오메가 분대 티모",
+      imageUrl: `${SKIN_IMG_BASE}오메가_분대_티모.png`,
+      modelUrl: `${MODEL_BASE}오메가_분대_티모.glb`, rModelUrl: `${MODEL_BASE}오메가_분대_티모R.glb`,
+      price: null, unlockWave: 131, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
+    },
+    space_groove: {
+      id: "space_groove", name: "우주 그루브 티모",
+      imageUrl: `${SKIN_IMG_BASE}우주_그루브_티모.png`,
+      modelUrl: `${MODEL_BASE}우주_그루브_티모.glb`, rModelUrl: `${MODEL_BASE}우주_그루브_티모R.glb`,
+      price: null, unlockWave: 141, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
+    },
+    prestige_spirit_blossom: {
+      id: "prestige_spirit_blossom", name: "프레스티지 영혼의 꽃 티모",
+      imageUrl: `${SKIN_IMG_BASE}프레스티지_영혼의_꽃_티모.png`,
+      modelUrl: `${MODEL_BASE}프레스티지_영혼의_꽃_티모.glb`, rModelUrl: `${MODEL_BASE}프레스티지_영혼의_꽃_티모R.glb`,
+      price: null, unlockWave: 151, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
     }
   };
 
