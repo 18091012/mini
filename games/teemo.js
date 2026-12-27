@@ -493,7 +493,7 @@
   function triggerStatikkChain(originMob) {
     const alive = mobs.filter((m) => m.hp > 0);
     if (!alive.length) return;
-    const ordered = [originMob, ...alive.filter((m) => m.id !== originMob?.id)].filter(Boolean).slice(0, 3);
+    const ordered = [originMob, ...alive.filter((m) => m.id !== originMob?.id)].filter(Boolean).slice(0, 4);
     spawnChainLightning3DHook?.(ordered);
     const eOn = state.eEnabled && state.skE > 0;
     const hasLiandry = hasItem("liandrys_torment");
@@ -541,7 +541,7 @@
     if (cd.r > 0 || !alive.length || state.mp < mpCost) return;
     state.mp -= mpCost; cd.r = R_CD[rIdx] * getCdMul(); teemoPlayAnimHook?.("spell4");
     const rDotMul = R_DOT_MULT[rIdx] * getItemStats().rDotMul;
-    alive.slice(0, 3).forEach((m, i) => {
+    alive.slice(0, 7).forEach((m, i) => {
       const dur = 0.52 + i * 0.06; throwTeemoRHook?.(m, dur);
       const dots = [{ timer: 4.0, dmgPerSec: getAd() * rDotMul, source: "R" }];
       if (hasItem("liandrys_torment")) dots.push({ timer: 5.0, dmgPerSec: m.maxHp * 0.01, source: "LIANDRY" });
