@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>코어 서바이버 - 미니게임 허브</title>
+  <title>서바이버 - 미니게임 허브</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -43,24 +43,25 @@
     .choice-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(6, 9, 16, 0.86);
+      background: rgba(6, 9, 16, 0.88);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 10px;
-      padding: 16px;
+      gap: 12px;
+      padding: 18px;
       z-index: 10;
     }
     .choice-btn {
       width: 100%;
-      max-width: 380px;
+      max-width: 430px;
       text-align: left;
       background: #171b24;
-      border: 1px solid #32394a;
-      border-radius: 12px;
-      padding: 11px 14px;
+      border: 1.5px solid #32394a;
+      border-radius: 14px;
+      padding: 14px 16px;
       cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
     }
     .choice-btn:hover {
       border-color: #f59e0b;
@@ -105,7 +106,7 @@
   <div id="auth-gate" class="fixed inset-0 z-50 bg-[#0e1015] flex items-center justify-center p-4">
     <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
       <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 text-xs font-bold mb-3">
-        코어 서바이버 · 미니게임 허브
+        서바이버 · 미니게임 허브
       </div>
       <h1 class="text-2xl font-black text-white mb-2">카카오 로그인이 필요합니다</h1>
       <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed mb-5">
@@ -126,7 +127,7 @@
           <button id="btn-help" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-[11px] sm:text-xs font-semibold">규칙</button>
           <button id="btn-stats" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 text-[11px] sm:text-xs font-semibold">랭킹</button>
         </div>
-        <h1 class="text-base sm:text-xl font-black text-white truncate">코어 서바이버</h1>
+        <h1 class="text-base sm:text-xl font-black text-white truncate">서바이버</h1>
         <div class="flex items-center gap-1 shrink-0">
           <button id="btn-restart" type="button" class="px-2 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[11px] sm:text-xs font-bold">재시작</button>
           <button id="btn-kakao-logout" type="button" class="px-2 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] sm:text-xs font-bold">로그아웃</button>
@@ -151,14 +152,14 @@
         <canvas id="survivor-canvas" width="600" height="400"></canvas>
 
         <div id="levelup-overlay" class="choice-overlay hidden">
-          <div class="text-sm font-black text-amber-300">코어 오버클럭 선택 (1 / 2 / 3)</div>
-          <div id="levelup-choices" class="w-full flex flex-col items-center gap-2"></div>
+          <div class="text-lg sm:text-xl font-black text-amber-300 tracking-tight">업그레이드 선택 (1 / 2 / 3)</div>
+          <div id="levelup-choices" class="w-full flex flex-col items-center gap-2.5"></div>
         </div>
 
         <div id="gameover-overlay" class="choice-overlay hidden">
-          <div class="text-xl font-black text-rose-400">코어 파괴</div>
-          <div id="gameover-summary" class="text-xs text-zinc-300"></div>
-          <button id="btn-gameover-retry" type="button" class="mt-2 px-5 py-2.5 rounded-xl bg-amber-500 text-zinc-950 text-sm font-black">다시 시작</button>
+          <div class="text-2xl font-black text-rose-400">게임 오버</div>
+          <div id="gameover-summary" class="text-sm text-zinc-300"></div>
+          <button id="btn-gameover-retry" type="button" class="mt-2 px-6 py-2.5 rounded-xl bg-amber-500 text-zinc-950 text-sm font-black">다시 시작</button>
         </div>
       </div>
 
