@@ -101,7 +101,7 @@
       label: "흡혈",
       icon: "🩸",
       title: "흡혈",
-      apply: (p) => { p.leechRatio = Number((p.leechRatio + 0.002).toFixed(4)); }
+      apply: (p) => { p.leechRatio = Number((p.leechRatio + 0.005).toFixed(4)); }
     },
     {
       id: "speed",
@@ -146,7 +146,7 @@
       speed: 225, hp: 120, maxHp: 120,
       dmg: 30, fireCd: 0, fireRate: 1.5,
       burstCount: 1, burstInterval: 0.08,
-      projectiles: 1, pierce: 1,
+      projectiles: 1, pierce: 0,
       splashRadius: 38, orbitCount: 0,
       magnetRadius: 115, leechRatio: 0,
       dmgLv: 0, projLv: 0, burstLv: 0, rateLv: 0, pierceLv: 0,
@@ -309,7 +309,7 @@
       bullets.push({
         x: player.x, y: player.y,
         vx: Math.cos(ang) * 480, vy: Math.sin(ang) * 480,
-        pierceLeft: player.pierce,
+        pierceLeft: Math.max(0, player.pierce),
         hitIds: new Set(),
         life: 1.4
       });
@@ -413,16 +413,16 @@
       let removeBullet = b.life <= 0 || b.x < -30 || b.x > w + 30 || b.y < -30 || b.y > h + 30;
       for (let j = 0; j < enemies.length && !removeBullet; j++) {
         const e = enemies[j];
-        if (e.hp <= 0 || b.hitIds.has(j)) continue;
+        if (e.hp <= 0 || b.hitIds.has(e.id)) continue;
         if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + 6.5) {
-          b.hitIds.add(j);
+          b.hitIds.add(e.id);
           const dmg = Math.round(player.dmg);
           e.hp -= dmg;
           e.flash = 0.08;
           addPopup(e.x, e.y - 8, `${dmg}`, COLORS.bullet);
           triggerSplash(b.x, b.y, e);
-          if (b.pierceLeft > 0) b.pierceLeft -= 1;
-          else removeBullet = true;
+          b.pierceLeft -= 1;
+          if (b.pierceLeft < 0) removeBullet = true;
         }
       }
       if (removeBullet) bullets.splice(i, 1);
@@ -466,7 +466,7 @@
         enemies.splice(i, 1);
         kills += 1;
         if (player.leechRatio > 0) {
-          player.hp = Math.min(player.maxHp, player.hp + player.maxHp * player.leechRatio * 0.65);
+          player.hp = Math.min(player.maxHp, player.hp + player.maxHp * player.leechRatio);
         }
         persistNow();
       }
@@ -662,7 +662,7 @@
       speed: 225, hp: 120, maxHp: 120,
       dmg: 30, fireCd: 0, fireRate: 1.5,
       burstCount: 1, burstInterval: 0.08,
-      projectiles: 1, pierce: 1,
+      projectiles: 1, pierce: 0,
       splashRadius: 38, orbitCount: 0,
       magnetRadius: 115, leechRatio: 0,
       dmgLv: 0, projLv: 0, burstLv: 0, rateLv: 0, pierceLv: 0,
