@@ -993,6 +993,18 @@
     };
   }
 
+  function ensureStandardSummaryGrid() {
+    const wrap = document.querySelector("#panel-my-stats > div.grid");
+    if (!wrap || document.getElementById("st-wins")) return;
+    wrap.className = "grid grid-cols-4 gap-2 text-center mb-4";
+    wrap.innerHTML = `
+      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-wins" class="text-lg font-black text-white">0승</div><div class="text-[11px] text-zinc-400">승수</div></div>
+      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-winrate" class="text-lg font-black text-emerald-400">0%</div><div class="text-[11px] text-zinc-400">승률</div></div>
+      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-metric3" class="text-lg font-black text-amber-400">0.0</div><div id="st-metric3-lbl" class="text-[11px] text-zinc-400">평균 시도</div></div>
+      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div id="st-metric4" class="text-lg font-black text-sky-400">0</div><div id="st-metric4-lbl" class="text-[11px] text-zinc-400">최대 연승</div></div>
+    `;
+  }
+
   function renderMyStatsPanel(gType) {
     const nickname = getUserDisplayName(hubState.currentUser);
     const subCards = document.getElementById("stats-sub-cards");
@@ -1001,6 +1013,10 @@
 
     distWrap.classList.add("hidden");
     const records = getUserRecordsByType(gType);
+
+    if (gType !== "lobby") {
+      ensureStandardSummaryGrid();
+    }
 
     if (gType === "survivor") {
       let bestTime = 0, sumTime = 0, bestKills = 0, bestLv = 1;
@@ -1013,14 +1029,27 @@
       }
       const avgTime = records.length > 0 ? Math.round(sumTime / records.length) : 0;
 
-      setText("stats-modal-title", "서바이버 전적 및 랭킹");
-      setText("stats-user-label", `${nickname} · 총 ${records.length}판`);
-      setText("st-wins", `${bestTime}s`);
-      setText("st-winrate", `${avgTime}s`);
-      setText("st-metric3-lbl", "최고 레벨");
-      setText("st-metric3", `Lv.${bestLv}`);
-      setText("st-metric4-lbl", "최대 처치");
-      setText("st-metric4", `${bestKills}`);
+      const targetWins = wWins + sWins + bWins + nWins + cWins + nlWins;
+      const totalWins = targetWins + hWins + sdWins;
+      const totalPoints = hPts + sdPts + rlPts + ltPts;
+      const targetPlayed = nonPointGames.length;
+      const targetWinRate = getWinRate(targetWins, targetPlayed);
+
+      setText("stats-modal-title", "전체 게임 전적 및 랭킹");
+      setText("stats-user-label", `${nickname} · 전체 ${totalPlayed}전 ${totalWins}승`);
+
+      const summaryGrid = document.querySelector("#panel-my-stats > div.grid");
+      if (summaryGrid) {
+        summaryGrid.className = "grid grid-cols-3 sm:grid-cols-6 gap-2 text-center mb-4";
+        summaryGrid.innerHTML = `
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black text-amber-400">${totalPlayed}전</div><div class="text-[10px] text-zinc-400">총 판수</div></div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black text-white">${totalWins}승</div><div class="text-[10px] text-zinc-400">승수</div></div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black ${totalPoints >= 0 ? "text-yellow-300" : "text-rose-400"}">${formatSignedPt(totalPoints)}</div><div class="text-[10px] text-zinc-400">포인트</div></div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black text-emerald-400">${targetWinRate}%</div><div class="text-[10px] text-zinc-400">승률</div></div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black text-lime-300">${targetWins}승</div><div class="text-[10px] text-zinc-400">대상승수</div></div>
+          <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2"><div class="text-base font-black text-sky-400">${targetPlayed}전</div><div class="text-[10px] text-zinc-400">대상판수</div></div>
+        `;
+      }
 
       subCards.className = "grid grid-cols-2 gap-2 mb-3 text-xs";
       subCards.innerHTML = `
@@ -1803,6 +1832,9 @@
   }
 
   function drawRankingForType(gType) {
+    if (gType === "lobby" && (hubState.rankSort === "max_time" || hubState.rankSort === "avg_time")) {
+      hubState.rankSort = "wins";
+    }
     renderRankingControls(gType);
     const listEl = document.getElementById("ranking-list");
     if (!listEl) return;
