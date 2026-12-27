@@ -663,7 +663,7 @@
 
       const up = new THREE.Vector3(0, 1, 0);
       const coreGeo = new THREE.CylinderGeometry(0.055, 0.055, 1, 8, 1, true);
-      const glowGeo = new THREE.CylinderGeometry(0.14, 0.14, 1, 10, 1, true);
+      const glowGeo = new THREE.CylinderGeometry(0.1, 0.1, 1, 10, 1, true);
 
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i], b = pts[i + 1];
