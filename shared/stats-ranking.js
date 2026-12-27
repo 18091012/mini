@@ -225,6 +225,15 @@
         { id: "total_cs", label: "처치" }
       ],
       matchFilter: () => true
+    },
+    survivor: {
+      title: "서바이버",
+      filters: [{ id: "all", label: "생존" }],
+      sorts: [
+        { id: "max_time", label: "최장시간" },
+        { id: "avg_time", label: "평균시간" }
+      ],
+      matchFilter: () => true
     }
   };
 
@@ -561,7 +570,8 @@
       { id: "reaction", label: "반응속도" },
       { id: "simon", label: "사이먼" },
       { id: "yahtzee", label: "야찌" },
-      { id: "teemo", label: "티모키우기" }
+      { id: "teemo", label: "티모키우기" },
+      { id: "survivor", label: "서바이버" }
     ];
 
     tabsWrap.className = "grid grid-cols-3 sm:grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[10px] sm:text-xs font-extrabold";
@@ -594,6 +604,7 @@
         <p><strong>사이먼:</strong> 4색 패드가 반짝이는 순서를 기억해 따라 누르며 최고기록·평균기록을 겨룹니다.</p>
         <p><strong>야찌:</strong> 주사위 5개를 최대 3번 굴려 12개 족보를 채우며 최고점수·평균점수·야찌횟수를 겨룹니다.</p>
         <p><strong>티모키우기:</strong> 초기화 없이 이어지는 3D 방치형 자동전투 게임으로 최대 6시간 미니언 사냥 골드와 웨이브·처치 랭킹을 지원합니다.</p>
+        <p><strong>서바이버:</strong> 자동 사격과 10종 업그레이드로 생존하며 최장시간·평균시간 랭킹을 겨룹니다.</p>
       `;
     } else if (typeof gameModules[gameKey]?.getHelpContent === "function") {
       const helpData = gameModules[gameKey].getHelpContent();
@@ -702,6 +713,30 @@
 
     if (gType !== "lobby") {
       setSummaryGridMode(false);
+    }
+
+    if (gType === "survivor") {
+      const secs = records.map((r) => Math.max(0, Number(r.clear_seconds) || 0));
+      const played = secs.length;
+      const maxTime = played > 0 ? Math.max(...secs) : 0;
+      const avgTime = played > 0 ? Math.round(secs.reduce((a, b) => a + b, 0) / played) : 0;
+      const bestKills = records.reduce((m, r) => Math.max(m, Number(r.attempts) || 0), 0);
+      setText("stats-modal-title", "서바이버 전적 및 랭킹");
+      setText("stats-user-label", `${nickname} · 총 ${played}판`);
+      setSummaryLabels("최장시간", "평균시간");
+      setText("st-wins", `${maxTime}s`);
+      setText("st-winrate", `${avgTime}s`);
+      setText("st-metric3-lbl", "최대 처치");
+      setText("st-metric3", `${bestKills}`);
+      setText("st-metric4-lbl", "총 판수");
+      setText("st-metric4", `${played}판`);
+      subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
+      subCards.innerHTML = `
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center"><div class="font-black text-cyan-400 mb-0.5">최장시간</div><div class="text-white font-bold">${maxTime}s</div></div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center"><div class="font-black text-amber-300 mb-0.5">평균시간</div><div class="text-white font-bold">${avgTime}s</div></div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center"><div class="font-black text-rose-400 mb-0.5">최대 처치</div><div class="text-white font-bold">${bestKills}</div></div>
+      `;
+      return;
     }
 
     if (gType === "teemo") {
@@ -1049,16 +1084,20 @@
       return;
     }
 
-    // lobby (14개 게임 전부)
+    // lobby (15개 게임 전부)
     const totalPlayed = records.length;
     const totalPoints = records.reduce((acc, r) => acc + getRecordPoints(r), 0);
-    const winCountGames = records.filter((r) => !LUCK_GAME_TYPES.has(r.game_type || "word") && r.game_type !== "reaction" && r.game_type !== "teemo");
+    const winCountGames = records.filter((r) => !LUCK_GAME_TYPES.has(r.game_type || "word") && !["reaction", "survivor", "teemo"].includes(r.game_type || ""));
     const totalWins = winCountGames.filter((r) => Boolean(r.is_win)).length;
-    const nonPointGames = records.filter((r) => !POINT_GAME_TYPES.has(r.game_type || "word") && !LUCK_GAME_TYPES.has(r.game_type || "word") && r.game_type !== "reaction" && r.game_type !== "teemo");
+    const nonPointGames = records.filter((r) => !POINT_GAME_TYPES.has(r.game_type || "word") && !LUCK_GAME_TYPES.has(r.game_type || "word") && !["reaction", "survivor", "teemo"].includes(r.game_type || ""));
     const npWins = nonPointGames.filter((r) => Boolean(r.is_win)).length;
 
     const byType = (t) => records.filter((r) => (r.game_type || "word") === t);
     const cntWins = (arr) => arr.filter((r) => Boolean(r.is_win)).length;
+
+    const svRecs = byType("survivor");
+    const svMax = svRecs.length ? Math.max(...svRecs.map((r) => Math.max(0, Number(r.clear_seconds) || 0))) : 0;
+    const svAvg = svRecs.length ? Math.round(svRecs.reduce((a, r) => a + Math.max(0, Number(r.clear_seconds) || 0), 0) / svRecs.length) : 0;
 
     const rxRecs = byType("reaction");
     let rxBest = null;
@@ -1106,7 +1145,8 @@
       ["reaction", "반응속도", "text-rose-300", "hover:border-rose-500/50", "rx"],
       ["simon", "사이먼", "text-teal-300", "hover:border-teal-400/50", "sm"],
       ["yahtzee", "야찌", "text-amber-300", "hover:border-amber-400/50", "yz"],
-      ["teemo", "티모키우기", "text-lime-300", "hover:border-lime-400/50", "tm"]
+      ["teemo", "티모키우기", "text-lime-300", "hover:border-lime-400/50", "tm"],
+      ["survivor", "서바이버", "text-amber-300", "hover:border-amber-400/50", "sv"]
     ];
 
     subCards.className = "grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3 text-xs";
@@ -1121,6 +1161,7 @@
       else if (kind === "rx") { topLine = `${arr.length}판`; subLine = rxBest !== null ? `최고 ${rxBest}ms` : "-"; }
       else if (kind === "sm") { topLine = `${arr.length}판`; subLine = smBest !== null ? `최고 ${smBest}R` : "-"; }
       else if (kind === "yz") { topLine = `${arr.length}판`; subLine = yzBest !== null ? `최고 ${yzBest}점` : "-"; }
+      else if (kind === "sv") { topLine = `최장 ${svMax}s`; subLine = `평균 ${svAvg}s`; }
       else if (kind === "tm") { topLine = `웨이브 ${tmBestWave}`; subLine = `처치 ${tmBestCs.toLocaleString()}`; }
       return `
         <button type="button" data-jump-game="${id}" class="jump-stat-card bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 ${hov} rounded-xl p-2 text-center transition">
@@ -1210,6 +1251,34 @@
       if (rType !== gType) return false;
       return hubState.rankFilter === "all" || typeof fn !== "function" || fn(r, hubState.rankFilter);
     });
+
+    if (gType === "survivor") {
+      const uMap = new Map();
+      for (const r of filtered) {
+        const uid = r.user_id || "unknown";
+        if (!uMap.has(uid)) uMap.set(uid, { userId: uid, name: r.player_name || `플레이어 ${uid.slice(0, 5)}`, played: 0, maxTime: 0, sumTime: 0 });
+        const e = uMap.get(uid);
+        if (r.player_name) e.name = r.player_name;
+        const sec = Math.max(0, Number(r.clear_seconds) || 0);
+        e.played += 1;
+        e.sumTime += sec;
+        if (sec > e.maxTime) e.maxTime = sec;
+      }
+      const items = Array.from(uMap.values())
+        .map((it) => ({ ...it, avgTime: it.played ? Math.round(it.sumTime / it.played) : 0 }))
+        .sort((a, b) => hubState.rankSort === "avg_time"
+          ? (b.avgTime - a.avgTime || b.maxTime - a.maxTime)
+          : (b.maxTime - a.maxTime || b.avgTime - a.avgTime));
+      renderRankRows(
+        listEl,
+        items,
+        (p) => hubState.rankSort === "avg_time"
+          ? `<div class="font-black text-amber-300 text-sm">${p.avgTime}s</div>`
+          : `<div class="font-black text-cyan-400 text-sm">${p.maxTime}s</div>`,
+        (p) => `최장 ${p.maxTime}s · 평균 ${p.avgTime}s (${p.played}판)`
+      );
+      return;
+    }
 
     if (gType === "teemo") {
       const uMap = new Map();
@@ -1400,7 +1469,7 @@
       if (r.player_name) entry.name = r.player_name;
       const gTypeRow = r.game_type || "word";
       const isPt = POINT_GAME_TYPES.has(gTypeRow);
-      const isLk = LUCK_GAME_TYPES.has(gTypeRow) || gTypeRow === "reaction" || gTypeRow === "teemo";
+      const isLk = LUCK_GAME_TYPES.has(gTypeRow) || ["reaction", "survivor", "teemo"].includes(gTypeRow);
       entry.played += 1; if (!isPt && !isLk) entry.nonPointPlayed += 1;
       entry.points += getRecordPoints(r);
       const att = Number(r.attempts) || 6;
@@ -1505,7 +1574,7 @@
       { id: "baseball", label: "숫자야구" }, { id: "nonogram", label: "노노그램" }, { id: "crowns", label: "크라운즈" },
       { id: "numberlink", label: "넘버링크" }, { id: "holdem", label: "텍사스홀덤" }, { id: "seotda", label: "섯다" },
       { id: "roulette", label: "룰렛" }, { id: "lotto", label: "로또" }, { id: "reaction", label: "반응속도" },
-      { id: "simon", label: "사이먼" }, { id: "yahtzee", label: "야찌" }, { id: "teemo", label: "티모키우기" }
+      { id: "simon", label: "사이먼" }, { id: "yahtzee", label: "야찌" }, { id: "teemo", label: "티모키우기" }, { id: "survivor", label: "서바이버" }
     ];
     wrap.className = "grid grid-cols-3 sm:grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[10px] sm:text-xs font-extrabold";
     wrap.innerHTML = items.map((it) => {
@@ -1539,6 +1608,7 @@
     if (["holdem", "seotda", "roulette", "lotto"].includes(gType)) hubState.rankSort = "points";
     else if (gType === "reaction") hubState.rankSort = "best_single";
     else if (["simon", "yahtzee"].includes(gType)) hubState.rankSort = "best_score";
+    else if (gType === "survivor") hubState.rankSort = "max_time";
     else if (gType === "teemo") hubState.rankSort = "best_wave";
     else hubState.rankSort = "wins";
 
