@@ -13,7 +13,7 @@
   const buildSummaryEl = document.getElementById("build-summary");
 
   const MAX_LV = 4;
-  const HP_REGEN_PER_SEC = 1.2;
+  const HP_REGEN_PER_SEC = 0.5;
   const ORBIT_HIT_CD = 0.35;
 
   const COLORS = {
