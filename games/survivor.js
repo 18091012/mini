@@ -15,6 +15,8 @@
   const MAX_LV = 4;
   const HP_REGEN_PER_SEC = 0.5;
   const ORBIT_HIT_CD = 0.35;
+  const JOY_MAX_RADIUS = 48;
+  const JOY_DEADZONE = 10;
 
   const COLORS = {
     player: "#22c55e",
@@ -31,90 +33,22 @@
   };
 
   const UPGRADES = [
-    {
-      id: "dmg",
-      lvKey: "dmgLv",
-      label: "공격",
-      icon: "⚔️",
-      title: "투사체 위력",
-      apply: (p) => { p.dmg += 10; }
-    },
-    {
-      id: "proj",
-      lvKey: "projLv",
-      label: "사방",
-      icon: "✳️",
-      title: "투사체 수",
-      apply: (p) => { p.projectiles += 1; }
-    },
-    {
-      id: "burst",
-      lvKey: "burstLv",
-      label: "연사",
-      icon: "🔥",
-      title: "투사체 연사",
-      apply: (p) => { p.burstCount += 1; }
-    },
-    {
-      id: "rate",
-      lvKey: "rateLv",
-      label: "속도",
-      icon: "⚡",
-      title: "연사 속도",
-      apply: (p) => { p.fireRate = Number((p.fireRate + 0.5).toFixed(2)); }
-    },
-    {
-      id: "pierce",
-      lvKey: "pierceLv",
-      label: "관통",
-      icon: "🏹",
-      title: "투사체 관통",
-      apply: (p) => { p.pierce += 1; }
-    },
-    {
-      id: "splash",
-      lvKey: "splashLv",
-      label: "폭발",
-      icon: "💥",
-      title: "스플래시 폭발",
-      apply: (p) => { p.splashRadius += 18; }
-    },
-    {
-      id: "orbit",
-      lvKey: "orbitLv",
-      label: "위성",
-      icon: "🛰️",
-      title: "공격 위성",
-      apply: (p) => { p.orbitCount += 1; }
-    },
-    {
-      id: "magnet",
-      lvKey: "magnetLv",
-      label: "자석",
-      icon: "🧲",
-      title: "자석 범위",
-      apply: (p) => { p.magnetRadius += 35; }
-    },
-    {
-      id: "leech",
-      lvKey: "leechLv",
-      label: "흡혈",
-      icon: "🩸",
-      title: "흡혈",
-      apply: (p) => { p.leechRatio = Number((p.leechRatio + 0.005).toFixed(4)); }
-    },
-    {
-      id: "speed",
-      lvKey: "speedLv",
-      label: "이속",
-      icon: "👟",
-      title: "이동속도",
-      apply: (p) => { p.speed += 30; }
-    }
+    { id: "dmg", lvKey: "dmgLv", label: "공격", icon: "⚔️", title: "투사체 위력", apply: (p) => { p.dmg += 10; } },
+    { id: "proj", lvKey: "projLv", label: "사방", icon: "✳️", title: "투사체 수", apply: (p) => { p.projectiles += 1; } },
+    { id: "burst", lvKey: "burstLv", label: "연사", icon: "🔥", title: "투사체 연사", apply: (p) => { p.burstCount += 1; } },
+    { id: "rate", lvKey: "rateLv", label: "속도", icon: "⚡", title: "연사 속도", apply: (p) => { p.fireRate = Number((p.fireRate + 0.5).toFixed(2)); } },
+    { id: "pierce", lvKey: "pierceLv", label: "관통", icon: "🏹", title: "투사체 관통", apply: (p) => { p.pierce += 1; } },
+    { id: "splash", lvKey: "splashLv", label: "폭발", icon: "💥", title: "스플래시 폭발", apply: (p) => { p.splashRadius += 18; } },
+    { id: "orbit", lvKey: "orbitLv", label: "위성", icon: "🛰️", title: "공격 위성", apply: (p) => { p.orbitCount += 1; } },
+    { id: "magnet", lvKey: "magnetLv", label: "자석", icon: "🧲", title: "자석 범위", apply: (p) => { p.magnetRadius += 35; } },
+    { id: "leech", lvKey: "leechLv", label: "흡혈", icon: "🩸", title: "흡혈", apply: (p) => { p.leechRatio = Number((p.leechRatio + 0.005).toFixed(4)); } },
+    { id: "speed", lvKey: "speedLv", label: "이속", icon: "👟", title: "이동속도", apply: (p) => { p.speed += 30; } }
   ];
 
+  const UPGRADE_MAP = new Map(UPGRADES.map((u) => [u.id, u]));
+
   const keys = new Set();
-  let pointerTarget = null;
+  let joystick = null; // { pointerId, originX, originY, curX, curY, vx, vy }
   let player, enemies, bullets, explosions, gems, popups;
   let spawnCd, elapsed, kills, levelUpChoices, finished, recordedThisRun, started, lastTime, hasEntered;
   let shakeTimer = 0, orbitAngle = 0, aimAngle = 0, enemySeq = 0;
@@ -172,7 +106,7 @@
     levelUpChoices = null;
     finished = false;
     recordedThisRun = false;
-    pointerTarget = null;
+    joystick = null;
     levelupOverlay?.classList.add("hidden");
     gameoverOverlay?.classList.add("hidden");
     hub.closeAllModals?.();
@@ -192,6 +126,54 @@
 
   function addPopup(x, y, text, color) {
     popups.push({ x, y, text, color, life: 0.6 });
+  }
+
+  function renderLevelUpOverlay() {
+    if (!levelUpChoices || !levelUpChoices.length || !levelupOverlay || !levelupChoicesEl) return;
+    levelupChoicesEl.innerHTML = "";
+    levelUpChoices.forEach((opt, idx) => {
+      const nextLv = (player[opt.lvKey] || 0) + 1;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "choice-btn flex items-center justify-between gap-2.5";
+      btn.innerHTML = `
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-zinc-900 border border-zinc-700 flex items-center justify-center text-lg sm:text-2xl shrink-0">${opt.icon}</span>
+          <span class="text-sm sm:text-lg font-black text-amber-300 truncate">[${idx + 1}] ${opt.title}</span>
+        </div>
+        <span class="text-sm sm:text-lg font-black text-sky-300 shrink-0 tabular-nums">${nextLv}/${MAX_LV}</span>
+      `;
+      btn.addEventListener("click", () => applyChoice(idx));
+      levelupChoicesEl.appendChild(btn);
+    });
+    levelupOverlay.classList.remove("hidden");
+  }
+
+  function openLevelUpChoices() {
+    const available = UPGRADES.filter((u) => (player[u.lvKey] || 0) < MAX_LV);
+    if (!available.length) {
+      levelUpChoices = null;
+      levelupOverlay?.classList.add("hidden");
+      syncHud();
+      return;
+    }
+
+    const pool = [...available].sort(() => Math.random() - 0.5);
+    levelUpChoices = pool.slice(0, Math.min(3, pool.length));
+    renderLevelUpOverlay();
+  }
+
+  function applyChoice(idx) {
+    if (!levelUpChoices || !levelUpChoices[idx]) return;
+    const opt = levelUpChoices[idx];
+    if ((player[opt.lvKey] || 0) < MAX_LV) {
+      player[opt.lvKey] += 1;
+      opt.apply(player);
+    }
+    levelUpChoices = null;
+    levelupOverlay?.classList.add("hidden");
+    syncHud();
+    persistNow();
   }
 
   function openSurvivorResultModal() {
@@ -230,51 +212,6 @@
       is_win: false,
       clear_seconds: Math.floor(elapsed)
     });
-  }
-
-  function openLevelUpChoices() {
-    const available = UPGRADES.filter((u) => (player[u.lvKey] || 0) < MAX_LV);
-    if (!available.length) {
-      levelUpChoices = null;
-      levelupOverlay?.classList.add("hidden");
-      syncHud();
-      return;
-    }
-
-    const pool = [...available].sort(() => Math.random() - 0.5);
-    levelUpChoices = pool.slice(0, Math.min(3, pool.length));
-    if (!levelupOverlay || !levelupChoicesEl) return;
-
-    levelupChoicesEl.innerHTML = "";
-    levelUpChoices.forEach((opt, idx) => {
-      const nextLv = (player[opt.lvKey] || 0) + 1;
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "choice-btn flex items-center justify-between gap-3";
-      btn.innerHTML = `
-        <div class="flex items-center gap-3 min-w-0">
-          <span class="w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-700 flex items-center justify-center text-2xl shrink-0">${opt.icon}</span>
-          <span class="text-base sm:text-lg font-black text-amber-300 truncate">[${idx + 1}] ${opt.title}</span>
-        </div>
-        <span class="text-base sm:text-lg font-black text-sky-300 shrink-0 tabular-nums">${nextLv}/${MAX_LV}</span>
-      `;
-      btn.addEventListener("click", () => applyChoice(idx));
-      levelupChoicesEl.appendChild(btn);
-    });
-    levelupOverlay.classList.remove("hidden");
-  }
-
-  function applyChoice(idx) {
-    if (!levelUpChoices || !levelUpChoices[idx]) return;
-    const opt = levelUpChoices[idx];
-    if ((player[opt.lvKey] || 0) < MAX_LV) {
-      player[opt.lvKey] += 1;
-      opt.apply(player);
-    }
-    levelUpChoices = null;
-    levelupOverlay?.classList.add("hidden");
-    syncHud();
-    persistNow();
   }
 
   function spawnEnemy() {
@@ -366,14 +303,9 @@
       const len = Math.hypot(mx, my);
       player.x += (mx / len) * player.speed * dt;
       player.y += (my / len) * player.speed * dt;
-    } else if (pointerTarget) {
-      const dx = pointerTarget.x - player.x;
-      const dy = pointerTarget.y - player.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > 6) {
-        player.x += (dx / dist) * player.speed * dt;
-        player.y += (dy / dist) * player.speed * dt;
-      }
+    } else if (joystick && (joystick.vx || joystick.vy)) {
+      player.x += joystick.vx * player.speed * dt;
+      player.y += joystick.vy * player.speed * dt;
     }
     player.x = Math.max(player.r, Math.min(w - player.r, player.x));
     player.y = Math.max(player.r, Math.min(h - player.r, player.y));
@@ -532,34 +464,22 @@
     ctx.strokeStyle = "rgba(148,163,184,0.08)";
     ctx.lineWidth = 1;
     for (let x = 0; x <= w; x += 40) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
     }
     for (let y = 0; y <= h; y += 40) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
     }
 
     for (const g of gems) {
       ctx.fillStyle = g.val > 1 ? COLORS.gemRare : COLORS.gem;
-      ctx.beginPath();
-      ctx.arc(g.x, g.y, g.val > 1 ? 6 : 4.5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(g.x, g.y, g.val > 1 ? 6 : 4.5, 0, Math.PI * 2); ctx.fill();
     }
 
     for (const ex of explosions) {
       const ratio = Math.max(0, ex.life / ex.maxLife);
-      ctx.beginPath();
-      ctx.arc(ex.x, ex.y, ex.r * (1.15 - ratio * 0.35), 0, Math.PI * 2);
-      ctx.fillStyle = COLORS.explosionFill;
-      ctx.fill();
-      ctx.strokeStyle = COLORS.explosionStroke;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(ex.x, ex.y, ex.r * (1.15 - ratio * 0.35), 0, Math.PI * 2);
+      ctx.fillStyle = COLORS.explosionFill; ctx.fill();
+      ctx.strokeStyle = COLORS.explosionStroke; ctx.lineWidth = 2; ctx.stroke();
     }
 
     const blinkHide = player.flash > 0 && Math.floor(player.flash * 26) % 2 === 0;
@@ -568,13 +488,10 @@
       ctx.translate(player.x, player.y);
       const squash = player.hitAnim > 0 ? 1 + Math.sin((player.hitAnim / 0.24) * Math.PI) * 0.25 : 1;
       ctx.scale(squash, 2 - squash);
-      ctx.beginPath();
-      ctx.arc(0, 0, player.r, 0, Math.PI * 2);
-      ctx.fillStyle = player.flash > 0 ? COLORS.playerFlash : COLORS.player;
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI * 2);
+      ctx.fillStyle = player.flash > 0 ? COLORS.playerFlash : COLORS.player; ctx.fill();
       ctx.lineWidth = 2.5;
-      ctx.strokeStyle = player.flash > 0 ? COLORS.playerFlashStroke : "#86efac";
-      ctx.stroke();
+      ctx.strokeStyle = player.flash > 0 ? COLORS.playerFlashStroke : "#86efac"; ctx.stroke();
       ctx.restore();
     }
 
@@ -582,36 +499,48 @@
       const a = orbitAngle + (Math.PI * 2 * i) / player.orbitCount;
       const ox = player.x + Math.cos(a) * 48;
       const oy = player.y + Math.sin(a) * 48;
-      ctx.beginPath();
-      ctx.arc(ox, oy, 8, 0, Math.PI * 2);
-      ctx.fillStyle = COLORS.orbit;
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(ox, oy, 8, 0, Math.PI * 2); ctx.fillStyle = COLORS.orbit; ctx.fill();
     }
 
     for (const e of enemies) {
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
-      ctx.fillStyle = e.flash > 0 ? "#ffffff" : (e.isTank ? COLORS.tank : COLORS.enemy);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+      ctx.fillStyle = e.flash > 0 ? "#ffffff" : (e.isTank ? COLORS.tank : COLORS.enemy); ctx.fill();
     }
 
     ctx.fillStyle = COLORS.bullet;
     for (const b of bullets) {
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, 4.5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(b.x, b.y, 4.5, 0, Math.PI * 2); ctx.fill();
     }
 
     ctx.font = "900 12px sans-serif";
     ctx.textAlign = "center";
     for (const p of popups) {
       ctx.globalAlpha = Math.max(0, p.life / 0.6);
-      ctx.fillStyle = "#000";
-      ctx.fillText(p.text, p.x + 1, p.y + 1);
-      ctx.fillStyle = p.color;
-      ctx.fillText(p.text, p.x, p.y);
+      ctx.fillStyle = "#000"; ctx.fillText(p.text, p.x + 1, p.y + 1);
+      ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y);
     }
     ctx.globalAlpha = 1;
+
+    if (joystick && !finished && !levelUpChoices) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(joystick.originX, joystick.originY, JOY_MAX_RADIUS, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(joystick.curX, joystick.curY, 18, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(251, 191, 36, 0.45)";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(254, 240, 138, 0.85)";
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 
@@ -623,9 +552,55 @@
     };
   }
 
-  canvas.addEventListener("pointerdown", (e) => { pointerTarget = toCanvasPos(e.clientX, e.clientY); });
-  canvas.addEventListener("pointermove", (e) => { if (pointerTarget) pointerTarget = toCanvasPos(e.clientX, e.clientY); });
-  window.addEventListener("pointerup", () => { pointerTarget = null; });
+  function updateJoystickFromClient(clientX, clientY) {
+    if (!joystick) return;
+    const pos = toCanvasPos(clientX, clientY);
+    const dx = pos.x - joystick.originX;
+    const dy = pos.y - joystick.originY;
+    const dist = Math.hypot(dx, dy);
+    if (dist < JOY_DEADZONE) {
+      joystick.curX = joystick.originX;
+      joystick.curY = joystick.originY;
+      joystick.vx = 0;
+      joystick.vy = 0;
+      return;
+    }
+    const clamped = Math.min(JOY_MAX_RADIUS, dist);
+    const nx = dx / dist;
+    const ny = dy / dist;
+    joystick.curX = joystick.originX + nx * clamped;
+    joystick.curY = joystick.originY + ny * clamped;
+    const power = Math.min(1, (dist - JOY_DEADZONE) / (JOY_MAX_RADIUS - JOY_DEADZONE));
+    joystick.vx = nx * power;
+    joystick.vy = ny * power;
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (finished || levelUpChoices) return;
+    const pos = toCanvasPos(e.clientX, e.clientY);
+    joystick = {
+      pointerId: e.pointerId,
+      originX: pos.x,
+      originY: pos.y,
+      curX: pos.x,
+      curY: pos.y,
+      vx: 0,
+      vy: 0
+    };
+    canvas.setPointerCapture?.(e.pointerId);
+  });
+
+  window.addEventListener("pointermove", (e) => {
+    if (!joystick || e.pointerId !== joystick.pointerId) return;
+    updateJoystickFromClient(e.clientX, e.clientY);
+  });
+
+  const releaseJoystick = (e) => {
+    if (!joystick || (e && e.pointerId !== joystick.pointerId)) return;
+    joystick = null;
+  };
+  window.addEventListener("pointerup", releaseJoystick);
+  window.addEventListener("pointercancel", releaseJoystick);
 
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
@@ -647,9 +622,7 @@
   document.getElementById("btn-restart")?.addEventListener("click", resetRun);
   document.getElementById("btn-gameover-retry")?.addEventListener("click", resetRun);
 
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) persistNow();
-  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) persistNow(); });
   window.addEventListener("pagehide", persistNow);
   window.addEventListener("beforeunload", persistNow);
 
@@ -671,17 +644,56 @@
       invuln: 0, flash: 0, hitAnim: 0,
       ...saved.player
     };
-    enemies = [];
+
+    enemies = Array.isArray(saved.enemies)
+      ? saved.enemies.map((e) => ({
+          id: Number(e.id) || ++enemySeq,
+          x: Number(e.x) || 0,
+          y: Number(e.y) || 0,
+          r: Number(e.r) || 10.5,
+          hp: Number(e.hp) || 1,
+          maxHp: Number(e.maxHp) || Number(e.hp) || 1,
+          speed: Number(e.speed) || 62,
+          contactDmg: Number(e.contactDmg) || 12,
+          isTank: Boolean(e.isTank),
+          flash: 0,
+          orbitCd: Number(e.orbitCd) || 0
+        }))
+      : [];
+    enemySeq = enemies.reduce((m, e) => Math.max(m, e.id), Number(saved.enemySeq) || 0);
+
+    gems = Array.isArray(saved.gems)
+      ? saved.gems.map((g) => ({ x: Number(g.x) || 0, y: Number(g.y) || 0, val: Number(g.val) || 1 }))
+      : [];
+
     bullets = [];
     explosions = [];
-    gems = [];
     popups = [];
-    spawnCd = 0.35;
+    joystick = null;
+    spawnCd = Number(saved.spawnCd) || 0.35;
     elapsed = Number(saved.elapsed) || 0;
     kills = Number(saved.kills) || 0;
+    orbitAngle = Number(saved.orbitAngle) || 0;
+    aimAngle = Number(saved.aimAngle) || 0;
+    burstRemaining = Number(saved.burstRemaining) || 0;
+    burstGapTimer = Number(saved.burstGapTimer) || 0;
     finished = Boolean(saved.finished);
     hasEntered = Boolean(saved.hasEntered);
     recordedThisRun = Boolean(saved.recordedThisRun);
+
+    const pendingIds = Array.isArray(saved.pendingLevelUpIds) ? saved.pendingLevelUpIds : [];
+    const restoredChoices = pendingIds
+      .map((id) => UPGRADE_MAP.get(id))
+      .filter((u) => u && (player[u.lvKey] || 0) < MAX_LV);
+
+    if (!finished && restoredChoices.length > 0) {
+      levelUpChoices = restoredChoices;
+      renderLevelUpOverlay();
+    } else {
+      levelUpChoices = null;
+      levelupOverlay?.classList.add("hidden");
+    }
+
     syncHud();
   }
 
@@ -693,6 +705,23 @@
       recordedThisRun: Boolean(recordedThisRun),
       elapsed: Number(elapsed) || 0,
       kills: Number(kills) || 0,
+      enemySeq: Number(enemySeq) || 0,
+      spawnCd: Number(spawnCd) || 0.35,
+      orbitAngle: Number(orbitAngle) || 0,
+      aimAngle: Number(aimAngle) || 0,
+      burstRemaining: Number(burstRemaining) || 0,
+      burstGapTimer: Number(burstGapTimer) || 0,
+      pendingLevelUpIds: Array.isArray(levelUpChoices) ? levelUpChoices.map((u) => u.id) : [],
+      enemies: Array.isArray(enemies)
+        ? enemies.slice(0, 120).map((e) => ({
+            id: e.id, x: Math.round(e.x), y: Math.round(e.y), r: e.r,
+            hp: Math.round(e.hp * 10) / 10, maxHp: Math.round(e.maxHp * 10) / 10,
+            speed: e.speed, contactDmg: e.contactDmg, isTank: e.isTank, orbitCd: e.orbitCd || 0
+          }))
+        : [],
+      gems: Array.isArray(gems)
+        ? gems.slice(0, 120).map((g) => ({ x: Math.round(g.x), y: Math.round(g.y), val: g.val }))
+        : [],
       player: player ? { ...player } : null,
       updatedAt: Date.now()
     }),
@@ -704,13 +733,17 @@
         badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5";
         return;
       }
+      const lv = Math.max(1, Number(saved.player?.lv) || 1);
       const sec = Math.max(0, Math.round(Number(saved.elapsed) || 0));
-      badge.textContent = saved.finished ? `최고 ${sec}s` : `진행 중 (${sec}s)`;
+      badge.textContent = saved.finished ? `최고 ${sec}s` : `진행 중 (Lv.${lv})`;
       badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 font-bold mb-1.5";
     },
     renderAll() {
       if (!player) resetRun();
-      else syncHud();
+      else {
+        if (levelUpChoices?.length) renderLevelUpOverlay();
+        syncHud();
+      }
       if (!started) {
         started = true;
         lastTime = performance.now();
@@ -738,7 +771,7 @@
     },
     getHelpContent: () => ({
       title: "서바이버 규칙",
-      html: "<p>WASD/방향키 또는 터치로 이동하며 자동 사격합니다. 레벨업 시 1/2/3으로 10종 업그레이드(각 4단계)를 선택하세요.</p>"
+      html: "<p>WASD/방향키 또는 화면 아무 곳이나 드래그하는 가상 조이스틱으로 이동하며 자동 사격합니다. 레벨업 시 1/2/3으로 10종 업그레이드(각 4단계)를 선택하세요.</p>"
     })
   });
 })();
