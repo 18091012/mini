@@ -1015,7 +1015,16 @@
       document.getElementById("sk-up-" + k)?.addEventListener("click", () => { const c = skillUpCost(state[key], maxLv, base); if (c !== null && state.gold >= c) { state.gold -= c; state[key] += 1; renderUI(); schedulePersist(); } });
     }
     document.addEventListener("visibilitychange", () => { if (!state.hasEntered) return; if (document.hidden) { touchLastActive(); hub.persistActiveBundle(); syncRankingPeriodicIfChanged(false); } else { collectOfflineRewardIfDue(); flushPendingWaveRecords(); renderUI(); showOfflineRewardModalIfAny(); } });
-    window.addEventListener("pagehide", () => { if (!state.hasEntered) return; touchLastActive(); hub.persistActiveBundle(); syncRankingPeriodicIfChanged(false); });
+    window.addEventListener("pagehide", () => {
+      if (!state.hasEntered) return;
+      touchLastActive();
+      hub.persistActiveBundle();
+      if (state.waveSet > lastRecordedWave && !recordedWaves.has(state.waveSet)) {
+        recordWaveCleared(state.waveSet, state.cs, state.ownedSkins);
+      } else {
+        flushPendingWaveRecords();
+      }
+    });
   }
 
   hub.registerGame("teemo", {
