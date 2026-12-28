@@ -215,87 +215,6 @@
   let pendingOfflineReward = null, lastOfflineClaimAt = 0, lastRecordedWave = 0, lastRecordedCs = -1;
   let lastItemRenderKey = "";
 
-  const PENDING_KEY = () => hub.getStorageKey("teemo_pending_v2", hub.getCurrentUser?.()?.id);
-  const recordedWaves = new Set();
-  let flushingPending = false;
-
-  function loadPendingQueue() {
-    try {
-      const raw = JSON.parse(localStorage.getItem(PENDING_KEY()) || "[]");
-      return Array.isArray(raw) ? raw : [];
-    } catch (_) {
-      return [];
-    }
-  }
-
-  function savePendingQueue(list) {
-    try {
-      localStorage.setItem(PENDING_KEY(), JSON.stringify(list.slice(-50)));
-    } catch (_) {}
-  }
-
-  function buildTeemoRecordPayload(waveSet, cs, ownedSkinIds = []) {
-    const w = Math.max(1, Number(waveSet) || 1);
-    const c = Math.max(0, Number(cs) || 0);
-    const skins = Array.from(new Set((ownedSkinIds || []).filter((id) => Boolean(SKINS[id]))));
-    const skinPart = skins.length ? `|skins=${skins.join(",")}` : "";
-    return {
-      game_type: "teemo",
-      mode: "idle",
-      target_word: `wave:${w}|cs:${c}${skinPart}`,
-      attempts: c,
-      placement: 1,
-      is_win: true,
-      clear_seconds: w,
-      knockouts: c
-    };
-  }
-
-  async function flushPendingWaveRecords() {
-    if (flushingPending || !hub.getCurrentUser?.()) return;
-    const queue = loadPendingQueue();
-    if (!queue.length) return;
-    flushingPending = true;
-    const remain = [];
-    try {
-      for (const payload of queue) {
-        try {
-          await hub.insertRecordToSupabase(payload);
-          const w = Number(payload?.clear_seconds) || 0;
-          if (w > 0) recordedWaves.add(w);
-        } catch (_) {
-          remain.push(payload);
-        }
-      }
-      savePendingQueue(remain);
-    } finally {
-      flushingPending = false;
-    }
-  }
-
-  async function recordWaveCleared(waveSet, cs, ownedSkinIds = state.ownedSkins, force = false) {
-    if (!state.hasEntered || !hub.getCurrentUser?.()) return;
-    const w = Math.max(1, Number(waveSet) || 1);
-    const c = Math.max(0, Number(cs) || 0);
-    if (!force && recordedWaves.has(w)) return;
-
-    const payload = buildTeemoRecordPayload(w, c, ownedSkinIds);
-    recordedWaves.add(w);
-    lastRecordedWave = Math.max(lastRecordedWave, w);
-    lastRecordedCs = Math.max(lastRecordedCs, c);
-
-    try {
-      await hub.insertRecordToSupabase(payload);
-      await flushPendingWaveRecords();
-    } catch (_) {
-      const q = loadPendingQueue();
-      if (!q.some((item) => (Number(item?.clear_seconds) || 0) === w)) {
-        q.push(payload);
-        savePendingQueue(q);
-      }
-    }
-  }
-
   const fmt = (n) => Math.floor(Number(n) || 0).toLocaleString("ko-KR");
   const setLog = (m) => {
     if (!m) return;
@@ -500,9 +419,9 @@
 
   async function syncRankingPeriodicIfChanged(force = false) {
     if (!state.hasEntered || !hub.getCurrentUser?.()) return;
-    await flushPendingWaveRecords();
     if (!force && state.waveSet === lastRecordedWave && state.cs === lastRecordedCs) return;
-    await recordWaveCleared(state.waveSet, state.cs, state.ownedSkins, true);
+    lastRecordedWave = state.waveSet; lastRecordedCs = state.cs;
+    await hub.insertRecordToSupabase({ game_type: "teemo", mode: "idle", target_word: `wave:${state.waveSet}|cs:${state.cs}`, attempts: state.cs, is_win: true, clear_seconds: state.waveSet });
   }
 
   function startRankSyncTimer() {
@@ -557,19 +476,11 @@
 
   function checkWaveClear() {
     if (mobs.length > 0 && mobs.every((m) => m.hp <= 0)) {
-      const clearedWave = state.waveSet;
       mobs = [];
-      if (cycleStep === 3) {
-        state.waveSet += 1;
-        cycleStep = 0;
-        recordWaveCleared(clearedWave, state.cs, state.ownedSkins);
-      } else if (cycleStep === 2 && !state.bossEnabled) {
-        cycleStep = 0;
-      } else {
-        cycleStep += 1;
-      }
-      spawnWaveGroup();
-      schedulePersist();
+      if (cycleStep === 3) { state.waveSet += 1; cycleStep = 0; }
+      else if (cycleStep === 2 && !state.bossEnabled) cycleStep = 0;
+      else cycleStep += 1;
+      spawnWaveGroup(); schedulePersist();
     }
   }
 
@@ -1014,40 +925,11 @@
     for (const [k, key, maxLv, base] of [["q", "skQ", 5, 80], ["w", "skW", 5, 80], ["e", "skE", 5, 80], ["r", "skR", 3, 140]]) {
       document.getElementById("sk-up-" + k)?.addEventListener("click", () => { const c = skillUpCost(state[key], maxLv, base); if (c !== null && state.gold >= c) { state.gold -= c; state[key] += 1; renderUI(); schedulePersist(); } });
     }
-    document.addEventListener("visibilitychange", () => { if (!state.hasEntered) return; if (document.hidden) { touchLastActive(); hub.persistActiveBundle(); syncRankingPeriodicIfChanged(false); } else { collectOfflineRewardIfDue(); flushPendingWaveRecords(); renderUI(); showOfflineRewardModalIfAny(); } });
+    document.addEventListener("visibilitychange", () => { if (!state.hasEntered) return; if (document.hidden) { touchLastActive(); hub.persistActiveBundle(); syncRankingPeriodicIfChanged(false); } else { collectOfflineRewardIfDue(); renderUI(); showOfflineRewardModalIfAny(); } });
     window.addEventListener("pagehide", () => { if (!state.hasEntered) return; touchLastActive(); hub.persistActiveBundle(); syncRankingPeriodicIfChanged(false); });
   }
 
   hub.registerGame("teemo", {
-    onUserDataLoaded(ctx) {
-      recordedWaves.clear();
-      let maxRecWave = 0;
-      let maxRecCs = -1;
-      for (const r of ctx?.records || []) {
-        if ((r.game_type || "word") === "teemo") {
-          const w = Number(r.clear_seconds) || 0;
-          if (w > 0) {
-            recordedWaves.add(w);
-            if (w > maxRecWave) maxRecWave = w;
-          }
-          const c = Number(r.attempts) || 0;
-          if (c > maxRecCs) maxRecCs = c;
-        }
-      }
-      lastRecordedWave = maxRecWave;
-      lastRecordedCs = maxRecCs;
-      if (ctx?.savedGame) applySavedState(ctx.savedGame);
-
-      const savedWave = Math.max(1, Number(ctx?.savedGame?.waveSet) || state.waveSet || 1);
-      if (state.hasEntered && savedWave >= 4 && !recordedWaves.has(savedWave)) {
-        recordWaveCleared(savedWave, state.cs, state.ownedSkins, true);
-      } else {
-        flushPendingWaveRecords();
-      }
-
-      updateLobbyBadge(ctx?.savedGame || ctx?.records);
-      renderUI();
-    },
     applySavedState,
     getSnapshot: () => ({ ...state, lastActiveAt: state.hasEntered ? (state.lastActiveAt || Date.now()) : 0, updatedAt: Date.now() }),
     updateLobbyBadge(saved) {
@@ -1059,7 +941,6 @@
     renderAll() {
       const firstEnter = !state.hasEntered; state.hasEntered = true;
       if (firstEnter) { touchLastActive(); hub.persistActiveBundle(); } else collectOfflineRewardIfDue();
-      flushPendingWaveRecords();
       startRankSyncTimer(); renderUI();
       initEngineOnce().catch((e) => setLog("3D 초기화 실패: " + (e?.message || e)));
       showOfflineRewardModalIfAny();
