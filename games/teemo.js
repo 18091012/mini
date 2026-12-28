@@ -11,6 +11,26 @@
   const ITEM_SLOTS_MAX = 6;
   const PRICE_MUL = 10000;
 
+  const VOICE_BASE = "/games/assets/voices/"; // 실제 mp3 폴더 경로에 맞게 수정
+  const VOICE_FILES = [
+    "teemo_6B6E.mp3",
+    "teemo_A74F.mp3",
+    "teemo_F8C5.mp3"
+  ];
+  let currentVoiceAudio = null;
+
+  function playRandomVoice() {
+    if (!VOICE_FILES.length) return;
+    const file = VOICE_FILES[Math.floor(Math.random() * VOICE_FILES.length)];
+    if (currentVoiceAudio) {
+      currentVoiceAudio.pause();
+      currentVoiceAudio.currentTime = 0;
+    }
+    currentVoiceAudio = new Audio(encodeURI(VOICE_BASE + file));
+    currentVoiceAudio.volume = 0.8;
+    currentVoiceAudio.play().catch((err) => console.warn("음성 재생 실패:", err));
+  }
+
   const SKINS = {
     default: {
       id: "default", name: "기본 티모",
@@ -913,7 +933,7 @@
 
   if (hub.pageType === "teemo") {
     document.querySelectorAll(".tab-btn").forEach((btn) => btn.addEventListener("click", () => { const t = btn.dataset.tab; document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn)); document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === "pane-" + t)); }));
-    document.getElementById("sk-q")?.addEventListener("click", castQ); document.getElementById("sk-w")?.addEventListener("click", castW); document.getElementById("sk-e")?.addEventListener("click", toggleE); document.getElementById("sk-r")?.addEventListener("click", castR);
+    document.getElementById("sk-q")?.addEventListener("click", castQ); document.getElementById("sk-w")?.addEventListener("click", castW); document.getElementById("sk-e")?.addEventListener("click", toggleE); document.getElementById("sk-r")?.addEventListener("click", castR); document.getElementById("btn-teemo-voice")?.addEventListener("click", playRandomVoice);
     document.getElementById("btn-boss-toggle")?.addEventListener("click", toggleBossChallenge);
     document.getElementById("btn-skin-happy_elf")?.addEventListener("click", () => handleSkinButtonClick("happy_elf"));
     document.getElementById("btn-skin-recon_squad")?.addEventListener("click", () => handleSkinButtonClick("recon_squad"));
