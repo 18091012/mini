@@ -1,12 +1,12 @@
 (function () {
   const internal = window.__HubInternal;
   const LOCAL_KEY = "janken_standalone_v1";
+  const SVG_NS = "http://www.w3.org/2000/svg";
 
   const CHOICES = ["rock", "scissors", "paper"];
   const LABEL = { rock: "묵", scissors: "찌", paper: "빠" };
   const TARGET_STREAK = 5;
 
-  // 첨부 도트 매트릭스 손모양 좌표 (x, y, group: rock|scissors|paper|accent)
   const LED_POINTS = [
     // 파랑/노랑(빠 쪽 상단 아치)
     [28,42,"paper"],[28,35,"paper"],[29,28,"paper"],[32,22,"paper"],[37,18,"paper"],[42,20,"paper"],[46,26,"paper"],[49,33,"paper"],[51,38,"paper"],
@@ -39,36 +39,60 @@
     stats: { points: 0, fiveWins: 0, wins: 0, played: 0 }
   };
 
+  let ledCircles = [];
+
   function setText(id, val) {
     const el = document.getElementById(id);
     if (el) el.textContent = val;
   }
 
+  function createSvgEl(tag, attrs) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+    return el;
+  }
+
   function buildLedSvg() {
     const svg = document.getElementById("janken-led-svg");
     if (!svg) return;
-    const bgDots = [];
-    for (let y = 10; y <= 92; y += 5) {
-      for (let x = 10; x <= 92; x += 5) {
-        bgDots.push(`<circle cx="${x}" cy="${y}" r="1.15" fill="#1e2230" opacity="0.55" />`);
+    svg.setAttribute("viewBox", "0 0 104 104");
+    svg.replaceChildren();
+    ledCircles = [];
+
+    // 배경 도트 매트릭스
+    for (let y = 8; y <= 98; y += 5) {
+      for (let x = 8; x <= 98; x += 5) {
+        svg.appendChild(createSvgEl("circle", {
+          cx: x, cy: y, r: 1.15,
+          fill: "#262b3a",
+          opacity: "0.75"
+        }));
       }
     }
-    const fgDots = LED_POINTS.map(([x, y, grp], i) => {
+
+    // 손모양 LED 도트
+    LED_POINTS.forEach(([x, y, grp]) => {
       const col = GROUP_COLOR[grp] || "#ef4444";
-      return `<circle id="led-pt-${i}" data-grp="${grp}" cx="${x}" cy="${y}" r="2.65" fill="${col}" color="${col}" class="led-dot" />`;
-    }).join("");
-    svg.innerHTML = bgDots.join("") + fgDots;
+      const c = createSvgEl("circle", {
+        cx: x + 2,
+        cy: y + 2,
+        r: 2.85,
+        fill: col,
+        stroke: "#090a0e",
+        "stroke-width": "0.6"
+      });
+      svg.appendChild(c);
+      ledCircles.push({ el: c, grp, color: col });
+    });
   }
 
   function setLedMode(mode) {
-    // mode: "all" | "rock" | "scissors" | "paper"
-    LED_POINTS.forEach(([, , grp], i) => {
-      const el = document.getElementById(`led-pt-${i}`);
-      if (!el) return;
-      const active = mode === "all" || grp === mode || (mode === "paper" && grp === "accent");
-      el.classList.toggle("on", active);
-      el.classList.toggle("off", !active);
-    });
+    if (!ledCircles.length) buildLedSvg();
+    for (const item of ledCircles) {
+      const active = mode === "all" || item.grp === mode || (mode === "paper" && item.grp === "accent");
+      item.el.setAttribute("opacity", active ? "1" : "0.18");
+      item.el.setAttribute("r", active ? "3.15" : "2.4");
+    }
   }
 
   function saveStandalone() {
@@ -114,12 +138,12 @@
       const gain = ctx.createGain();
       osc.type = "triangle";
       osc.frequency.value = 520 + (step % 7) * 120;
-      gain.gain.value = 0.035;
+      gain.gain.value = 0.03;
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start();
-      osc.stop(ctx.currentTime + 0.06);
-      setTimeout(() => ctx.close().catch(() => {}), 140);
+      osc.stop(ctx.currentTime + 0.055);
+      setTimeout(() => ctx.close().catch(() => {}), 130);
     } catch (_) {}
   }
 
@@ -230,7 +254,6 @@
     window.addEventListener("pagehide", saveOnHide);
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveOnHide(); });
 
-    // 허브 스크립트 없이 단독 열었을 때의 최소 동작 보장
     if (!internal) {
       document.getElementById("btn-new-game")?.addEventListener("click", () => {
         if (state.streak > 0 || state.rounds > 0) {
