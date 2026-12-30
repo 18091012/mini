@@ -6,66 +6,69 @@
   const CHOICES = ["rock", "scissors", "paper"];
   const LABEL = { rock: "묵", scissors: "찌", paper: "빠" };
   const COLOR = {
-    rock: "#ef4444",     // 빨강
-    scissors: "#22c55e", // 초록
-    paper: "#3b82f6"     // 파랑
+    rock: "#ef4444",     // 빨강 (묵)
+    scissors: "#22c55e", // 초록 (찌)
+    paper: "#3b82f6"     // 파랑 (빠)
   };
   const TARGET_STREAK = 5;
+  const GRID_SIZE = 16;
 
-  // 16x16 도트 매트릭스 기준 각 손모양 좌표 (켜질 때 해당 색깔 1색으로 통일)
-  // 0 = 꺼짐, 1 = 켜짐
+  // 16x16 정사각 LED 픽셀아트 손모양 (좌우 대칭 + 뚜렷한 실루엣)
   const HAND_PATTERNS = {
+    // 묵(✊): 꽉 쥔 주먹 + 손목
     rock: [
       "0000000000000000",
       "0000000000000000",
-      "0000111111100000",
-      "0001100100110000",
-      "0011011011011000",
-      "0010010010011000",
-      "0010010010011000",
-      "0011111111111000",
-      "0010000000011000",
-      "0010001110010000",
-      "0001100000110000",
-      "0000111111100000",
-      "0000010001000000",
-      "0000010001000000",
+      "0000111111110000",
+      "0001111111111000",
+      "0011111111111100",
+      "0011001100111100",
+      "0011111111111100",
+      "0011000000001100",
+      "0011111111111100",
+      "0001111111111000",
+      "0000111111110000",
+      "0000011111100000",
+      "0000011001100000",
+      "0000011001100000",
       "0000000000000000",
       "0000000000000000"
     ],
+    // 찌(✌️): V자 두 손가락 + 접힌 주먹 + 손목
     scissors: [
+      "0000111001110000",
+      "0000111001110000",
+      "0000111001110000",
+      "0000111001110000",
+      "0000011111100000",
+      "0000001111000000",
+      "0001111111111000",
+      "0011111111111100",
+      "0011111111111100",
+      "0001111111111000",
+      "0000111111110000",
+      "0000011111100000",
       "0000011001100000",
-      "0000100110010000",
-      "0000100110010000",
-      "0000100110010000",
-      "0000100110010000",
       "0000011001100000",
-      "0001111111110000",
-      "0010001001001000",
-      "0010011001101000",
-      "0010000000001000",
-      "0001100000110000",
-      "0000111111100000",
-      "0000010001000000",
-      "0000010001000000",
       "0000000000000000",
       "0000000000000000"
     ],
+    // 빠(🖐️): 다섯 손가락 펼친 손바닥 + 손목
     paper: [
-      "0000011011000000",
-      "0001101010110000",
-      "0001001010010000",
-      "0001001010010110",
-      "0001001010011001",
-      "0001000000001001",
-      "0111000000001010",
-      "1001000000001100",
-      "1001000000001000",
-      "0110000000011000",
-      "0001000000110000",
-      "0000111111100000",
-      "0000010001000000",
-      "0000010001000000",
+      "0001100110011000",
+      "0001100110011000",
+      "1101100110011011",
+      "1101100110011011",
+      "0111111111111110",
+      "0011111111111100",
+      "0011111111111100",
+      "0011111111111100",
+      "0011111111111100",
+      "0001111111111000",
+      "0000111111110000",
+      "0000011111100000",
+      "0000011001100000",
+      "0000011001100000",
       "0000000000000000",
       "0000000000000000"
     ]
@@ -79,8 +82,8 @@
     stats: { points: 0, fiveWins: 0, wins: 0, played: 0 }
   };
 
-  const GRID_SIZE = 16;
   let dotMatrix = [];
+  let spinTimer = null;
 
   function setText(id, val) {
     const el = document.getElementById(id);
@@ -100,7 +103,7 @@
     svg.replaceChildren();
     dotMatrix = [];
 
-    const pad = 6;
+    const pad = 5;
     const step = (100 - pad * 2) / (GRID_SIZE - 1);
 
     for (let r = 0; r < GRID_SIZE; r++) {
@@ -111,8 +114,8 @@
         const circle = createSvgEl("circle", {
           cx: cx.toFixed(2),
           cy: cy.toFixed(2),
-          r: "2.35",
-          fill: "#1f2433",
+          r: "2.2",
+          fill: "#1b2030",
           opacity: "0.45"
         });
         svg.appendChild(circle);
@@ -124,8 +127,6 @@
 
   function setLedMode(mode) {
     if (!dotMatrix.length) buildLedSvg();
-
-    // 대기("all")일 때는 기본 빨강(묵) 테두리로 대기 표시
     const targetMode = HAND_PATTERNS[mode] ? mode : "rock";
     const pattern = HAND_PATTERNS[targetMode];
     const activeColor = COLOR[targetMode];
@@ -137,11 +138,11 @@
         if (isOn) {
           el.setAttribute("fill", activeColor);
           el.setAttribute("opacity", "1");
-          el.setAttribute("r", "2.75");
+          el.setAttribute("r", "2.85");
         } else {
-          el.setAttribute("fill", "#1f2433");
-          el.setAttribute("opacity", "0.35");
-          el.setAttribute("r", "1.9");
+          el.setAttribute("fill", "#1b2030");
+          el.setAttribute("opacity", "0.32");
+          el.setAttribute("r", "1.75");
         }
       }
     }
@@ -188,14 +189,14 @@
       const ctx = new AC();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.value = 520 + (step % 7) * 120;
-      gain.gain.value = 0.03;
+      osc.type = "square";
+      osc.frequency.value = 540 + (step % 8) * 115;
+      gain.gain.value = 0.025;
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start();
-      osc.stop(ctx.currentTime + 0.055);
-      setTimeout(() => ctx.close().catch(() => {}), 130);
+      osc.stop(ctx.currentTime + 0.035);
+      setTimeout(() => ctx.close().catch(() => {}), 90);
     } catch (_) {}
   }
 
@@ -238,25 +239,31 @@
 
   function spin(playerChoice) {
     if (state.spinning) return;
+    if (spinTimer) clearTimeout(spinTimer);
     state.spinning = true;
     renderHud();
 
     const finalCpu = CHOICES[Math.floor(Math.random() * CHOICES.length)];
+    const totalSteps = 28; // 기존보다 2배 회전
     let step = 0;
-    const totalSteps = 14;
-    setText("janken-status-banner", `LED 뾰로로롱... (내 선택: ${LABEL[playerChoice]})`);
+    setText("janken-status-banner", `LED 뾰로로롱! (내 선택: ${LABEL[playerChoice]})`);
 
-    const timer = setInterval(() => {
-      setLedMode(CHOICES[step % 3]);
+    const tick = () => {
+      const choice = step === totalSteps - 1 ? finalCpu : CHOICES[step % 3];
+      setLedMode(choice);
       playTone(step);
       step += 1;
 
-      if (step >= totalSteps) {
-        clearInterval(timer);
+      if (step < totalSteps) {
+        // 초반 초고속(32ms) -> 막판 감속(최대 125ms)
+        const remain = totalSteps - step;
+        const delay = remain > 6 ? 32 : 32 + (7 - remain) * 16;
+        spinTimer = setTimeout(tick, delay);
+      } else {
+        spinTimer = null;
         state.lastCpu = finalCpu;
         state.rounds += 1;
         state.spinning = false;
-        setLedMode(finalCpu);
 
         const res = judge(playerChoice, finalCpu);
         if (res === "draw") {
@@ -272,13 +279,15 @@
           saveStandalone();
           if (internal?.hubState?.currentUser) internal.persistActiveBundle();
           renderHud();
-          if (state.streak >= TARGET_STREAK) setTimeout(() => finishChallenge(true), 360);
+          if (state.streak >= TARGET_STREAK) setTimeout(() => finishChallenge(true), 320);
           return;
         }
         setText("janken-status-banner", `패배! 내 ${LABEL[playerChoice]} < LED ${LABEL[finalCpu]} · -1pt`);
-        setTimeout(() => finishChallenge(false), 360);
+        setTimeout(() => finishChallenge(false), 320);
       }
-    }, 75);
+    };
+
+    tick();
   }
 
   function startNewGameDirect() {
