@@ -5,30 +5,70 @@
 
   const CHOICES = ["rock", "scissors", "paper"];
   const LABEL = { rock: "묵", scissors: "찌", paper: "빠" };
+  const COLOR = {
+    rock: "#ef4444",     // 빨강
+    scissors: "#22c55e", // 초록
+    paper: "#3b82f6"     // 파랑
+  };
   const TARGET_STREAK = 5;
 
-  const LED_POINTS = [
-    // 파랑/노랑(빠 쪽 상단 아치)
-    [28,42,"paper"],[28,35,"paper"],[29,28,"paper"],[32,22,"paper"],[37,18,"paper"],[42,20,"paper"],[46,26,"paper"],[49,33,"paper"],[51,38,"paper"],
-    [53,32,"paper"],[56,25,"paper"],[60,19,"paper"],[65,17,"paper"],[70,20,"paper"],[73,26,"paper"],[74,33,"paper"],[73,40,"paper"],
-    [33,43,"accent"],[38,40,"accent"],[43,39,"accent"],[48,41,"accent"],[53,41,"accent"],[58,39,"accent"],[63,40,"accent"],[68,43,"accent"],
-    // 초록/흰색(찌 쪽 손가락)
-    [76,36,"scissors"],[80,30,"scissors"],[85,27,"scissors"],[90,29,"scissors"],[92,34,"scissors"],[89,40,"scissors"],[84,44,"scissors"],
-    [79,48,"scissors"],[85,48,"scissors"],[91,50,"scissors"],[94,55,"scissors"],[91,60,"scissors"],[85,61,"scissors"],[79,59,"scissors"],
-    // 좌측 엄지/측면
-    [21,54,"scissors"],[15,52,"scissors"],[10,55,"scissors"],[10,61,"scissors"],[14,66,"scissors"],[20,67,"scissors"],[25,65,"scissors"],
-    // 빨강(묵 주먹 본체 + V 하이라이트)
-    [28,46,"rock"],[28,53,"rock"],[28,60,"rock"],[29,67,"rock"],[33,73,"rock"],[39,76,"rock"],[46,77,"rock"],[53,77,"rock"],[60,77,"rock"],[67,76,"rock"],[73,72,"rock"],[77,66,"rock"],[78,59,"rock"],[77,52,"rock"],[73,46,"rock"],
-    [41,49,"rock"],[43,55,"rock"],[45,61,"rock"],[47,66,"rock"],
-    [59,49,"rock"],[57,55,"rock"],[55,61,"rock"],[53,66,"rock"],
-    [39,83,"rock"],[39,89,"rock"],[62,83,"rock"],[62,89,"rock"]
-  ];
-
-  const GROUP_COLOR = {
-    rock: "#ef4444",
-    scissors: "#22c55e",
-    paper: "#3b82f6",
-    accent: "#facc15"
+  // 16x16 도트 매트릭스 기준 각 손모양 좌표 (켜질 때 해당 색깔 1색으로 통일)
+  // 0 = 꺼짐, 1 = 켜짐
+  const HAND_PATTERNS = {
+    rock: [
+      "0000000000000000",
+      "0000000000000000",
+      "0000111111100000",
+      "0001100100110000",
+      "0011011011011000",
+      "0010010010011000",
+      "0010010010011000",
+      "0011111111111000",
+      "0010000000011000",
+      "0010001110010000",
+      "0001100000110000",
+      "0000111111100000",
+      "0000010001000000",
+      "0000010001000000",
+      "0000000000000000",
+      "0000000000000000"
+    ],
+    scissors: [
+      "0000011001100000",
+      "0000100110010000",
+      "0000100110010000",
+      "0000100110010000",
+      "0000100110010000",
+      "0000011001100000",
+      "0001111111110000",
+      "0010001001001000",
+      "0010011001101000",
+      "0010000000001000",
+      "0001100000110000",
+      "0000111111100000",
+      "0000010001000000",
+      "0000010001000000",
+      "0000000000000000",
+      "0000000000000000"
+    ],
+    paper: [
+      "0000011011000000",
+      "0001101010110000",
+      "0001001010010000",
+      "0001001010010110",
+      "0001001010011001",
+      "0001000000001001",
+      "0111000000001010",
+      "1001000000001100",
+      "1001000000001000",
+      "0110000000011000",
+      "0001000000110000",
+      "0000111111100000",
+      "0000010001000000",
+      "0000010001000000",
+      "0000000000000000",
+      "0000000000000000"
+    ]
   };
 
   const state = {
@@ -39,7 +79,8 @@
     stats: { points: 0, fiveWins: 0, wins: 0, played: 0 }
   };
 
-  let ledCircles = [];
+  const GRID_SIZE = 16;
+  let dotMatrix = [];
 
   function setText(id, val) {
     const el = document.getElementById(id);
@@ -55,43 +96,54 @@
   function buildLedSvg() {
     const svg = document.getElementById("janken-led-svg");
     if (!svg) return;
-    svg.setAttribute("viewBox", "0 0 104 104");
+    svg.setAttribute("viewBox", "0 0 100 100");
     svg.replaceChildren();
-    ledCircles = [];
+    dotMatrix = [];
 
-    // 배경 도트 매트릭스
-    for (let y = 8; y <= 98; y += 5) {
-      for (let x = 8; x <= 98; x += 5) {
-        svg.appendChild(createSvgEl("circle", {
-          cx: x, cy: y, r: 1.15,
-          fill: "#262b3a",
-          opacity: "0.75"
-        }));
+    const pad = 6;
+    const step = (100 - pad * 2) / (GRID_SIZE - 1);
+
+    for (let r = 0; r < GRID_SIZE; r++) {
+      const row = [];
+      for (let c = 0; c < GRID_SIZE; c++) {
+        const cx = pad + c * step;
+        const cy = pad + r * step;
+        const circle = createSvgEl("circle", {
+          cx: cx.toFixed(2),
+          cy: cy.toFixed(2),
+          r: "2.35",
+          fill: "#1f2433",
+          opacity: "0.45"
+        });
+        svg.appendChild(circle);
+        row.push(circle);
       }
+      dotMatrix.push(row);
     }
-
-    // 손모양 LED 도트
-    LED_POINTS.forEach(([x, y, grp]) => {
-      const col = GROUP_COLOR[grp] || "#ef4444";
-      const c = createSvgEl("circle", {
-        cx: x + 2,
-        cy: y + 2,
-        r: 2.85,
-        fill: col,
-        stroke: "#090a0e",
-        "stroke-width": "0.6"
-      });
-      svg.appendChild(c);
-      ledCircles.push({ el: c, grp, color: col });
-    });
   }
 
   function setLedMode(mode) {
-    if (!ledCircles.length) buildLedSvg();
-    for (const item of ledCircles) {
-      const active = mode === "all" || item.grp === mode || (mode === "paper" && item.grp === "accent");
-      item.el.setAttribute("opacity", active ? "1" : "0.18");
-      item.el.setAttribute("r", active ? "3.15" : "2.4");
+    if (!dotMatrix.length) buildLedSvg();
+
+    // 대기("all")일 때는 기본 빨강(묵) 테두리로 대기 표시
+    const targetMode = HAND_PATTERNS[mode] ? mode : "rock";
+    const pattern = HAND_PATTERNS[targetMode];
+    const activeColor = COLOR[targetMode];
+
+    for (let r = 0; r < GRID_SIZE; r++) {
+      for (let c = 0; c < GRID_SIZE; c++) {
+        const el = dotMatrix[r][c];
+        const isOn = pattern[r][c] === "1";
+        if (isOn) {
+          el.setAttribute("fill", activeColor);
+          el.setAttribute("opacity", "1");
+          el.setAttribute("r", "2.75");
+        } else {
+          el.setAttribute("fill", "#1f2433");
+          el.setAttribute("opacity", "0.35");
+          el.setAttribute("r", "1.9");
+        }
+      }
     }
   }
 
@@ -179,7 +231,7 @@
     setText("res-col3", `${state.stats.wins}승`);
     document.getElementById("btn-modal-next").onclick = () => {
       document.getElementById("modal-result")?.classList.add("hidden");
-      setLedMode("all");
+      setLedMode(state.lastCpu || "rock");
     };
     document.getElementById("modal-result")?.classList.remove("hidden");
   }
@@ -235,15 +287,15 @@
     state.lastCpu = null;
     saveStandalone();
     if (internal?.hubState?.currentUser) internal.persistActiveBundle();
-    setLedMode("all");
+    setLedMode("rock");
     setText("janken-status-banner", "새 5연승 도전을 시작합니다.");
     renderHud();
   }
 
   function bindStandaloneButtons() {
     buildLedSvg();
-    setLedMode("all");
     loadStandalone();
+    setLedMode(state.lastCpu || "rock");
     renderHud();
 
     document.querySelectorAll(".janken-pick").forEach((btn) => {
@@ -303,6 +355,7 @@
           state.streak = Math.max(0, Math.min(4, Number(savedGame.streak) || 0));
           state.rounds = Math.max(0, Number(savedGame.rounds) || 0);
           state.lastCpu = savedGame.lastCpu || null;
+          setLedMode(state.lastCpu || "rock");
         }
         renderHud();
       },
