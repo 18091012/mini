@@ -1,348 +1,314 @@
 (function () {
   const internal = window.__HubInternal;
-  if (!internal) return;
-
-  const {
-    PAGE_TYPE, hubState, setText, getWinRate, parseTs,
-    showToast, closeAllModals, registerGame, persistActiveBundle,
-    insertRecordToSupabase, getUserRecordsByType
-  } = internal;
+  const LOCAL_KEY = "janken_standalone_v1";
 
   const CHOICES = ["rock", "scissors", "paper"];
-  const CHOICE_META = {
-    rock: { label: "묵", icon: "✊", ledId: "led-rock", activeCls: "active-rock" },
-    scissors: { label: "찌", icon: "✌️", ledId: "led-scissors", activeCls: "active-scissors" },
-    paper: { label: "빠", icon: "🖐️", ledId: "led-paper", activeCls: "active-paper" }
-  };
+  const LABEL = { rock: "묵", scissors: "찌", paper: "빠" };
   const TARGET_STREAK = 5;
-  const WIN_5_POINTS = 30;
-  const FAIL_POINTS = -1;
+
+  // 첨부 도트 매트릭스 손모양 좌표 (x, y, group: rock|scissors|paper|accent)
+  const LED_POINTS = [
+    // 파랑/노랑(빠 쪽 상단 아치)
+    [28,42,"paper"],[28,35,"paper"],[29,28,"paper"],[32,22,"paper"],[37,18,"paper"],[42,20,"paper"],[46,26,"paper"],[49,33,"paper"],[51,38,"paper"],
+    [53,32,"paper"],[56,25,"paper"],[60,19,"paper"],[65,17,"paper"],[70,20,"paper"],[73,26,"paper"],[74,33,"paper"],[73,40,"paper"],
+    [33,43,"accent"],[38,40,"accent"],[43,39,"accent"],[48,41,"accent"],[53,41,"accent"],[58,39,"accent"],[63,40,"accent"],[68,43,"accent"],
+    // 초록/흰색(찌 쪽 손가락)
+    [76,36,"scissors"],[80,30,"scissors"],[85,27,"scissors"],[90,29,"scissors"],[92,34,"scissors"],[89,40,"scissors"],[84,44,"scissors"],
+    [79,48,"scissors"],[85,48,"scissors"],[91,50,"scissors"],[94,55,"scissors"],[91,60,"scissors"],[85,61,"scissors"],[79,59,"scissors"],
+    // 좌측 엄지/측면
+    [21,54,"scissors"],[15,52,"scissors"],[10,55,"scissors"],[10,61,"scissors"],[14,66,"scissors"],[20,67,"scissors"],[25,65,"scissors"],
+    // 빨강(묵 주먹 본체 + V 하이라이트)
+    [28,46,"rock"],[28,53,"rock"],[28,60,"rock"],[29,67,"rock"],[33,73,"rock"],[39,76,"rock"],[46,77,"rock"],[53,77,"rock"],[60,77,"rock"],[67,76,"rock"],[73,72,"rock"],[77,66,"rock"],[78,59,"rock"],[77,52,"rock"],[73,46,"rock"],
+    [41,49,"rock"],[43,55,"rock"],[45,61,"rock"],[47,66,"rock"],
+    [59,49,"rock"],[57,55,"rock"],[55,61,"rock"],[53,66,"rock"],
+    [39,83,"rock"],[39,89,"rock"],[62,83,"rock"],[62,89,"rock"]
+  ];
+
+  const GROUP_COLOR = {
+    rock: "#ef4444",
+    scissors: "#22c55e",
+    paper: "#3b82f6",
+    accent: "#facc15"
+  };
 
   const state = {
-    streak: 0,          // 현재 5연승 도전 내 누적 승수 (0~4)
-    rounds: 0,          // 현재 도전 내 진행 판수
-    lastPlayer: null,
-    lastCpu: null,
-    lastOutcome: null,  // "win" | "draw" | "lose" | null
+    streak: 0,
+    rounds: 0,
     spinning: false,
-    updatedAt: 0,
-    stats: {
-      points: 0,
-      fiveWins: 0,
-      wins: 0,
-      played: 0
-    }
+    lastCpu: null,
+    stats: { points: 0, fiveWins: 0, wins: 0, played: 0 }
   };
 
-  function judge(player, cpu) {
-    if (player === cpu) return "draw";
-    if (
-      (player === "rock" && cpu === "scissors") ||
-      (player === "scissors" && cpu === "paper") ||
-      (player === "paper" && cpu === "rock")
-    ) return "win";
-    return "lose";
+  function setText(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
   }
 
-  function rebuildStatsFromRecords(rows) {
-    const next = { points: 0, fiveWins: 0, wins: 0, played: 0 };
-    for (const r of rows || []) {
-      if (r.game_type !== "janken") continue;
-      const won = Boolean(r.is_win);
-      const winsInChallenge = won ? TARGET_STREAK : Math.max(0, Math.min(4, Number(r.attempts) || 0));
-      next.played += 1;
-      next.wins += winsInChallenge;
-      if (won) {
-        next.fiveWins += 1;
-        next.points += WIN_5_POINTS;
-      } else {
-        next.points += FAIL_POINTS;
+  function buildLedSvg() {
+    const svg = document.getElementById("janken-led-svg");
+    if (!svg) return;
+    const bgDots = [];
+    for (let y = 10; y <= 92; y += 5) {
+      for (let x = 10; x <= 92; x += 5) {
+        bgDots.push(`<circle cx="${x}" cy="${y}" r="1.15" fill="#1e2230" opacity="0.55" />`);
       }
     }
-    state.stats = next;
+    const fgDots = LED_POINTS.map(([x, y, grp], i) => {
+      const col = GROUP_COLOR[grp] || "#ef4444";
+      return `<circle id="led-pt-${i}" data-grp="${grp}" cx="${x}" cy="${y}" r="2.65" fill="${col}" color="${col}" class="led-dot" />`;
+    }).join("");
+    svg.innerHTML = bgDots.join("") + fgDots;
   }
 
-  function highlightLed(choice) {
-    CHOICES.forEach((c) => {
-      const el = document.getElementById(CHOICE_META[c].ledId);
+  function setLedMode(mode) {
+    // mode: "all" | "rock" | "scissors" | "paper"
+    LED_POINTS.forEach(([, , grp], i) => {
+      const el = document.getElementById(`led-pt-${i}`);
       if (!el) return;
-      el.classList.remove("active-rock", "active-scissors", "active-paper");
-      el.classList.add("opacity-45");
-      if (c === choice) {
-        el.classList.remove("opacity-45");
-        el.classList.add(CHOICE_META[c].activeCls);
-      }
+      const active = mode === "all" || grp === mode || (mode === "paper" && grp === "accent");
+      el.classList.toggle("on", active);
+      el.classList.toggle("off", !active);
     });
   }
 
-  function playSpinSoundTick(step) {
+  function saveStandalone() {
     try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "square";
-      osc.frequency.value = 420 + (step % 6) * 110;
-      gain.gain.value = 0.03;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.055);
-      setTimeout(() => ctx.close().catch(() => {}), 120);
+      localStorage.setItem(LOCAL_KEY, JSON.stringify({
+        streak: state.streak, rounds: state.rounds, lastCpu: state.lastCpu, stats: state.stats
+      }));
     } catch (_) {}
   }
 
-  function renderStreakDots() {
-    const wrap = document.getElementById("janken-streak-dots");
-    if (!wrap) return;
-    wrap.innerHTML = Array.from({ length: TARGET_STREAK }, (_, idx) => {
-      const filled = idx < state.streak;
-      return `<span class="w-3.5 h-3.5 rounded-full border ${
-        filled ? "bg-amber-400 border-amber-200 shadow-[0_0_8px_rgba(251,191,36,0.85)]" : "bg-zinc-900 border-zinc-700"
-      }"></span>`;
-    }).join("");
-    setText("janken-streak-text", `${state.streak} / ${TARGET_STREAK}`);
+  function loadStandalone() {
+    try {
+      const raw = localStorage.getItem(LOCAL_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      state.streak = Math.max(0, Math.min(4, Number(d.streak) || 0));
+      state.rounds = Math.max(0, Number(d.rounds) || 0);
+      state.lastCpu = d.lastCpu || null;
+      if (d.stats) state.stats = { ...state.stats, ...d.stats };
+    } catch (_) {}
   }
 
   function renderHud() {
-    const ptStr = `${state.stats.points >= 0 ? "+" : ""}${state.stats.points.toLocaleString()}pt`;
-    setText("jk-hud-points", ptStr);
+    setText("janken-streak-text", `${state.streak} / ${TARGET_STREAK}`);
+    setText("jk-hud-points", `${state.stats.points >= 0 ? "+" : ""}${state.stats.points}pt`);
     setText("jk-hud-5wins", `${state.stats.fiveWins}회`);
     setText("jk-hud-wins", `${state.stats.wins}승`);
+    document.querySelectorAll(".janken-pick").forEach((b) => { b.disabled = state.spinning; });
   }
 
-  function renderAll() {
-    renderStreakDots();
-    renderHud();
-    if (state.lastCpu) highlightLed(state.lastCpu);
-    else highlightLed(null);
+  function judge(p, c) {
+    if (p === c) return "draw";
+    if ((p === "rock" && c === "scissors") || (p === "scissors" && c === "paper") || (p === "paper" && c === "rock")) return "win";
+    return "lose";
+  }
 
-    document.querySelectorAll(".janken-pick").forEach((btn) => {
-      btn.disabled = state.spinning;
-    });
+  function playTone(step) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = 520 + (step % 7) * 120;
+      gain.gain.value = 0.035;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.06);
+      setTimeout(() => ctx.close().catch(() => {}), 140);
+    } catch (_) {}
   }
 
   async function finishChallenge(won) {
     const winsInRun = won ? TARGET_STREAK : state.streak;
-    const delta = won ? WIN_5_POINTS : FAIL_POINTS;
-
+    const delta = won ? 30 : -1;
     state.stats.played += 1;
     state.stats.wins += winsInRun;
     if (won) state.stats.fiveWins += 1;
     state.stats.points += delta;
 
-    const meta = `streak:${winsInRun}|delta:${delta}|cpu:${state.lastCpu || ""}`;
-    await insertRecordToSupabase({
-      game_type: "janken",
-      mode: "5_streak",
-      target_word: meta,
-      attempts: winsInRun,
-      is_win: won
-    });
+    if (internal?.hubState?.currentUser) {
+      await internal.insertRecordToSupabase({
+        game_type: "janken",
+        mode: "5_streak",
+        target_word: `streak:${winsInRun}|delta:${delta}|cpu:${state.lastCpu || ""}`,
+        attempts: winsInRun,
+        is_win: won
+      });
+    }
 
-    // 다음 5연승 도전으로 리셋
     state.streak = 0;
     state.rounds = 0;
-    state.updatedAt = Date.now();
-    await persistActiveBundle();
-    renderAll();
+    saveStandalone();
+    if (internal?.hubState?.currentUser) await internal.persistActiveBundle();
+    renderHud();
 
     document.getElementById("result-emoji").textContent = won ? "🏆" : "💥";
-    document.getElementById("result-title").textContent = won ? "5연승 달성! (+30pt)" : "도전 실패 (-1pt)";
-    document.getElementById("result-subtitle").textContent = won
-      ? "오락기 5연승을 완주해 30포인트를 획득했습니다."
-      : `${winsInRun}연승에서 패배해 연승이 초기화되었습니다.`;
-
-    const extra = document.getElementById("result-extra-box");
-    if (extra) {
-      extra.classList.remove("hidden");
-      extra.innerHTML = `<span class="text-xs text-zinc-400">이번 정산: </span><strong class="text-sm ${won ? "text-emerald-400" : "text-rose-400"}">${delta >= 0 ? `+${delta}pt` : `${delta}pt`}</strong>`;
-    }
-
-    setText("res-lbl1", "포인트");
-    setText("res-col1", `${state.stats.points >= 0 ? "+" : ""}${state.stats.points.toLocaleString()}pt`);
-    setText("res-lbl2", "5승 횟수");
+    document.getElementById("result-title").textContent = won ? "5연승 성공! (+30pt)" : "도전 실패 (-1pt)";
+    document.getElementById("result-subtitle").textContent = won ? "30pt가 적립되었습니다." : `${winsInRun}연승에서 패배했습니다.`;
+    setText("res-col1", `${state.stats.points >= 0 ? "+" : ""}${state.stats.points}pt`);
     setText("res-col2", `${state.stats.fiveWins}회`);
-    setText("res-lbl3", "승수");
     setText("res-col3", `${state.stats.wins}승`);
-
-    const nextBtn = document.getElementById("btn-modal-next");
-    if (nextBtn) {
-      nextBtn.textContent = "다음 5연승 도전";
-      nextBtn.onclick = () => {
-        closeAllModals();
-        renderAll();
-      };
-    }
+    document.getElementById("btn-modal-next").onclick = () => {
+      document.getElementById("modal-result")?.classList.add("hidden");
+      setLedMode("all");
+    };
     document.getElementById("modal-result")?.classList.remove("hidden");
   }
 
-  function runLedSpin(playerChoice) {
+  function spin(playerChoice) {
     if (state.spinning) return;
     state.spinning = true;
-    state.lastPlayer = playerChoice;
-    renderAll();
+    renderHud();
 
     const finalCpu = CHOICES[Math.floor(Math.random() * CHOICES.length)];
-    const totalSteps = 12; // 뾰로로롱 회전 스텝
     let step = 0;
-
-    setText("janken-status-banner", "LED 회전 중... 뾰로로롱!");
-    setText("janken-detail-sub", `내 선택: ${CHOICE_META[playerChoice].label}`);
+    const totalSteps = 14;
+    setText("janken-status-banner", `LED 뾰로로롱... (내 선택: ${LABEL[playerChoice]})`);
 
     const timer = setInterval(() => {
-      const idx = step % CHOICES.length;
-      highlightLed(CHOICES[idx]);
-      playSpinSoundTick(step);
+      setLedMode(CHOICES[step % 3]);
+      playTone(step);
       step += 1;
 
       if (step >= totalSteps) {
         clearInterval(timer);
         state.lastCpu = finalCpu;
-        highlightLed(finalCpu);
-
-        const outcome = judge(playerChoice, finalCpu);
-        state.lastOutcome = outcome;
         state.rounds += 1;
         state.spinning = false;
-        state.updatedAt = Date.now();
+        setLedMode(finalCpu);
 
-        if (outcome === "draw") {
-          setText("janken-status-banner", `무승부! (내 ${CHOICE_META[playerChoice].label} vs LED ${CHOICE_META[finalCpu].label})`);
-          setText("janken-detail-sub", `연승 유지 (${state.streak}/${TARGET_STREAK}) · 다시 선택하세요`);
-          persistActiveBundle();
-          renderAll();
+        const res = judge(playerChoice, finalCpu);
+        if (res === "draw") {
+          setText("janken-status-banner", `무승부! (내 ${LABEL[playerChoice]} vs LED ${LABEL[finalCpu]}) · 연승 유지`);
+          saveStandalone();
+          if (internal?.hubState?.currentUser) internal.persistActiveBundle();
+          renderHud();
           return;
         }
-
-        if (outcome === "win") {
+        if (res === "win") {
           state.streak += 1;
-          setText("janken-status-banner", `승리! (${state.streak}/${TARGET_STREAK}연승)`);
-          setText("janken-detail-sub", `내 ${CHOICE_META[playerChoice].label} > LED ${CHOICE_META[finalCpu].label}`);
-          persistActiveBundle();
-          renderAll();
-
-          if (state.streak >= TARGET_STREAK) {
-            setTimeout(() => finishChallenge(true), 320);
-          }
+          setText("janken-status-banner", `승리! (${state.streak}/5연승) · 내 ${LABEL[playerChoice]} > LED ${LABEL[finalCpu]}`);
+          saveStandalone();
+          if (internal?.hubState?.currentUser) internal.persistActiveBundle();
+          renderHud();
+          if (state.streak >= TARGET_STREAK) setTimeout(() => finishChallenge(true), 360);
           return;
         }
-
-        // 패배 -> 즉시 5연승 도전 실패(-1pt) 및 리셋
-        setText("janken-status-banner", `패배! (내 ${CHOICE_META[playerChoice].label} < LED ${CHOICE_META[finalCpu].label})`);
-        setText("janken-detail-sub", "5연승 도전 실패 · -1pt 정산");
-        setTimeout(() => finishChallenge(false), 320);
+        setText("janken-status-banner", `패배! 내 ${LABEL[playerChoice]} < LED ${LABEL[finalCpu]} · -1pt`);
+        setTimeout(() => finishChallenge(false), 360);
       }
     }, 75);
   }
 
-  function applySavedState(saved) {
-    if (!saved) return;
-    state.streak = Math.max(0, Math.min(4, Number(saved.streak) || 0));
-    state.rounds = Math.max(0, Number(saved.rounds) || 0);
-    state.lastPlayer = CHOICE_META[saved.lastPlayer] ? saved.lastPlayer : null;
-    state.lastCpu = CHOICE_META[saved.lastCpu] ? saved.lastCpu : null;
-    state.lastOutcome = saved.lastOutcome || null;
-    state.updatedAt = parseTs(saved.updatedAt) || Date.now();
+  function startNewGameDirect() {
+    state.streak = 0;
+    state.rounds = 0;
+    state.lastCpu = null;
+    saveStandalone();
+    if (internal?.hubState?.currentUser) internal.persistActiveBundle();
+    setLedMode("all");
+    setText("janken-status-banner", "새 5연승 도전을 시작합니다.");
+    renderHud();
   }
 
-  function bindEvents() {
-    if (PAGE_TYPE !== "janken") return;
+  function bindStandaloneButtons() {
+    buildLedSvg();
+    setLedMode("all");
+    loadStandalone();
+    renderHud();
+
     document.querySelectorAll(".janken-pick").forEach((btn) => {
-      btn.addEventListener("click", () => runLedSpin(btn.dataset.choice));
+      btn.addEventListener("click", () => spin(btn.dataset.choice));
     });
 
-    // 진행 중 이탈 시 저장 보장
-    const saveOnLeave = () => {
-      if (!hubState.currentUser) return;
-      try {
-        const key = internal.getStorageKey("active_bundle", hubState.currentUser.id);
-        const raw = localStorage.getItem(key);
-        const base = raw ? JSON.parse(raw) : { updatedAt: Date.now() };
-        base.updatedAt = Date.now();
-        base.janken = {
-          streak: state.streak,
-          rounds: state.rounds,
-          lastPlayer: state.lastPlayer,
-          lastCpu: state.lastCpu,
-          lastOutcome: state.lastOutcome,
-          updatedAt: Date.now()
+    const saveOnHide = () => saveStandalone();
+    window.addEventListener("pagehide", saveOnHide);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveOnHide(); });
+
+    // 허브 스크립트 없이 단독 열었을 때의 최소 동작 보장
+    if (!internal) {
+      document.getElementById("btn-new-game")?.addEventListener("click", () => {
+        if (state.streak > 0 || state.rounds > 0) {
+          document.getElementById("forfeit-desc").textContent = `현재 ${state.streak}연승 도전 중입니다. 새 게임 시 -1pt 패배 처리됩니다.`;
+          document.getElementById("btn-cancel-forfeit").onclick = () => document.getElementById("modal-forfeit").classList.add("hidden");
+          document.getElementById("btn-confirm-forfeit").onclick = async () => {
+            document.getElementById("modal-forfeit").classList.add("hidden");
+            await finishChallenge(false);
+          };
+          document.getElementById("modal-forfeit").classList.remove("hidden");
+        } else {
+          startNewGameDirect();
+        }
+      });
+      document.getElementById("btn-help")?.addEventListener("click", () => {
+        setText("help-title", "짱깸뽀 규칙");
+        document.getElementById("help-body").innerHTML = "<p>묵(빨강)·찌(초록)·빠(파랑) 중 선택해 LED 회전 후 승패를 겨룹니다. 중간 포기 없이 5연승 시 +30pt, 패배 시 -1pt입니다.</p>";
+        document.getElementById("modal-help").classList.remove("hidden");
+      });
+      document.getElementById("btn-close-help")?.addEventListener("click", () => document.getElementById("modal-help").classList.add("hidden"));
+      document.getElementById("btn-confirm-help")?.addEventListener("click", () => document.getElementById("modal-help").classList.add("hidden"));
+      document.getElementById("btn-stats")?.addEventListener("click", () => {
+        setText("st-wins", `${state.stats.points >= 0 ? "+" : ""}${state.stats.points}pt`);
+        setText("st-winrate", `${state.stats.fiveWins}회`);
+        setText("st-metric3", `${state.stats.wins}승`);
+        setText("st-metric4", `${state.stats.played}회`);
+        document.getElementById("modal-stats").classList.remove("hidden");
+      });
+      document.getElementById("btn-close-stats")?.addEventListener("click", () => document.getElementById("modal-stats").classList.add("hidden"));
+      return;
+    }
+
+    internal.registerGame("janken", {
+      onUserDataLoaded({ records, savedGame }) {
+        const rows = (records || []).filter((r) => r.game_type === "janken");
+        if (rows.length) {
+          const next = { points: 0, fiveWins: 0, wins: 0, played: 0 };
+          for (const r of rows) {
+            const won = Boolean(r.is_win);
+            next.played += 1;
+            next.wins += won ? 5 : Math.max(0, Math.min(4, Number(r.attempts) || 0));
+            if (won) { next.fiveWins += 1; next.points += 30; } else { next.points -= 1; }
+          }
+          state.stats = next;
+        }
+        if (savedGame) {
+          state.streak = Math.max(0, Math.min(4, Number(savedGame.streak) || 0));
+          state.rounds = Math.max(0, Number(savedGame.rounds) || 0);
+          state.lastCpu = savedGame.lastCpu || null;
+        }
+        renderHud();
+      },
+      getSnapshot() {
+        return { streak: state.streak, rounds: state.rounds, lastCpu: state.lastCpu, updatedAt: Date.now() };
+      },
+      updateLobbyBadge(saved) {
+        const b = document.getElementById("badge-janken");
+        if (!b) return;
+        const s = saved?.streak || 0;
+        b.textContent = s > 0 ? `도전 중 (${s}/5연승)` : "5연승 도전";
+      },
+      renderAll: renderHud,
+      needsForfeit() { return !state.spinning && (state.streak > 0 || state.rounds > 0); },
+      getForfeitMessage(label) { return `현재 <strong>${state.streak}연승</strong> 도전 중입니다. ${label}하면 <strong>-1pt</strong> 패배 처리됩니다.`; },
+      async onForfeitConfirmed() { await finishChallenge(false); },
+      async startNewGame() { startNewGameDirect(); },
+      getHelpContent() {
+        return {
+          title: "짱깸뽀 규칙",
+          html: "<p>빨강(묵)·초록(찌)·파랑(빠) 버튼을 누르면 LED 손모양이 회전합니다. 중간 수령 없이 5연승 시 +30pt, 패배 시 -1pt입니다.</p>"
         };
-        localStorage.setItem(key, JSON.stringify(base));
-      } catch (_) {}
-      persistActiveBundle().catch(() => {});
-    };
-    window.addEventListener("pagehide", saveOnLeave);
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") saveOnLeave();
+      }
     });
   }
 
-  bindEvents();
-
-  registerGame("janken", {
-    onUserDataLoaded({ records, savedGame }) {
-      const rows = (records || []).filter((r) => r.game_type === "janken");
-      rebuildStatsFromRecords(rows);
-      applySavedState(savedGame);
-    },
-    applySavedState,
-    getSnapshot() {
-      return {
-        streak: state.streak,
-        rounds: state.rounds,
-        lastPlayer: state.lastPlayer,
-        lastCpu: state.lastCpu,
-        lastOutcome: state.lastOutcome,
-        updatedAt: state.updatedAt
-      };
-    },
-    updateLobbyBadge(saved) {
-      const badge = document.getElementById("badge-janken");
-      if (!badge) return;
-      const st = saved || state;
-      if ((st.streak || 0) > 0) {
-        badge.textContent = `도전 중 (${st.streak}/5연승)`;
-        badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold mb-1.5";
-      } else {
-        badge.textContent = "5연승 도전";
-        badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5";
-      }
-    },
-    renderAll,
-    needsForfeit() {
-      return !state.spinning && (state.streak > 0 || state.rounds > 0);
-    },
-    getForfeitMessage(actionLabel) {
-      return `현재 <strong>${state.streak}연승</strong> 도전 중입니다. ${actionLabel}하면 도전 실패로 <strong>-1pt</strong> 패배 기록됩니다.`;
-    },
-    async onForfeitConfirmed() {
-      await finishChallenge(false);
-    },
-    async startNewGame() {
-      state.streak = 0;
-      state.rounds = 0;
-      state.lastPlayer = null;
-      state.lastCpu = null;
-      state.lastOutcome = null;
-      state.updatedAt = Date.now();
-      await persistActiveBundle();
-      setText("janken-status-banner", "묵 · 찌 · 빠 중 선택하세요");
-      setText("janken-detail-sub", "중간 포기 불가 · 5연승 시 +30pt, 패배 시 -1pt");
-      highlightLed(null);
-      renderAll();
-      showToast("새 5연승 도전을 시작합니다.");
-    },
-    getHelpContent() {
-      return {
-        title: "짱깬뽀 오락기 규칙",
-        html: `
-          <p>아래 <strong>빨강(묵) · 초록(찌) · 파랑(빠)</strong> 버튼 중 하나를 누르면 LED가 회전한 뒤 승·무·패가 결정됩니다.</p>
-          <p><strong>중간 수령 없이 5연승</strong>을 달성하면 <strong>+30pt</strong>와 5승 횟수 +1이 기록되고, 패배 시 <strong>-1pt</strong>와 함께 연승이 초기화됩니다.</p>
-          <p>무승부는 연승을 유지하며, 진행 중 새 게임·이탈 시 연승 상태가 저장되고 새 게임은 패배 처리됩니다.</p>
-        `
-      };
-    }
-  });
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bindStandaloneButtons);
+  } else {
+    bindStandaloneButtons();
+  }
 })();
