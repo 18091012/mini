@@ -208,8 +208,9 @@
   }
 
   function getWaveScale(waveSet) {
-    const wallBoost = (waveSet % 3 === 0) ? 1.35 : 1.0;
-    return (getHp3SegBase(waveSet) / 10000) * wallBoost;
+    const w = Math.max(1, Math.floor(waveSet));
+    const wallBoost = (w % 3 === 0) ? (w <= 6 ? 1.12 : 1.35) : 1.0;
+    return (getHp3SegBase(w) / 10000) * wallBoost;
   }
 
   const getItemStats = () => {
@@ -264,9 +265,9 @@
   const getBossHpScale = (waveSet) => {
     const w = Math.max(1, Math.floor(waveSet));
     if (w === 1) return 300 / 360;
-    const earlyRamp = 0.86 + Math.min(w - 1, 18) * 0.012; // 2~19웨이브 완만 상승
-    const midWall = w >= 20 ? (w - 19) * 0.025 : 0;
-    const lateWall = w >= 35 ? (w - 34) * 0.03 : 0;
+    const earlyRamp = 0.72 + Math.min(w - 1, 14) * 0.015;
+    const midWall = w >= 15 ? (w - 14) * 0.02 : 0;
+    const lateWall = w >= 35 ? (w - 34) * 0.025 : 0;
     return earlyRamp + midWall + lateWall;
   };
   const getMpRegen = () => 14;
