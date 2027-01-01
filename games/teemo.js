@@ -459,21 +459,33 @@
   }
 
   function spawnWaveGroup() {
-    const pool = FACTION_MODELS[(state.waveSet % 2 === 1) ? "order" : "chaos"], scale = getWaveScale(state.waveSet);
+    const pool = FACTION_MODELS[(state.waveSet % 2 === 1) ? "order" : "chaos"];
+    const scale = getWaveScale(state.waveSet);
+    const goldScale = getGoldWaveScale(state.waveSet);
     const seq = ++spawnSeq; mobs = []; bossTimer = 0; activeBossName = "";
     if (cycleStep < 3) {
       CYCLE_GROUPS[cycleStep].forEach((type, idx) => {
         const hp = Math.round((type === "siege" ? 130 : type === "ranged" ? 42 : 56) * scale);
-        mobs.push({ id: `${seq}-${type}-${idx}`, type, isBoss: false, name: type, key: type, file: pickRandom(pool[type]), hp, maxHp: hp, reward: Math.round((type === "siege" ? 42 : 13) * getGoldMult() * scale), dots: [] });
+        mobs.push({
+          id: `${seq}-${type}-${idx}`, type, isBoss: false, name: type, key: type,
+          file: pickRandom(pool[type]), hp, maxHp: hp,
+          reward: Math.round((type === "siege" ? 42 : 13) * getGoldMult() * goldScale),
+          dots: []
+        });
       });
     } else {
       const key = pickRandom(BOSS_NAMES); activeBossName = key.replace(/_/g, " "); bossTimer = getBossLimit();
-      const hp = Math.round(360 * scale); // 기존 920 -> 360
-      mobs.push({ id: `${seq}-boss`, type: "boss", isBoss: true, name: activeBossName, key, file: `${key}.glb`, hp, maxHp: hp, reward: Math.round(190 * getGoldMult() * scale), dots: [] });
+      const hp = Math.round(360 * scale);
+      mobs.push({
+        id: `${seq}-boss`, type: "boss", isBoss: true, name: activeBossName, key,
+        file: `${key}.glb`, hp, maxHp: hp,
+        reward: Math.round(190 * getGoldMult() * goldScale),
+        dots: []
+      });
     }
     syncMobs3DHook?.(mobs, seq);
   }
-
+  
   function addPopupForMob(mob, text, color, big = false) {
     const fxCanvas = document.getElementById("fx-canvas"); if (!fxCanvas) return;
     const r = fxCanvas.getBoundingClientRect(), w = r.width || 600, h = r.height || 340, proj = mob && projectMobHeadHook ? projectMobHeadHook(mob.id) : null;
@@ -986,7 +998,7 @@
     updateLobbyBadge(saved) {
       const badge = document.getElementById("badge-teemo"); if (!badge) return;
       const isOldSeason = !saved || Number(saved.season || 1) < TEEMO_SEASON || !saved.hasEntered;
-      if (isOldSeason) { badge.textContent = "새 판 (S2)"; badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5"; return; }
+      if (isOldSeason) { badge.textContent = "새 판 (S3)"; badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5"; return; }
       const w = Math.max(1, Number(saved?.waveSet) || 1);
       badge.textContent = `진행 중 (웨이브${w})`; badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-lime-600/25 text-lime-300 border border-lime-500/40 font-bold mb-1.5";
     },
