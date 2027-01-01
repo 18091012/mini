@@ -2,7 +2,7 @@
   const hub = window.GameHub;
   if (!hub) return;
 
-  const TEEMO_SEASON = 3;
+  const TEEMO_SEASON = 4;
 
   const MODEL_BASE = "/games/assets/models/";
   const SKIN_IMG_BASE = "/games/assets/skins/";
@@ -259,14 +259,8 @@
     }
     return m;
   };
-  const getGoldWaveScale = (waveSet) => 1 + (Math.max(1, Math.floor(waveSet)) - 1) * 0.05;
-  const getGoldMult = () => {
-    const lv = Math.max(1, Number(state.lvGold) || 1);
-    const l1 = Math.min(lv, 50) - 1;
-    const l2 = Math.max(0, Math.min(lv, 100) - 50);
-    const l3 = Math.max(0, lv - 100);
-    return 1 + l1 * 0.08 + l2 * 0.04 + l3 * 0.02;
-  };
+  const getGoldWaveScale = () => 1;
+  const getGoldMult = () => 1 + (Math.max(1, Number(state.lvGold) || 1) - 1) * 0.08;
   const getBossHpScale = (waveSet) => {
     const w = Math.max(1, Math.floor(waveSet));
     const earlySoften = w === 1 ? (300 / 360) : (w <= 5 ? 0.92 : 1.0);
@@ -497,7 +491,7 @@
     }
     syncMobs3DHook?.(mobs, seq);
   }
-
+  
   function addPopupForMob(mob, text, color, big = false) {
     const fxCanvas = document.getElementById("fx-canvas"); if (!fxCanvas) return;
     const r = fxCanvas.getBoundingClientRect(), w = r.width || 600, h = r.height || 340, proj = mob && projectMobHeadHook ? projectMobHeadHook(mob.id) : null;
@@ -1010,7 +1004,7 @@
     updateLobbyBadge(saved) {
       const badge = document.getElementById("badge-teemo"); if (!badge) return;
       const isOldSeason = !saved || Number(saved.season || 1) < TEEMO_SEASON || !saved.hasEntered;
-      if (isOldSeason) { badge.textContent = "새 판 (S3)"; badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5"; return; }
+      if (isOldSeason) { badge.textContent = "새 판 (S4)"; badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5"; return; }
       const w = Math.max(1, Number(saved?.waveSet) || 1);
       badge.textContent = `진행 중 (웨이브${w})`; badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-lime-600/25 text-lime-300 border border-lime-500/40 font-bold mb-1.5";
     },
