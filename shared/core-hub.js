@@ -9,8 +9,8 @@
   const PAGE_TYPE = document.body?.dataset?.page || "lobby";
   const gameModules = {};
 
-  const POINT_GAME_TYPES = new Set(["holdem", "seotda", "roulette", "lotto"]);
-  const LUCK_GAME_TYPES = new Set(["roulette", "lotto", "simon", "yahtzee"]);
+  const POINT_GAME_TYPES = new Set(["holdem", "seotda", "roulette", "lotto", "janken"]);
+  const LUCK_GAME_TYPES = new Set(["roulette", "lotto", "simon", "yahtzee", "janken"]);
   const HOLDEM_POINTS_MAP = { 1: 11, 2: 5, 3: 2, 4: -3, 5: -3, 6: -3, 7: -3, 8: -3, 9: -3 };
   const SEOTDA_POINTS_MAP = { 1: 3, 2: -1, 3: -1, 4: -1 };
   const HOLDEM_HAND_FALLBACK_RANK = {
@@ -20,7 +20,7 @@
 
   const BUNDLE_KEYS = [
     "word", "sudoku", "baseball", "nonogram", "crowns", "numberlink",
-    "holdem", "seotda", "roulette", "lotto", "reaction", "simon", "yahtzee", "teemo", "survivor"
+    "holdem", "seotda", "roulette", "lotto", "reaction", "simon", "yahtzee", "teemo", "survivor", "janken"
   ];
   const RECORD_SELECT_COLS = "user_id, player_name, game_type, mode, target_word, attempts, is_win, clear_seconds, placement, knockouts, created_at";
 
@@ -32,7 +32,7 @@
     activeBundle: {
       updatedAt: 0,
       word: null, sudoku: null, baseball: null, nonogram: null, crowns: null, numberlink: null,
-      holdem: null, seotda: null, roulette: null, lotto: null, reaction: null, simon: null, yahtzee: null, teemo: null, survivor: null
+      holdem: null, seotda: null, roulette: null, lotto: null, reaction: null, simon: null, yahtzee: null, teemo: null, survivor: null, janken: null
     },
     selectedStatsGame: PAGE_TYPE === "lobby" ? "lobby" : PAGE_TYPE,
     activeStatsSubTab: "my",
