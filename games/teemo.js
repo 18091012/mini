@@ -260,7 +260,19 @@
     return m;
   };
   const getGoldWaveScale = (waveSet) => 1 + (Math.max(1, Math.floor(waveSet)) - 1) * 0.05;
-  const getGoldMult = () => 1 + (Math.max(1, Number(state.lvGold) || 1) - 1) * 0.08;
+  const getGoldMult = () => {
+    const lv = Math.max(1, Number(state.lvGold) || 1);
+    const l1 = Math.min(lv, 50) - 1;
+    const l2 = Math.max(0, Math.min(lv, 100) - 50);
+    const l3 = Math.max(0, lv - 100);
+    return 1 + l1 * 0.08 + l2 * 0.04 + l3 * 0.02;
+  };
+  const getBossHpScale = (waveSet) => {
+    const w = Math.max(1, Math.floor(waveSet));
+    const earlySoften = w === 1 ? (300 / 360) : (w <= 5 ? 0.92 : 1.0);
+    const midLateWall = w >= 20 ? (1 + (w - 19) * 0.065 + Math.max(0, w - 35) * 0.06) : 1.0;
+    return earlySoften * midLateWall;
+  };
   const getMpRegen = () => 14;
   const getCdrPct = () => {
     const statCdr = Math.min(CDR_STAT_MAX, Math.max(0, Number(state.lvCdr) || 0));
@@ -475,7 +487,7 @@
       });
     } else {
       const key = pickRandom(BOSS_NAMES); activeBossName = key.replace(/_/g, " "); bossTimer = getBossLimit();
-      const hp = Math.round(360 * scale);
+      const hp = Math.round(360 * scale * getBossHpScale(state.waveSet));
       mobs.push({
         id: `${seq}-boss`, type: "boss", isBoss: true, name: activeBossName, key,
         file: `${key}.glb`, hp, maxHp: hp,
@@ -485,7 +497,7 @@
     }
     syncMobs3DHook?.(mobs, seq);
   }
-  
+
   function addPopupForMob(mob, text, color, big = false) {
     const fxCanvas = document.getElementById("fx-canvas"); if (!fxCanvas) return;
     const r = fxCanvas.getBoundingClientRect(), w = r.width || 600, h = r.height || 340, proj = mob && projectMobHeadHook ? projectMobHeadHook(mob.id) : null;
