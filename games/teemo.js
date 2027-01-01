@@ -443,7 +443,7 @@
       });
     } else {
       const key = pickRandom(BOSS_NAMES); activeBossName = key.replace(/_/g, " "); bossTimer = getBossLimit();
-      const hp = Math.round(920 * scale);
+      const hp = Math.round(360 * scale); // 기존 920 -> 360
       mobs.push({ id: `${seq}-boss`, type: "boss", isBoss: true, name: activeBossName, key, file: `${key}.glb`, hp, maxHp: hp, reward: Math.round(190 * getGoldMult() * scale), dots: [] });
     }
     syncMobs3DHook?.(mobs, seq);
