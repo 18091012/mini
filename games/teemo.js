@@ -258,6 +258,7 @@
     }
     return m;
   };
+  const getGoldWaveScale = (waveSet) => 1 + (Math.max(1, Math.floor(waveSet)) - 1) * 0.05;
   const getGoldMult = () => 1 + (Math.max(1, Number(state.lvGold) || 1) - 1) * 0.08;
   const getMpRegen = () => 14;
   const getCdrPct = () => {
