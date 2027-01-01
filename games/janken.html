@@ -42,22 +42,37 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
-      opacity: 0;
       pointer-events: none;
       user-select: none;
     }
-    .cabinet-img.active {
-      opacity: 1;
+    .cabinet-hit-grid {
+      position: absolute;
+      left: 15%;
+      right: 15%;
+      bottom: 0.5%;
+      height: 15.5%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4%;
+      z-index: 2;
     }
-    .deck-btn {
-      border: 3px solid rgba(255,255,255,.22);
-      transition: transform .08s ease, filter .12s ease;
+    .cabinet-hit-btn {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+      border-radius: 14px;
+      transition: transform .08s ease, background .12s ease;
     }
-    .deck-btn:active:not(:disabled) { transform: translateY(5px) scale(.96); }
-    .deck-btn:disabled { opacity: .45; cursor: not-allowed; }
-    .btn-rock { background: radial-gradient(circle at 35% 28%, #ff7373, #dc2626 70%, #7f1d1d); box-shadow: 0 7px 0 #691515; }
-    .btn-scissors { background: radial-gradient(circle at 35% 28%, #4ade80, #16a34a 70%, #14532d); box-shadow: 0 7px 0 #114224; }
-    .btn-paper { background: radial-gradient(circle at 35% 28%, #60a5fa, #2563eb 70%, #1e3a8a); box-shadow: 0 7px 0 #172b69; }
+    .cabinet-hit-btn:active:not(:disabled) {
+      background: rgba(255, 255, 255, 0.16);
+      transform: translateY(3px);
+    }
+    .cabinet-hit-btn:disabled {
+      cursor: not-allowed;
+    }
   </style>
 </head>
 <body data-page="janken">
@@ -95,32 +110,18 @@
           <div>점수: <span id="jk-hud-points" class="text-amber-300">0pt</span></div>
         </div>
 
-        <!-- 이미지 순환 화면 (a=대기, b=묵, c=찌, d=빠) -->
+        <!-- 캐비닛 화면 + 하단 묵/찌/빠 버튼 히트박스 -->
         <div class="cabinet-stage">
-          <img id="jk-img-idle" src="./a.png" alt="대기" class="cabinet-img active" />
-          <img id="jk-img-rock" src="./b.png" alt="묵" class="cabinet-img" />
-          <img id="jk-img-scissors" src="./c.png" alt="찌" class="cabinet-img" />
-          <img id="jk-img-paper" src="./d.png" alt="빠" class="cabinet-img" />
+          <img id="jk-screen-img" src="/games/asset/janken/idle.png" alt="짱깸뽀 화면" class="cabinet-img" />
+          <div class="cabinet-hit-grid" aria-label="묵찌빠 선택 버튼">
+            <button type="button" data-choice="rock" class="janken-pick cabinet-hit-btn" aria-label="묵"></button>
+            <button type="button" data-choice="scissors" class="janken-pick cabinet-hit-btn" aria-label="찌"></button>
+            <button type="button" data-choice="paper" class="janken-pick cabinet-hit-btn" aria-label="빠"></button>
+          </div>
         </div>
 
         <div id="janken-status-banner" class="text-center text-sm font-black text-amber-200 bg-zinc-950/80 border border-zinc-800 rounded-xl py-2 px-3">
-          버튼을 눌러 5연승에 도전하세요
-        </div>
-
-        <!-- 3색 원형 버튼 -->
-        <div class="grid grid-cols-3 gap-2 pt-1">
-          <button type="button" data-choice="rock" class="janken-pick deck-btn btn-rock rounded-2xl py-3 flex flex-col items-center justify-center">
-            <span class="w-12 h-12 rounded-full bg-red-500/40 border-2 border-red-200/70 flex items-center justify-center text-2xl">✊</span>
-            <span class="text-xs font-black mt-1">묵</span>
-          </button>
-          <button type="button" data-choice="scissors" class="janken-pick deck-btn btn-scissors rounded-2xl py-3 flex flex-col items-center justify-center">
-            <span class="w-12 h-12 rounded-full bg-green-500/40 border-2 border-green-200/70 flex items-center justify-center text-2xl">✌️</span>
-            <span class="text-xs font-black mt-1">찌</span>
-          </button>
-          <button type="button" data-choice="paper" class="janken-pick deck-btn btn-paper rounded-2xl py-3 flex flex-col items-center justify-center">
-            <span class="w-12 h-12 rounded-full bg-blue-500/40 border-2 border-blue-200/70 flex items-center justify-center text-2xl">🖐️</span>
-            <span class="text-xs font-black mt-1">빠</span>
-          </button>
+          하단의 묵 / 찌 / 빠 버튼을 눌러 5연승에 도전하세요
         </div>
 
         <div class="grid grid-cols-2 gap-2 text-center text-[11px] text-zinc-400">
