@@ -1,7 +1,7 @@
 (function () {
   const internal = window.__HubInternal;
   const LOCAL_KEY = "janken_standalone_v1";
-  const ASSET_BASE = "/games/asset/janken/";
+  const ASSET_BASE = "/games/assets/janken/";
 
   const CHOICES = ["rock", "scissors", "paper"];
   const LABEL = { rock: "묵", scissors: "찌", paper: "빠" };
