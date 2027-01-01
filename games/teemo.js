@@ -19,6 +19,7 @@
   const OFFLINE_MIN_SEC = 10;
   const RANK_SYNC_INTERVAL_MS = 5 * 60 * 1000;
   const IDLE_EFFICIENCY = 0.35;
+  const OFFLINE_CAP_RATIO = 0.35;
 
   const Q_MP_COST = 90;
   const W_MP_COST = 40;
@@ -395,6 +396,13 @@
     return { kills, totalHp, totalGold };
   }
 
+  function getOnlineGoldPerSec(waveSet) {
+    const { totalHp, totalGold } = getWaveCycleTotals(waveSet);
+    const effectiveDps = Math.max(1, getDps());
+    const cycleSec = Math.max(1, totalHp / effectiveDps);
+    return totalGold / cycleSec;
+  }
+
   function collectOfflineRewardIfDue() {
     if (hub.pageType !== "teemo" || !state.hasEntered) return;
     const now = Date.now(), last = Number(state.lastActiveAt || 0);
@@ -403,13 +411,23 @@
     const elapsedSec = Math.min(MAX_OFFLINE_SEC, Math.max(0, Math.floor((now - last) / 1000)));
     touchLastActive();
     if (elapsedSec < OFFLINE_MIN_SEC) return;
+
     const { kills: cycleKills, totalHp, totalGold } = getWaveCycleTotals(state.waveSet);
-    const baDps = Math.max(1, getBasicAttackDps()), cycleTimeSec = Math.max(1, totalHp / baDps), activeGoldPerSec = totalGold / cycleTimeSec;
+    const baDps = Math.max(1, getBasicAttackDps());
+    const cycleTimeSec = Math.max(1, totalHp / baDps);
+    const onlineGoldPerSec = getOnlineGoldPerSec(state.waveSet);
+
     const effectiveSec = elapsedSec * IDLE_EFFICIENCY;
     const kills = Math.max(0, Math.floor((effectiveSec / cycleTimeSec) * cycleKills));
-    const goldGain = Math.max(0, Math.floor(effectiveSec * activeGoldPerSec));
+
+    const rawOfflineGold = effectiveSec * (totalGold / cycleTimeSec);
+    const hardCapGold = elapsedSec * onlineGoldPerSec * OFFLINE_CAP_RATIO;
+    const goldGain = Math.max(0, Math.floor(Math.min(rawOfflineGold, hardCapGold)));
+
     if (goldGain <= 0 && kills <= 0) return;
-    state.gold += goldGain; state.cs += kills; lastOfflineClaimAt = now;
+    state.gold += goldGain;
+    state.cs += kills;
+    lastOfflineClaimAt = now;
     pendingOfflineReward = { elapsedSec, kills, gold: goldGain, waveSet: state.waveSet };
     hub.persistActiveBundle();
   }
