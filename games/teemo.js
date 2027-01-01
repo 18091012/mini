@@ -382,13 +382,13 @@
   }
 
   function getWaveCycleTotals(waveSet) {
-    const scale = getWaveScale(waveSet), gMul = getGoldMult();
+    const scale = getWaveScale(waveSet), goldScale = getGoldWaveScale(waveSet), gMul = getGoldMult();
     let kills = 0, totalHp = 0, totalGold = 0;
     for (let step = 0; step < 3; step++) {
       for (const type of CYCLE_GROUPS[step]) {
         const hp = Math.round((type === "siege" ? 130 : type === "ranged" ? 42 : 56) * scale);
         totalHp += hp;
-        totalGold += Math.round((type === "siege" ? 42 : 13) * gMul * scale);
+        totalGold += Math.round((type === "siege" ? 42 : 13) * gMul * goldScale);
         kills += 1;
       }
     }
@@ -407,7 +407,7 @@
     const baDps = Math.max(1, getBasicAttackDps()), cycleTimeSec = Math.max(1, totalHp / baDps), activeGoldPerSec = totalGold / cycleTimeSec;
     const effectiveSec = elapsedSec * IDLE_EFFICIENCY;
     const kills = Math.max(0, Math.floor((effectiveSec / cycleTimeSec) * cycleKills));
-    const goldGain = Math.max(0, Math.floor(Math.min(effectiveSec * activeGoldPerSec, elapsedSec * activeGoldPerSec * 0.65)));
+    const goldGain = Math.max(0, Math.floor(effectiveSec * activeGoldPerSec));
     if (goldGain <= 0 && kills <= 0) return;
     state.gold += goldGain; state.cs += kills; lastOfflineClaimAt = now;
     pendingOfflineReward = { elapsedSec, kills, gold: goldGain, waveSet: state.waveSet };
