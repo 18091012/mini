@@ -1,78 +1,10 @@
 (function () {
   const internal = window.__HubInternal;
   const LOCAL_KEY = "janken_standalone_v1";
-  const SVG_NS = "http://www.w3.org/2000/svg";
 
   const CHOICES = ["rock", "scissors", "paper"];
   const LABEL = { rock: "묵", scissors: "찌", paper: "빠" };
-  const COLOR = {
-    rock: "#ef4444",     // 빨강 (묵)
-    scissors: "#22c55e", // 초록 (찌)
-    paper: "#3b82f6"     // 파랑 (빠)
-  };
   const TARGET_STREAK = 5;
-  const GRID_SIZE = 16;
-
-  // 16x16 정사각 LED 픽셀아트 손모양 (좌우 대칭 + 뚜렷한 실루엣)
-  const HAND_PATTERNS = {
-    // 묵(✊): 꽉 쥔 주먹 + 손목
-    rock: [
-      "0000000000000000",
-      "0000000000000000",
-      "0000111111110000",
-      "0001111111111000",
-      "0011111111111100",
-      "0011001100111100",
-      "0011111111111100",
-      "0011000000001100",
-      "0011111111111100",
-      "0001111111111000",
-      "0000111111110000",
-      "0000011111100000",
-      "0000011001100000",
-      "0000011001100000",
-      "0000000000000000",
-      "0000000000000000"
-    ],
-    // 찌(✌️): V자 두 손가락 + 접힌 주먹 + 손목
-    scissors: [
-      "0000111001110000",
-      "0000111001110000",
-      "0000111001110000",
-      "0000111001110000",
-      "0000011111100000",
-      "0000001111000000",
-      "0001111111111000",
-      "0011111111111100",
-      "0011111111111100",
-      "0001111111111000",
-      "0000111111110000",
-      "0000011111100000",
-      "0000011001100000",
-      "0000011001100000",
-      "0000000000000000",
-      "0000000000000000"
-    ],
-    // 빠(🖐️): 다섯 손가락 펼친 손바닥 + 손목
-    paper: [
-      "0001100110011000",
-      "0001100110011000",
-      "1101100110011011",
-      "1101100110011011",
-      "0111111111111110",
-      "0011111111111100",
-      "0011111111111100",
-      "0011111111111100",
-      "0011111111111100",
-      "0001111111111000",
-      "0000111111110000",
-      "0000011111100000",
-      "0000011001100000",
-      "0000011001100000",
-      "0000000000000000",
-      "0000000000000000"
-    ]
-  };
 
   const state = {
     streak: 0,
@@ -82,7 +14,6 @@
     stats: { points: 0, fiveWins: 0, wins: 0, played: 0 }
   };
 
-  let dotMatrix = [];
   let spinTimer = null;
 
   function setText(id, val) {
@@ -90,61 +21,11 @@
     if (el) el.textContent = val;
   }
 
-  function createSvgEl(tag, attrs) {
-    const el = document.createElementNS(SVG_NS, tag);
-    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
-    return el;
-  }
-
-  function buildLedSvg() {
-    const svg = document.getElementById("janken-led-svg");
-    if (!svg) return;
-    svg.setAttribute("viewBox", "0 0 100 100");
-    svg.replaceChildren();
-    dotMatrix = [];
-
-    const pad = 5;
-    const step = (100 - pad * 2) / (GRID_SIZE - 1);
-
-    for (let r = 0; r < GRID_SIZE; r++) {
-      const row = [];
-      for (let c = 0; c < GRID_SIZE; c++) {
-        const cx = pad + c * step;
-        const cy = pad + r * step;
-        const circle = createSvgEl("circle", {
-          cx: cx.toFixed(2),
-          cy: cy.toFixed(2),
-          r: "2.2",
-          fill: "#1b2030",
-          opacity: "0.45"
-        });
-        svg.appendChild(circle);
-        row.push(circle);
-      }
-      dotMatrix.push(row);
-    }
-  }
-
-  function setLedMode(mode) {
-    if (!dotMatrix.length) buildLedSvg();
-    const targetMode = HAND_PATTERNS[mode] ? mode : "rock";
-    const pattern = HAND_PATTERNS[targetMode];
-    const activeColor = COLOR[targetMode];
-
-    for (let r = 0; r < GRID_SIZE; r++) {
-      for (let c = 0; c < GRID_SIZE; c++) {
-        const el = dotMatrix[r][c];
-        const isOn = pattern[r][c] === "1";
-        if (isOn) {
-          el.setAttribute("fill", activeColor);
-          el.setAttribute("opacity", "1");
-          el.setAttribute("r", "2.85");
-        } else {
-          el.setAttribute("fill", "#1b2030");
-          el.setAttribute("opacity", "0.32");
-          el.setAttribute("r", "1.75");
-        }
-      }
+  function setScreenMode(mode) {
+    const target = mode && ["idle", "rock", "scissors", "paper"].includes(mode) ? mode : "idle";
+    for (const key of ["idle", "rock", "scissors", "paper"]) {
+      const img = document.getElementById(`jk-img-${key}`);
+      if (img) img.classList.toggle("active", key === target);
     }
   }
 
@@ -232,7 +113,7 @@
     setText("res-col3", `${state.stats.wins}승`);
     document.getElementById("btn-modal-next").onclick = () => {
       document.getElementById("modal-result")?.classList.add("hidden");
-      setLedMode(state.lastCpu || "rock");
+      setScreenMode("idle");
     };
     document.getElementById("modal-result")?.classList.remove("hidden");
   }
@@ -244,18 +125,17 @@
     renderHud();
 
     const finalCpu = CHOICES[Math.floor(Math.random() * CHOICES.length)];
-    const totalSteps = 28; // 기존보다 2배 회전
+    const totalSteps = 28;
     let step = 0;
-    setText("janken-status-banner", `LED 뾰로로롱! (내 선택: ${LABEL[playerChoice]})`);
+    setText("janken-status-banner", `뾰로로롱! (내 선택: ${LABEL[playerChoice]})`);
 
     const tick = () => {
       const choice = step === totalSteps - 1 ? finalCpu : CHOICES[step % 3];
-      setLedMode(choice);
+      setScreenMode(choice);
       playTone(step);
       step += 1;
 
       if (step < totalSteps) {
-        // 초반 초고속(32ms) -> 막판 감속(최대 125ms)
         const remain = totalSteps - step;
         const delay = remain > 6 ? 32 : 32 + (7 - remain) * 16;
         spinTimer = setTimeout(tick, delay);
@@ -267,7 +147,7 @@
 
         const res = judge(playerChoice, finalCpu);
         if (res === "draw") {
-          setText("janken-status-banner", `무승부! (내 ${LABEL[playerChoice]} vs LED ${LABEL[finalCpu]}) · 연승 유지`);
+          setText("janken-status-banner", `무승부! (내 ${LABEL[playerChoice]} vs ${LABEL[finalCpu]}) · 연승 유지`);
           saveStandalone();
           if (internal?.hubState?.currentUser) internal.persistActiveBundle();
           renderHud();
@@ -275,14 +155,14 @@
         }
         if (res === "win") {
           state.streak += 1;
-          setText("janken-status-banner", `승리! (${state.streak}/5연승) · 내 ${LABEL[playerChoice]} > LED ${LABEL[finalCpu]}`);
+          setText("janken-status-banner", `승리! (${state.streak}/5연승) · 내 ${LABEL[playerChoice]} > ${LABEL[finalCpu]}`);
           saveStandalone();
           if (internal?.hubState?.currentUser) internal.persistActiveBundle();
           renderHud();
           if (state.streak >= TARGET_STREAK) setTimeout(() => finishChallenge(true), 320);
           return;
         }
-        setText("janken-status-banner", `패배! 내 ${LABEL[playerChoice]} < LED ${LABEL[finalCpu]} · -1pt`);
+        setText("janken-status-banner", `패배! 내 ${LABEL[playerChoice]} < ${LABEL[finalCpu]} · -1pt`);
         setTimeout(() => finishChallenge(false), 320);
       }
     };
@@ -296,15 +176,14 @@
     state.lastCpu = null;
     saveStandalone();
     if (internal?.hubState?.currentUser) internal.persistActiveBundle();
-    setLedMode("rock");
+    setScreenMode("idle");
     setText("janken-status-banner", "새 5연승 도전을 시작합니다.");
     renderHud();
   }
 
   function bindStandaloneButtons() {
-    buildLedSvg();
     loadStandalone();
-    setLedMode(state.lastCpu || "rock");
+    setScreenMode(state.lastCpu || "idle");
     renderHud();
 
     document.querySelectorAll(".janken-pick").forEach((btn) => {
@@ -331,7 +210,7 @@
       });
       document.getElementById("btn-help")?.addEventListener("click", () => {
         setText("help-title", "짱깸뽀 규칙");
-        document.getElementById("help-body").innerHTML = "<p>묵(빨강)·찌(초록)·빠(파랑) 중 선택해 LED 회전 후 승패를 겨룹니다. 중간 포기 없이 5연승 시 +30pt, 패배 시 -1pt입니다.</p>";
+        document.getElementById("help-body").innerHTML = "<p>묵(빨강)·찌(초록)·빠(파랑) 중 선택해 회전 후 승패를 겨룹니다. 중간 포기 없이 5연승 시 +30pt, 패배 시 -1pt입니다.</p>";
         document.getElementById("modal-help").classList.remove("hidden");
       });
       document.getElementById("btn-close-help")?.addEventListener("click", () => document.getElementById("modal-help").classList.add("hidden"));
@@ -364,7 +243,7 @@
           state.streak = Math.max(0, Math.min(4, Number(savedGame.streak) || 0));
           state.rounds = Math.max(0, Number(savedGame.rounds) || 0);
           state.lastCpu = savedGame.lastCpu || null;
-          setLedMode(state.lastCpu || "rock");
+          setScreenMode(state.lastCpu || "idle");
         }
         renderHud();
       },
@@ -385,7 +264,7 @@
       getHelpContent() {
         return {
           title: "짱깸뽀 규칙",
-          html: "<p>빨강(묵)·초록(찌)·파랑(빠) 버튼을 누르면 LED 손모양이 회전합니다. 중간 수령 없이 5연승 시 +30pt, 패배 시 -1pt입니다.</p>"
+          html: "<p>빨강(묵)·초록(찌)·파랑(빠) 버튼을 누르면 손모양 이미지가 회전합니다. 중간 수령 없이 5연승 시 +30pt, 패배 시 -1pt입니다.</p>"
         };
       }
     });
