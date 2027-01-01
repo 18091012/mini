@@ -263,9 +263,11 @@
   const getGoldMult = () => 1 + (Math.max(1, Number(state.lvGold) || 1) - 1) * 0.08;
   const getBossHpScale = (waveSet) => {
     const w = Math.max(1, Math.floor(waveSet));
-    const earlySoften = w === 1 ? (300 / 360) : (w <= 5 ? 0.92 : 1.0);
-    const midLateWall = w >= 20 ? (1 + (w - 19) * 0.065 + Math.max(0, w - 35) * 0.06) : 1.0;
-    return earlySoften * midLateWall;
+    if (w === 1) return 300 / 360;
+    const earlyRamp = 0.86 + Math.min(w - 1, 18) * 0.012; // 2~19웨이브 완만 상승
+    const midWall = w >= 20 ? (w - 19) * 0.025 : 0;
+    const lateWall = w >= 35 ? (w - 34) * 0.03 : 0;
+    return earlyRamp + midWall + lateWall;
   };
   const getMpRegen = () => 14;
   const getCdrPct = () => {
