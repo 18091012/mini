@@ -681,7 +681,7 @@
 
     for (const [k, lv] of [["q", state.skQ], ["w", state.skW], ["e", state.skE], ["r", state.skR]]) {
       setT("sk-lv-" + k, `Lv.${lv}`);
-      const cost = skillUpCost(lv), btn = document.getElementById("sk-up-" + k);
+      const cost = skillUpCost(lv, k), btn = document.getElementById("sk-up-" + k);
       if (btn) { btn.textContent = `${fmt(cost)} G`; btn.disabled = state.gold < cost; }
     }
 
@@ -945,7 +945,7 @@
     bindUpg("ad", "lvAd", costAd); bindUpg("as", "lvAs", costAs); bindUpg("cdmg", "lvCritDmg", costCritDmg);
     bindUpg("crit", "lvCrit", costCrit); bindUpg("cdr", "lvCdr", costCdr); bindUpg("gold", "lvGold", costGold);
     for (const [k, key] of [["q", "skQ"], ["w", "skW"], ["e", "skE"], ["r", "skR"]]) {
-      document.getElementById("sk-up-" + k)?.addEventListener("click", () => { const c = skillUpCost(state[key]); if (state.gold >= c) { state.gold -= c; state[key] += 1; renderUI(); schedulePersist(); } });
+      document.getElementById("sk-up-" + k)?.addEventListener("click", () => { const c = skillUpCost(state[key], k); if (state.gold >= c) { state.gold -= c; state[key] += 1; renderUI(); schedulePersist(); } });
     }
     document.addEventListener("visibilitychange", () => { if (!state.hasEntered) return; if (document.hidden) { touchLastActive(); hub.persistActiveBundle(); syncRankingPeriodicIfChanged(false); } else { collectOfflineRewardIfDue(); renderUI(); showOfflineRewardModalIfAny(); } });
     window.addEventListener("pagehide", () => { if (!state.hasEntered) return; touchLastActive(); hub.persistActiveBundle(); syncRankingPeriodicIfChanged(false); });
