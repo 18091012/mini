@@ -294,8 +294,15 @@
       updateLobbyBadge(saved) {
         const b = document.getElementById("badge-janken");
         if (!b) return;
-        const s = saved?.streak || 0;
-        b.textContent = s > 0 ? `도전 중 (${s}/5연승)` : "5연승 도전";
+        const s = Math.max(0, Math.min(4, Number(saved?.streak) || 0));
+        const rounds = Number(saved?.rounds) || 0;
+        if (s > 0 || rounds > 0) {
+          b.textContent = `진행 중 (${s}/5연승)`;
+          b.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-rose-600/25 text-rose-300 border border-rose-500/40 font-bold mb-1.5";
+        } else {
+          b.textContent = "새 판";
+          b.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5";
+        }
       },
       renderAll: renderHud,
       needsForfeit() { return !state.spinning && (state.streak > 0 || state.rounds > 0); },
