@@ -42,8 +42,12 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
+      opacity: 0;
       pointer-events: none;
       user-select: none;
+    }
+    .cabinet-img.active {
+      opacity: 1;
     }
     .cabinet-hit-grid {
       position: absolute;
@@ -110,9 +114,19 @@
           <div>점수: <span id="jk-hud-points" class="text-amber-300">0pt</span></div>
         </div>
 
-        <!-- 캐비닛 화면 + 하단 묵/찌/빠 버튼 히트박스 -->
+        <!-- 캐비닛 화면 (DOM 겹치기 전환) + 하단 묵/찌/빠 버튼 히트박스 -->
         <div class="cabinet-stage">
-          <img id="jk-screen-img" src="/games/assets/janken/idle.jpg" alt="짱깸뽀 화면" class="cabinet-img" />
+          <img data-screen="idle" src="/games/assets/janken/idle.jpg" alt="대기" class="cabinet-img active" />
+          <img data-screen="rock_rock" src="/games/assets/janken/rock_rock.jpg" alt="묵 vs 묵" class="cabinet-img" />
+          <img data-screen="rock_scissors" src="/games/assets/janken/rock_scissors.jpg" alt="묵 vs 찌" class="cabinet-img" />
+          <img data-screen="rock_paper" src="/games/assets/janken/rock_paper.jpg" alt="묵 vs 빠" class="cabinet-img" />
+          <img data-screen="scissors_rock" src="/games/assets/janken/scissors_rock.jpg" alt="찌 vs 묵" class="cabinet-img" />
+          <img data-screen="scissors_scissors" src="/games/assets/janken/scissors_scissors.jpg" alt="찌 vs 찌" class="cabinet-img" />
+          <img data-screen="scissors_paper" src="/games/assets/janken/scissors_paper.jpg" alt="찌 vs 빠" class="cabinet-img" />
+          <img data-screen="paper_rock" src="/games/assets/janken/paper_rock.jpg" alt="빠 vs 묵" class="cabinet-img" />
+          <img data-screen="paper_scissors" src="/games/assets/janken/paper_scissors.jpg" alt="빠 vs 찌" class="cabinet-img" />
+          <img data-screen="paper_paper" src="/games/assets/janken/paper_paper.jpg" alt="빠 vs 빠" class="cabinet-img" />
+
           <div class="cabinet-hit-grid" aria-label="묵찌빠 선택 버튼">
             <button type="button" data-choice="rock" class="janken-pick cabinet-hit-btn" aria-label="묵"></button>
             <button type="button" data-choice="scissors" class="janken-pick cabinet-hit-btn" aria-label="찌"></button>
