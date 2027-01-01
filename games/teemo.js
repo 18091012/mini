@@ -239,7 +239,7 @@
     return Math.round((base + it.ad) * (1 + it.adMul));
   };
   const getBaseAs = () => 1.0 + (state.lvAs - 1) * 0.1 + getSkinBonus("bonusAs") + getItemStats().as;
-  const getWAsBuff = (lv) => 0.24 + 0.08 * Math.max(0, lv - 1);
+  const getWAsBuff = (lv) => 0.25 + 0.09 * Math.max(0, lv - 1);
   const getAs = () => getBaseAs() * (wBuffTimer > 0 ? 1 + getWAsBuff(state.skW) : 1);
   const getCritChance = () => Math.min(90, Math.max(0, state.lvCrit + getSkinBonus("bonusCrit")));
   const getCritDmgMult = (mob = null) => {
@@ -260,10 +260,10 @@
     return Math.max(0, statCdr + bonusCdr);
   };
   const getCdMul = () => 1 - getCdrPct() / 100;
-  const getEDotMult = (lv) => 0.1 * Math.max(0, lv);
-  const getQMult = (lv) => 1.5 + 0.5 * Math.max(0, lv - 1);
-  const getRMult = (lv) => 1.5 + 1.0 * Math.max(0, lv - 1);
-  const getRDotMult = (lv) => (0.2 + 0.4 * Math.max(0, lv - 1)) * getItemStats().rDotMul;
+  const getEDotMult = (lv) => 0.11 * Math.max(0, lv);
+  const getQMult = (lv) => 1.5 + 0.55 * Math.max(0, lv - 1);
+  const getRMult = (lv) => 2.2 + 1.5 * Math.max(0, lv - 1);
+  const getRDotMult = (lv) => (0.35 + 0.65 * Math.max(0, lv - 1)) * getItemStats().rDotMul;
 
   const getBasicAttackDps = () => {
     const critProb = Math.min(1, getCritChance() / 100);
@@ -280,7 +280,7 @@
   const costCrit = () => (state.lvCrit >= 90 ? null : 200 + 90 * state.lvCrit);
   const costCdr = () => (state.lvCdr >= CDR_STAT_MAX ? null : 300 + 150 * state.lvCdr);
   const costGold = () => 150 + 45 * (state.lvGold - 1);
-  const skillUpCost = (lv) => 500 + 180 * lv;
+  const skillUpCost = (lv, key = "") => key === "r" ? 900 + 320 * lv : 500 + 180 * lv;
   const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
   function touchLastActive() {
