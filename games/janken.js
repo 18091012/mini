@@ -35,7 +35,7 @@
 
   function getAssetUrl(key) {
     const safeKey = VALID_KEYS.has(key) ? key : "idle";
-    return `${ASSET_BASE}${safeKey}.png`;
+    return `${ASSET_BASE}${safeKey}.jpg`;
   }
 
   function preloadAssets() {
