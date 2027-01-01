@@ -258,7 +258,7 @@
     }
     return m;
   };
-  const getGoldMult = () => 1 + (state.lvGold - 1) * 0.35;
+  const getGoldMult = () => 1 + (Math.max(1, Number(state.lvGold) || 1) - 1) * 0.08;
   const getMpRegen = () => 14;
   const getCdrPct = () => {
     const statCdr = Math.min(CDR_STAT_MAX, Math.max(0, Number(state.lvCdr) || 0));
