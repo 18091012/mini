@@ -2,7 +2,7 @@
   const hub = window.GameHub;
   if (!hub) return;
 
-  const TEEMO_SEASON = 2;
+  const TEEMO_SEASON = 3;
 
   const MODEL_BASE = "/games/assets/models/";
   const SKIN_IMG_BASE = "/games/assets/skins/";
@@ -29,6 +29,8 @@
   const W_CD_BASE = 14;
   const R_CD_BASE = 25;
   const CDR_STAT_MAX = 40;
+  const AS_STAT_MAX = 10.0;
+  const LV_AS_MAX = 1 + Math.round((AS_STAT_MAX - 1.0) / 0.1); // 91 -> 스탯 AS 10.00
 
   const VOICE_BASE = "/games/assets/voices/";
   const VOICE_FILES = [
@@ -238,7 +240,11 @@
     const it = getItemStats();
     return Math.round((base + it.ad) * (1 + it.adMul));
   };
-  const getBaseAs = () => 1.0 + (state.lvAs - 1) * 0.1 + getSkinBonus("bonusAs") + getItemStats().as;
+  const getStatAs = () => Math.min(
+    AS_STAT_MAX,
+    1.0 + (Math.min(LV_AS_MAX, Math.max(1, Number(state.lvAs) || 1)) - 1) * 0.1
+  );
+  const getBaseAs = () => getStatAs() + getSkinBonus("bonusAs") + getItemStats().as;
   const getWAsBuff = (lv) => 0.25 + 0.09 * Math.max(0, lv - 1);
   const getAs = () => getBaseAs() * (wBuffTimer > 0 ? 1 + getWAsBuff(state.skW) : 1);
   const getCritChance = () => Math.min(90, Math.max(0, state.lvCrit + getSkinBonus("bonusCrit")));
@@ -275,7 +281,7 @@
   };
 
   const costAd = () => 100 + 30 * (state.lvAd - 1);
-  const costAs = () => 100 + 30 * (state.lvAs - 1);
+  const costAs = () => (state.lvAs >= LV_AS_MAX ? null : 100 + 30 * (state.lvAs - 1));
   const costCritDmg = () => 150 + 40 * state.lvCritDmg;
   const costCrit = () => (state.lvCrit >= 90 ? null : 200 + 90 * state.lvCrit);
   const costCdr = () => (state.lvCdr >= CDR_STAT_MAX ? null : 300 + 150 * state.lvCdr);
@@ -713,7 +719,7 @@
     Object.assign(state, {
       season: TEEMO_SEASON,
       hasEntered: Boolean(saved.hasEntered), gold: Number(saved.gold) || 0, waveSet: Math.max(1, Number(saved.waveSet) || 1), cs: Number(saved.cs) || 0,
-      mp: Number(saved.mp ?? BASE_MAX_MP), lvAd: Math.max(1, Number(saved.lvAd) || 1), lvAs: Math.max(1, Number(saved.lvAs) || 1),
+      mp: Number(saved.mp ?? BASE_MAX_MP), lvAd: Math.max(1, Number(saved.lvAd) || 1), lvAs: Math.min(LV_AS_MAX, Math.max(1, Number(saved.lvAs) || 1)),
       lvCritDmg: Math.max(0, Number(saved.lvCritDmg) || 0), lvCrit: Math.min(90, Math.max(0, Number(saved.lvCrit) || 0)),
       lvCdr: Math.min(CDR_STAT_MAX, Math.max(0, Number(saved.lvCdr) || 0)), lvGold: Math.max(1, Number(saved.lvGold) || 1),
       skQ: Math.max(0, Number(saved.skQ) || 0), skW: Math.max(0, Number(saved.skW) || 0),
@@ -941,8 +947,12 @@
       document.getElementById(`btn-skin-${skinId}`)?.addEventListener("click", () => handleSkinButtonClick(skinId));
     }
     window.addEventListener("keydown", (e) => { const k = e.key.toLowerCase(); if (k === "q") castQ(); else if (k === "w") castW(); else if (k === "e") toggleE(); else if (k === "r") castR(); });
-    const bindUpg = (id, key, fn) => document.getElementById("upg-" + id)?.addEventListener("click", () => { const c = fn(); if (c !== null && state.gold >= c) { state.gold -= c; state[key] += 1; renderUI(); schedulePersist(); } });
-    bindUpg("ad", "lvAd", costAd); bindUpg("as", "lvAs", costAs); bindUpg("cdmg", "lvCritDmg", costCritDmg);
+    const bindUpg = (id, key, fn, maxLv = Infinity) => document.getElementById("upg-" + id)?.addEventListener("click", () => {
+      if (state[key] >= maxLv) return;
+      const c = fn();
+      if (c !== null && state.gold >= c) { state.gold -= c; state[key] = Math.min(maxLv, state[key] + 1); renderUI(); schedulePersist(); }
+    });
+    bindUpg("ad", "lvAd", costAd); bindUpg("as", "lvAs", costAs, LV_AS_MAX); bindUpg("cdmg", "lvCritDmg", costCritDmg);
     bindUpg("crit", "lvCrit", costCrit); bindUpg("cdr", "lvCdr", costCdr); bindUpg("gold", "lvGold", costGold);
     for (const [k, key] of [["q", "skQ"], ["w", "skW"], ["e", "skE"], ["r", "skR"]]) {
       document.getElementById("sk-up-" + k)?.addEventListener("click", () => { const c = skillUpCost(state[key], k); if (state.gold >= c) { state.gold -= c; state[key] += 1; renderUI(); schedulePersist(); } });
