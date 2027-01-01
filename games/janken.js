@@ -1,16 +1,28 @@
 (function () {
   const internal = window.__HubInternal;
   const LOCAL_KEY = "janken_standalone_v1";
+  const ASSET_BASE = "/games/asset/janken/";
 
   const CHOICES = ["rock", "scissors", "paper"];
   const LABEL = { rock: "묵", scissors: "찌", paper: "빠" };
   const TARGET_STREAK = 5;
 
+  const CYCLE_BY_PLAYER = {
+    rock: ["rock_rock", "rock_scissors", "rock_paper"],
+    scissors: ["scissors_rock", "scissors_scissors", "scissors_paper"],
+    paper: ["paper_rock", "paper_scissors", "paper_paper"]
+  };
+
+  const VALID_KEYS = new Set([
+    "idle",
+    ...Object.values(CYCLE_BY_PLAYER).flat()
+  ]);
+
   const state = {
     streak: 0,
     rounds: 0,
     spinning: false,
-    lastCpu: null,
+    lastMatch: null,
     stats: { points: 0, fiveWins: 0, wins: 0, played: 0 }
   };
 
@@ -21,18 +33,34 @@
     if (el) el.textContent = val;
   }
 
-  function setScreenMode(mode) {
-    const target = mode && ["idle", "rock", "scissors", "paper"].includes(mode) ? mode : "idle";
-    for (const key of ["idle", "rock", "scissors", "paper"]) {
-      const img = document.getElementById(`jk-img-${key}`);
-      if (img) img.classList.toggle("active", key === target);
+  function getAssetUrl(key) {
+    const safeKey = VALID_KEYS.has(key) ? key : "idle";
+    return `${ASSET_BASE}${safeKey}.png`;
+  }
+
+  function preloadAssets() {
+    for (const key of VALID_KEYS) {
+      const img = new Image();
+      img.src = getAssetUrl(key);
+    }
+  }
+
+  function setScreenKey(key) {
+    const img = document.getElementById("jk-screen-img");
+    if (!img) return;
+    const nextUrl = getAssetUrl(key);
+    if (img.getAttribute("src") !== nextUrl) {
+      img.setAttribute("src", nextUrl);
     }
   }
 
   function saveStandalone() {
     try {
       localStorage.setItem(LOCAL_KEY, JSON.stringify({
-        streak: state.streak, rounds: state.rounds, lastCpu: state.lastCpu, stats: state.stats
+        streak: state.streak,
+        rounds: state.rounds,
+        lastMatch: state.lastMatch,
+        stats: state.stats
       }));
     } catch (_) {}
   }
@@ -44,7 +72,7 @@
       const d = JSON.parse(raw);
       state.streak = Math.max(0, Math.min(4, Number(d.streak) || 0));
       state.rounds = Math.max(0, Number(d.rounds) || 0);
-      state.lastCpu = d.lastCpu || null;
+      state.lastMatch = VALID_KEYS.has(d.lastMatch) ? d.lastMatch : null;
       if (d.stats) state.stats = { ...state.stats, ...d.stats };
     } catch (_) {}
   }
@@ -93,7 +121,7 @@
       await internal.insertRecordToSupabase({
         game_type: "janken",
         mode: "5_streak",
-        target_word: `streak:${winsInRun}|delta:${delta}|cpu:${state.lastCpu || ""}`,
+        target_word: `streak:${winsInRun}|delta:${delta}|match:${state.lastMatch || ""}`,
         attempts: winsInRun,
         is_win: won
       });
@@ -113,41 +141,43 @@
     setText("res-col3", `${state.stats.wins}승`);
     document.getElementById("btn-modal-next").onclick = () => {
       document.getElementById("modal-result")?.classList.add("hidden");
-      setScreenMode("idle");
+      setScreenKey("idle");
     };
     document.getElementById("modal-result")?.classList.remove("hidden");
   }
 
   function spin(playerChoice) {
-    if (state.spinning) return;
+    if (state.spinning || !CYCLE_BY_PLAYER[playerChoice]) return;
     if (spinTimer) clearTimeout(spinTimer);
     state.spinning = true;
     renderHud();
 
+    const cycle = CYCLE_BY_PLAYER[playerChoice];
     const finalCpu = CHOICES[Math.floor(Math.random() * CHOICES.length)];
-    const totalSteps = 28;
+    const finalKey = `${playerChoice}_${finalCpu}`;
+    const totalSteps = 27; // 3의 배수로 맞춰 순환 끝이 자연스럽게 이어지도록 설정
     let step = 0;
     setText("janken-status-banner", `뾰로로롱! (내 선택: ${LABEL[playerChoice]})`);
 
     const tick = () => {
-      const choice = step === totalSteps - 1 ? finalCpu : CHOICES[step % 3];
-      setScreenMode(choice);
+      const key = step === totalSteps - 1 ? finalKey : cycle[step % cycle.length];
+      setScreenKey(key);
       playTone(step);
       step += 1;
 
       if (step < totalSteps) {
         const remain = totalSteps - step;
-        const delay = remain > 6 ? 32 : 32 + (7 - remain) * 16;
+        const delay = remain > 6 ? 38 : 38 + (7 - remain) * 20;
         spinTimer = setTimeout(tick, delay);
       } else {
         spinTimer = null;
-        state.lastCpu = finalCpu;
+        state.lastMatch = finalKey;
         state.rounds += 1;
         state.spinning = false;
 
         const res = judge(playerChoice, finalCpu);
         if (res === "draw") {
-          setText("janken-status-banner", `무승부! (내 ${LABEL[playerChoice]} vs ${LABEL[finalCpu]}) · 연승 유지`);
+          setText("janken-status-banner", `무승부! (내 ${LABEL[playerChoice]} vs 상대 ${LABEL[finalCpu]}) · 연승 유지`);
           saveStandalone();
           if (internal?.hubState?.currentUser) internal.persistActiveBundle();
           renderHud();
@@ -155,14 +185,14 @@
         }
         if (res === "win") {
           state.streak += 1;
-          setText("janken-status-banner", `승리! (${state.streak}/5연승) · 내 ${LABEL[playerChoice]} > ${LABEL[finalCpu]}`);
+          setText("janken-status-banner", `승리! (${state.streak}/5연승) · 내 ${LABEL[playerChoice]} > 상대 ${LABEL[finalCpu]}`);
           saveStandalone();
           if (internal?.hubState?.currentUser) internal.persistActiveBundle();
           renderHud();
           if (state.streak >= TARGET_STREAK) setTimeout(() => finishChallenge(true), 320);
           return;
         }
-        setText("janken-status-banner", `패배! 내 ${LABEL[playerChoice]} < ${LABEL[finalCpu]} · -1pt`);
+        setText("janken-status-banner", `패배! 내 ${LABEL[playerChoice]} < 상대 ${LABEL[finalCpu]} · -1pt`);
         setTimeout(() => finishChallenge(false), 320);
       }
     };
@@ -173,17 +203,18 @@
   function startNewGameDirect() {
     state.streak = 0;
     state.rounds = 0;
-    state.lastCpu = null;
+    state.lastMatch = null;
     saveStandalone();
     if (internal?.hubState?.currentUser) internal.persistActiveBundle();
-    setScreenMode("idle");
+    setScreenKey("idle");
     setText("janken-status-banner", "새 5연승 도전을 시작합니다.");
     renderHud();
   }
 
   function bindStandaloneButtons() {
+    preloadAssets();
     loadStandalone();
-    setScreenMode(state.lastCpu || "idle");
+    setScreenKey(state.lastMatch || "idle");
     renderHud();
 
     document.querySelectorAll(".janken-pick").forEach((btn) => {
@@ -210,7 +241,7 @@
       });
       document.getElementById("btn-help")?.addEventListener("click", () => {
         setText("help-title", "짱깸뽀 규칙");
-        document.getElementById("help-body").innerHTML = "<p>묵(빨강)·찌(초록)·빠(파랑) 중 선택해 회전 후 승패를 겨룹니다. 중간 포기 없이 5연승 시 +30pt, 패배 시 -1pt입니다.</p>";
+        document.getElementById("help-body").innerHTML = "<p>묵(빨강)·찌(초록)·빠(파랑) 버튼을 누르면 해당 조합 이미지가 회전합니다. 중간 수령 없이 5연승 시 +30pt, 패배 시 -1pt입니다.</p>";
         document.getElementById("modal-help").classList.remove("hidden");
       });
       document.getElementById("btn-close-help")?.addEventListener("click", () => document.getElementById("modal-help").classList.add("hidden"));
@@ -242,13 +273,14 @@
         if (savedGame) {
           state.streak = Math.max(0, Math.min(4, Number(savedGame.streak) || 0));
           state.rounds = Math.max(0, Number(savedGame.rounds) || 0);
-          state.lastCpu = savedGame.lastCpu || null;
-          setScreenMode(state.lastCpu || "idle");
+          const candidate = savedGame.lastMatch || savedGame.lastCpu || null;
+          state.lastMatch = VALID_KEYS.has(candidate) ? candidate : null;
+          setScreenKey(state.lastMatch || "idle");
         }
         renderHud();
       },
       getSnapshot() {
-        return { streak: state.streak, rounds: state.rounds, lastCpu: state.lastCpu, updatedAt: Date.now() };
+        return { streak: state.streak, rounds: state.rounds, lastMatch: state.lastMatch, updatedAt: Date.now() };
       },
       updateLobbyBadge(saved) {
         const b = document.getElementById("badge-janken");
@@ -264,7 +296,7 @@
       getHelpContent() {
         return {
           title: "짱깸뽀 규칙",
-          html: "<p>빨강(묵)·초록(찌)·파랑(빠) 버튼을 누르면 손모양 이미지가 회전합니다. 중간 수령 없이 5연승 시 +30pt, 패배 시 -1pt입니다.</p>"
+          html: "<p>빨강(묵)·초록(찌)·파랑(빠) 버튼을 누르면 해당 조합 이미지가 회전합니다. 중간 수령 없이 5연승 시 +30pt, 패배 시 -1pt입니다.</p>"
         };
       }
     });
