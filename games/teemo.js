@@ -2,6 +2,8 @@
   const hub = window.GameHub;
   if (!hub) return;
 
+  const TEEMO_SEASON = 2;
+
   const MODEL_BASE = "/games/assets/models/";
   const SKIN_IMG_BASE = "/games/assets/skins/";
   const ITEM_IMG_BASE = "/games/assets/items/";
@@ -9,9 +11,26 @@
   const THREE_BASE = "https://cdn.jsdelivr.net/npm/three@0.169.0";
 
   const ITEM_SLOTS_MAX = 6;
-  const PRICE_MUL = 10000;
+  const PRICE_MUL = 500; // 기존 10,000의 1/20
 
-  const VOICE_BASE = "/games/assets/voices/"; // 실제 mp3 폴더 경로에 맞게 수정
+  const BOSS_TIME_LIMIT = 30;
+  const BASE_MAX_MP = 200;
+  const MAX_OFFLINE_SEC = 6 * 3600;
+  const OFFLINE_MIN_SEC = 10;
+  const RANK_SYNC_INTERVAL_MS = 5 * 60 * 1000;
+  const IDLE_EFFICIENCY = 0.35;
+
+  const Q_MP_COST = 90;
+  const W_MP_COST = 40;
+  const E_MP_PER_SEC = 5;
+  const R_MP_COST = 35;
+
+  const Q_CD_BASE = 7;
+  const W_CD_BASE = 14;
+  const R_CD_BASE = 25;
+  const CDR_STAT_MAX = 40;
+
+  const VOICE_BASE = "/games/assets/voices/";
   const VOICE_FILES = [
     "teemo_6B6E.mp3",
     "teemo_A74F.mp3",
@@ -31,103 +50,46 @@
     currentVoiceAudio.play().catch((err) => console.warn("음성 재생 실패:", err));
   }
 
+  const SKIN_ORDER = [
+    ["happy_elf", "행복한 엘프 티모", 11, 10000, "공격력 +10", { bonusAd: 10 }],
+    ["recon_squad", "정찰부대 티모", 21, 20000, "공격속도 +1.00", { bonusAs: 1.0 }],
+    ["badger", "오소리 티모", 31, 30000, "치명률 +10%", { bonusCrit: 10 }],
+    ["cottontail", "복실복실 티모", 41, 40000, "치명공격력 +100%", { bonusCritDmg: 1.0 }],
+    ["super", "슈퍼 티모", 51, 50000, "스킬쿨감 +5%", { bonusCdr: 5 }],
+    ["panda", "판다 티모", 61, 60000, "?", {}],
+    ["astronaut", "우주비행사 티모", 71, 70000, "?", {}],
+    ["little_devil", "작은 악마 티모", 81, 80000, "?", {}],
+    ["beemo", "꿀잼 티모", 91, 90000, "?", {}],
+    ["spirit_blossom", "영혼의 꽃 티모", 101, 100000, "?", {}],
+    ["firecracker", "불꽃놀이 티모", 111, 110000, "?", {}],
+    ["spirit_blossom_springs", "영혼의 꽃 온천 티모", 121, 120000, "?", {}],
+    ["omega_squad", "오메가 분대 티모", 131, 130000, "?", {}],
+    ["space_groove", "우주 그루브 티모", 141, 140000, "?", {}],
+    ["prestige_spirit_blossom", "프레스티지 영혼의 꽃 티모", 151, 150000, "?", {}]
+  ];
+
   const SKINS = {
     default: {
       id: "default", name: "기본 티모",
       modelUrl: `${MODEL_BASE}티모.glb`, rModelUrl: `${MODEL_BASE}티모R.glb`,
-      price: 0, unlockWave: 1, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
-    },
-    happy_elf: {
-      id: "happy_elf", name: "행복한 엘프 티모",
-      imageUrl: `${SKIN_IMG_BASE}행복한_엘프_티모.png`,
-      modelUrl: `${MODEL_BASE}행복한_엘프_티모.glb`, rModelUrl: `${MODEL_BASE}행복한_엘프_티모R.glb`,
-      price: 1000000, unlockWave: 11, bonusAd: 100, bonusAs: 0, bonusCritDmg: 0
-    },
-    recon_squad: {
-      id: "recon_squad", name: "정찰부대 티모",
-      imageUrl: `${SKIN_IMG_BASE}정찰부대_티모.png`,
-      modelUrl: `${MODEL_BASE}정찰부대_티모.glb`, rModelUrl: `${MODEL_BASE}정찰부대_티모R.glb`,
-      price: 20000000, unlockWave: 21, bonusAd: 0, bonusAs: 1.0, bonusCritDmg: 0
-    },
-    badger: {
-      id: "badger", name: "오소리 티모",
-      imageUrl: `${SKIN_IMG_BASE}오소리_티모.png`,
-      modelUrl: `${MODEL_BASE}오소리_티모.glb`, rModelUrl: `${MODEL_BASE}오소리_티모R.glb`,
-      price: 400000000, unlockWave: 31, bonusAd: 0, bonusAs: 0, bonusCritDmg: 1.0
-    },
-    cottontail: {
-      id: "cottontail", name: "복실복실 티모",
-      imageUrl: `${SKIN_IMG_BASE}복실복실_티모.png`,
-      modelUrl: `${MODEL_BASE}복실복실_티모.glb`, rModelUrl: `${MODEL_BASE}복실복실_티모R.glb`,
-      price: null, unlockWave: 41, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
-    },
-    super: {
-      id: "super", name: "슈퍼 티모",
-      imageUrl: `${SKIN_IMG_BASE}슈퍼_티모.png`,
-      modelUrl: `${MODEL_BASE}슈퍼_티모.glb`, rModelUrl: `${MODEL_BASE}슈퍼_티모R.glb`,
-      price: null, unlockWave: 51, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
-    },
-    panda: {
-      id: "panda", name: "판다 티모",
-      imageUrl: `${SKIN_IMG_BASE}판다_티모.png`,
-      modelUrl: `${MODEL_BASE}판다_티모.glb`, rModelUrl: `${MODEL_BASE}판다_티모R.glb`,
-      price: null, unlockWave: 61, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
-    },
-    astronaut: {
-      id: "astronaut", name: "우주비행사 티모",
-      imageUrl: `${SKIN_IMG_BASE}우주비행사_티모.png`,
-      modelUrl: `${MODEL_BASE}우주비행사_티모.glb`, rModelUrl: `${MODEL_BASE}우주비행사_티모R.glb`,
-      price: null, unlockWave: 71, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
-    },
-    little_devil: {
-      id: "little_devil", name: "작은 악마 티모",
-      imageUrl: `${SKIN_IMG_BASE}작은_악마_티모.png`,
-      modelUrl: `${MODEL_BASE}작은_악마_티모.glb`, rModelUrl: `${MODEL_BASE}작은_악마_티모R.glb`,
-      price: null, unlockWave: 81, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
-    },
-    beemo: {
-      id: "beemo", name: "꿀잼 티모",
-      imageUrl: `${SKIN_IMG_BASE}꿀잼_티모.png`,
-      modelUrl: `${MODEL_BASE}꿀잼_티모.glb`, rModelUrl: `${MODEL_BASE}꿀잼_티모R.glb`,
-      price: null, unlockWave: 91, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
-    },
-    spirit_blossom: {
-      id: "spirit_blossom", name: "영혼의 꽃 티모",
-      imageUrl: `${SKIN_IMG_BASE}영혼의_꽃_티모.png`,
-      modelUrl: `${MODEL_BASE}영혼의_꽃_티모.glb`, rModelUrl: `${MODEL_BASE}영혼의_꽃_티모R.glb`,
-      price: null, unlockWave: 101, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
-    },
-    firecracker: {
-      id: "firecracker", name: "불꽃놀이 티모",
-      imageUrl: `${SKIN_IMG_BASE}불꽃놀이_티모.png`,
-      modelUrl: `${MODEL_BASE}불꽃놀이_티모.glb`, rModelUrl: `${MODEL_BASE}불꽃놀이_티모R.glb`,
-      price: null, unlockWave: 111, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
-    },
-    spirit_blossom_springs: {
-      id: "spirit_blossom_springs", name: "영혼의 꽃 온천 티모",
-      imageUrl: `${SKIN_IMG_BASE}영혼의_꽃_온천_티모.png`,
-      modelUrl: `${MODEL_BASE}영혼의_꽃_온천_티모.glb`, rModelUrl: `${MODEL_BASE}영혼의_꽃_온천_티모R.glb`,
-      price: null, unlockWave: 121, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
-    },
-    omega_squad: {
-      id: "omega_squad", name: "오메가 분대 티모",
-      imageUrl: `${SKIN_IMG_BASE}오메가_분대_티모.png`,
-      modelUrl: `${MODEL_BASE}오메가_분대_티모.glb`, rModelUrl: `${MODEL_BASE}오메가_분대_티모R.glb`,
-      price: null, unlockWave: 131, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
-    },
-    space_groove: {
-      id: "space_groove", name: "우주 그루브 티모",
-      imageUrl: `${SKIN_IMG_BASE}우주_그루브_티모.png`,
-      modelUrl: `${MODEL_BASE}우주_그루브_티모.glb`, rModelUrl: `${MODEL_BASE}우주_그루브_티모R.glb`,
-      price: null, unlockWave: 141, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
-    },
-    prestige_spirit_blossom: {
-      id: "prestige_spirit_blossom", name: "프레스티지 영혼의 꽃 티모",
-      imageUrl: `${SKIN_IMG_BASE}프레스티지_영혼의_꽃_티모.png`,
-      modelUrl: `${MODEL_BASE}프레스티지_영혼의_꽃_티모.glb`, rModelUrl: `${MODEL_BASE}프레스티지_영혼의_꽃_티모R.glb`,
-      price: null, unlockWave: 151, bonusAd: 0, bonusAs: 0, bonusCritDmg: 0
+      price: 0, unlockWave: 1, effectLabel: "기본",
+      bonusAd: 0, bonusAs: 0, bonusCrit: 0, bonusCritDmg: 0, bonusCdr: 0
     }
   };
+  for (const [id, name, unlockWave, price, effectLabel, bonus] of SKIN_ORDER) {
+    const fileStem = name.replace(/ /g, "_");
+    SKINS[id] = {
+      id, name, unlockWave, price, effectLabel,
+      imageUrl: `${SKIN_IMG_BASE}${fileStem}.png`,
+      modelUrl: `${MODEL_BASE}${fileStem}.glb`,
+      rModelUrl: `${MODEL_BASE}${fileStem}R.glb`,
+      bonusAd: bonus.bonusAd || 0,
+      bonusAs: bonus.bonusAs || 0,
+      bonusCrit: bonus.bonusCrit || 0,
+      bonusCritDmg: bonus.bonusCritDmg || 0,
+      bonusCdr: bonus.bonusCdr || 0
+    };
+  }
 
   const ITEMS = {
     dagger: { id: "dagger", name: "단검", tier: "base", basePrice: 250, ad: 0, as: 0.10, mp: 0, cdr: 0, adMul: 0, lowHpCritDmg: 0, lowHpThreshold: 0, rDotMul: 1, bossSec: 0, effectText: "AS +0.10" },
@@ -154,12 +116,6 @@
 
   const TEEMO_FACE_Y = Math.PI / 2;
   const MOB_FACE_Y = -Math.PI / 2;
-  const BOSS_TIME_LIMIT = 30;
-  const BASE_MAX_MP = 200;
-  const MAX_OFFLINE_SEC = 6 * 3600;
-  const OFFLINE_MIN_SEC = 10;
-  const RANK_SYNC_INTERVAL_MS = 5 * 60 * 1000;
-  const IDLE_EFFICIENCY = 0.35;
 
   const BOSS_NAMES = [
     "산타_요릭", "겨울_동화_나미", "눈싸움_대장_볼리베어", "승리의_리븐",
@@ -201,12 +157,6 @@
     chaos: { melee: ["melee_minion_-_chaos.glb"], ranged: ["ranged_minion_-_chaos.glb"], siege: ["siege_minion_-_chaos.glb"] }
   };
 
-  const Q_MULT = [1.5, 2.0, 2.5, 3.0, 3.5], Q_MP = [70, 75, 80, 85, 90];
-  const W_AS = [0.24, 0.32, 0.40, 0.48, 0.56];
-  const E_MP_PER_SEC = [1, 2, 3, 4, 5], E_DOT_MULT = [0.1, 0.2, 0.3, 0.4, 0.5];
-  const R_CD = [35, 30, 25], R_MP = [75, 55, 35];
-  const R_MULT = [1.5, 2.5, 3.5];
-  const R_DOT_MULT = [0.2, 0.6, 1.0];
   const CYCLE_GROUPS = [
     ["melee", "melee", "melee", "ranged", "ranged", "ranged"],
     ["melee", "melee", "melee", "ranged", "ranged", "ranged"],
@@ -214,6 +164,7 @@
   ];
 
   const state = {
+    season: TEEMO_SEASON,
     hasEntered: false, gold: 0, waveSet: 1, cs: 0, mp: BASE_MAX_MP,
     lvAd: 1, lvAs: 1, lvCritDmg: 0, lvCrit: 0, lvCdr: 0, lvGold: 1,
     skQ: 0, skW: 0, skE: 0, skR: 0,
@@ -246,6 +197,18 @@
   const uniqueEquippedIds = () => Array.from(new Set((state.equippedItems || []).filter((id) => Boolean(ITEMS[id]))));
   const hasItem = (id) => (state.equippedItems || []).includes(id);
 
+  function getHp3SegBase(waveSet) {
+    const w = Math.max(1, Math.floor(waveSet));
+    if (w <= 50) return 10000 + 3000 * (w - 1);
+    if (w <= 100) return 157000 + 12000 * (w - 50);
+    return 757000 + 26000 * (w - 100);
+  }
+
+  function getWaveScale(waveSet) {
+    const wallBoost = (waveSet % 3 === 0) ? 1.35 : 1.0;
+    return (getHp3SegBase(waveSet) / 10000) * wallBoost;
+  }
+
   const getItemStats = () => {
     let ad = 0, as = 0, mp = 0, cdr = 0, adMul = 0, rDotMul = 1, bossSec = 0;
     let shadowflameBonus = 0, hextechBonus = 0;
@@ -263,24 +226,24 @@
     return { ad, as, mp, cdr, adMul, rDotMul, bossSec, shadowflameBonus, hextechBonus };
   };
 
+  const getSkinBonus = (key) => (state.ownedSkins || []).reduce((acc, id) => acc + (SKINS[id]?.[key] || 0), 0);
+
   const getMaxMp = () => BASE_MAX_MP + getItemStats().mp;
   const getBossLimit = () => BOSS_TIME_LIMIT + getItemStats().bossSec;
   const getWaveLabel = () => (cycleStep === 3 ? `웨이브${state.waveSet}-보스` : `웨이브${state.waveSet}-${cycleStep + 1}`);
   const getWaveShort = () => (cycleStep === 3 ? `${state.waveSet}-보스` : `${state.waveSet}-${cycleStep + 1}`);
-  const getSkinBonusAd = () => (state.ownedSkins || []).reduce((acc, id) => acc + (SKINS[id]?.bonusAd || 0), 0);
-  const getSkinBonusAs = () => (state.ownedSkins || []).reduce((acc, id) => acc + (SKINS[id]?.bonusAs || 0), 0);
-  const getSkinBonusCritDmg = () => (state.ownedSkins || []).reduce((acc, id) => acc + (SKINS[id]?.bonusCritDmg || 0), 0);
 
   const getAd = () => {
-    const base = Math.round(10 + (state.lvAd - 1) * 5.5 + (state.lvAd - 1) ** 1.3 * 1.8) + getSkinBonusAd();
+    const base = 10 + (state.lvAd - 1) + getSkinBonus("bonusAd");
     const it = getItemStats();
     return Math.round((base + it.ad) * (1 + it.adMul));
   };
-  const getBaseAs = () => 1.0 + (state.lvAs - 1) * 0.07 + getSkinBonusAs() + getItemStats().as;
-  const getAs = () => getBaseAs() * (wBuffTimer > 0 ? 1 + W_AS[Math.max(0, state.skW - 1)] : 1);
-  const getCritChance = () => Math.min(100, Math.max(0, state.lvCrit * 1));
+  const getBaseAs = () => 1.0 + (state.lvAs - 1) * 0.1 + getSkinBonus("bonusAs") + getItemStats().as;
+  const getWAsBuff = (lv) => 0.24 + 0.08 * Math.max(0, lv - 1);
+  const getAs = () => getBaseAs() * (wBuffTimer > 0 ? 1 + getWAsBuff(state.skW) : 1);
+  const getCritChance = () => Math.min(90, Math.max(0, state.lvCrit + getSkinBonus("bonusCrit")));
   const getCritDmgMult = (mob = null) => {
-    let m = 2.0 + Math.max(0, state.lvCritDmg) * 0.1 + getSkinBonusCritDmg();
+    let m = 2.0 + Math.max(0, state.lvCritDmg) * 0.1 + getSkinBonus("bonusCritDmg");
     if (mob && mob.maxHp > 0) {
       const ratio = mob.hp / mob.maxHp;
       const st = getItemStats();
@@ -289,30 +252,48 @@
     }
     return m;
   };
-  const getGoldMult = () => 1 + (state.lvGold - 1) * 0.18;
+  const getGoldMult = () => 1 + (state.lvGold - 1) * 0.35;
   const getMpRegen = () => 14;
-  const getCdrPct = () => Math.min(45, Math.max(0, state.lvCdr * 1 + getItemStats().cdr));
+  const getCdrPct = () => {
+    const statCdr = Math.min(CDR_STAT_MAX, Math.max(0, Number(state.lvCdr) || 0));
+    const bonusCdr = getSkinBonus("bonusCdr") + getItemStats().cdr;
+    return Math.max(0, statCdr + bonusCdr);
+  };
   const getCdMul = () => 1 - getCdrPct() / 100;
+  const getEDotMult = (lv) => 0.1 * Math.max(0, lv);
+  const getQMult = (lv) => 1.5 + 0.5 * Math.max(0, lv - 1);
+  const getRMult = (lv) => 1.5 + 1.0 * Math.max(0, lv - 1);
+  const getRDotMult = (lv) => (0.2 + 0.4 * Math.max(0, lv - 1)) * getItemStats().rDotMul;
+
   const getBasicAttackDps = () => {
     const critProb = Math.min(1, getCritChance() / 100);
     return getAd() * getBaseAs() * (1 + critProb * (getCritDmgMult() - 1));
   };
   const getDps = () => {
-    const eDps = (state.eEnabled && state.skE > 0) ? getAd() * E_DOT_MULT[state.skE - 1] : 0;
-    return getBasicAttackDps() * (wBuffTimer > 0 ? 1 + W_AS[Math.max(0, state.skW - 1)] : 1) + eDps;
+    const eDps = (state.eEnabled && state.skE > 0) ? getAd() * getEDotMult(state.skE) : 0;
+    return getBasicAttackDps() * (wBuffTimer > 0 ? 1 + getWAsBuff(state.skW) : 1) + eDps;
   };
 
-  const costAd = () => Math.floor(25 * 1.38 ** (state.lvAd - 1));
-  const costAs = () => Math.floor(35 * 1.42 ** (state.lvAs - 1));
-  const costCritDmg = () => Math.floor(55 * 1.42 ** state.lvCritDmg);
-  const costCrit = () => (getCritChance() >= 100 ? null : Math.floor(50 * 1.35 ** state.lvCrit));
-  const costCdr = () => (getCdrPct() >= 45 ? null : Math.floor(60 * 1.35 ** state.lvCdr));
-  const costGold = () => Math.floor(45 * 1.40 ** (state.lvGold - 1));
-  const skillUpCost = (lv, maxLv, base) => (lv >= maxLv ? null : Math.floor(base * 2.6 ** lv));
+  const costAd = () => 100 + 30 * (state.lvAd - 1);
+  const costAs = () => 100 + 30 * (state.lvAs - 1);
+  const costCritDmg = () => 150 + 40 * state.lvCritDmg;
+  const costCrit = () => (state.lvCrit >= 90 ? null : 200 + 90 * state.lvCrit);
+  const costCdr = () => (state.lvCdr >= CDR_STAT_MAX ? null : 300 + 150 * state.lvCdr);
+  const costGold = () => 150 + 45 * (state.lvGold - 1);
+  const skillUpCost = (lv) => 500 + 180 * lv;
   const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-  function touchLastActive() { if (!state.hasEntered) return; const now = Date.now(); state.lastActiveAt = now; state.updatedAt = now; }
-  function schedulePersist() { touchLastActive(); clearTimeout(persistTimer); persistTimer = setTimeout(() => hub.persistActiveBundle(), 400); }
+  function touchLastActive() {
+    if (!state.hasEntered) return;
+    const now = Date.now();
+    state.lastActiveAt = now;
+    state.updatedAt = now;
+  }
+  function schedulePersist() {
+    touchLastActive();
+    clearTimeout(persistTimer);
+    persistTimer = setTimeout(() => hub.persistActiveBundle(), 400);
+  }
 
   function getItemEffectiveCost(itemId) {
     const item = ITEMS[itemId];
@@ -394,12 +375,14 @@
   }
 
   function getWaveCycleTotals(waveSet) {
-    const wallBoost = (waveSet % 3 === 0) ? 1.35 : 1.0, scale = (1.36 ** (waveSet - 1)) * wallBoost, gMul = getGoldMult();
+    const scale = getWaveScale(waveSet), gMul = getGoldMult();
     let kills = 0, totalHp = 0, totalGold = 0;
     for (let step = 0; step < 3; step++) {
       for (const type of CYCLE_GROUPS[step]) {
         const hp = Math.round((type === "siege" ? 130 : type === "ranged" ? 42 : 56) * scale);
-        totalHp += hp; totalGold += Math.round((type === "siege" ? 42 : 13) * gMul * scale); kills += 1;
+        totalHp += hp;
+        totalGold += Math.round((type === "siege" ? 42 : 13) * gMul * scale);
+        kills += 1;
       }
     }
     return { kills, totalHp, totalGold };
@@ -411,7 +394,8 @@
     if (!last) { touchLastActive(); return; }
     if (now - lastOfflineClaimAt < 2000) return;
     const elapsedSec = Math.min(MAX_OFFLINE_SEC, Math.max(0, Math.floor((now - last) / 1000)));
-    touchLastActive(); if (elapsedSec < OFFLINE_MIN_SEC) return;
+    touchLastActive();
+    if (elapsedSec < OFFLINE_MIN_SEC) return;
     const { kills: cycleKills, totalHp, totalGold } = getWaveCycleTotals(state.waveSet);
     const baDps = Math.max(1, getBasicAttackDps()), cycleTimeSec = Math.max(1, totalHp / baDps), activeGoldPerSec = totalGold / cycleTimeSec;
     const effectiveSec = elapsedSec * IDLE_EFFICIENCY;
@@ -450,7 +434,7 @@
   }
 
   function spawnWaveGroup() {
-    const pool = FACTION_MODELS[(state.waveSet % 2 === 1) ? "order" : "chaos"], wallBoost = (state.waveSet % 3 === 0) ? 1.35 : 1.0, scale = (1.36 ** (state.waveSet - 1)) * wallBoost;
+    const pool = FACTION_MODELS[(state.waveSet % 2 === 1) ? "order" : "chaos"], scale = getWaveScale(state.waveSet);
     const seq = ++spawnSeq; mobs = []; bossTimer = 0; activeBossName = "";
     if (cycleStep < 3) {
       CYCLE_GROUPS[cycleStep].forEach((type, idx) => {
@@ -520,10 +504,8 @@
     for (const m of ordered) {
       applyDamageToMob(m, 0.5, "⚡", false, 1.0, false);
       if (eOn) {
-        upsertMobDot(m, { source: "E", timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1] });
-        if (hasLiandry) {
-          upsertMobDot(m, { source: "LIANDRY", timer: 5.0, dmgPerSec: m.maxHp * 0.01 });
-        }
+        upsertMobDot(m, { source: "E", timer: 4.0, dmgPerSec: getAd() * getEDotMult(state.skE) });
+        if (hasLiandry) upsertMobDot(m, { source: "LIANDRY", timer: 5.0, dmgPerSec: m.maxHp * 0.01 });
       }
     }
     checkWaveClear();
@@ -537,7 +519,7 @@
     spawnDartHook?.(target, eOn ? "E" : "BA", 0.14);
     const dots = [];
     if (eOn) {
-      dots.push({ timer: 4.0, dmgPerSec: getAd() * E_DOT_MULT[state.skE - 1], source: "E" });
+      dots.push({ timer: 4.0, dmgPerSec: getAd() * getEDotMult(state.skE), source: "E" });
       if (hasItem("liandrys_torment")) dots.push({ timer: 5.0, dmgPerSec: target.maxHp * 0.01, source: "LIANDRY" });
     }
     queueHit(0.14, target, 1.0, "", false, dots, "BA", true);
@@ -545,27 +527,31 @@
 
   function castQ() {
     if (state.skQ <= 0) return;
-    const mpCost = Q_MP[state.skQ - 1], target = mobs.find((m) => m.hp > 0);
-    if (cd.q > 0 || !target || state.mp < mpCost) return;
-    state.mp -= mpCost; cd.q = 7 * getCdMul(); teemoPlayAnimHook?.("spell1"); spawnDartHook?.(target, "Q", 0.13);
+    const target = mobs.find((m) => m.hp > 0);
+    if (cd.q > 0 || !target || state.mp < Q_MP_COST) return;
+    state.mp -= Q_MP_COST; cd.q = Q_CD_BASE * getCdMul(); teemoPlayAnimHook?.("spell1"); spawnDartHook?.(target, "Q", 0.13);
     const dots = hasItem("liandrys_torment") ? [{ timer: 5.0, dmgPerSec: target.maxHp * 0.01, source: "LIANDRY" }] : [];
-    queueHit(0.13, target, Q_MULT[state.skQ - 1], "", false, dots, "Q", true);
+    queueHit(0.13, target, getQMult(state.skQ), "", false, dots, "Q", true);
   }
 
-  function castW() { if (state.skW <= 0 || cd.w > 0 || state.mp < 40) return; state.mp -= 40; cd.w = 14 * getCdMul(); wBuffTimer = 5; teemoPlayAnimHook?.("spell2"); syncWBuffHook?.(true); }
+  function castW() {
+    if (state.skW <= 0 || cd.w > 0 || state.mp < W_MP_COST) return;
+    state.mp -= W_MP_COST; cd.w = W_CD_BASE * getCdMul(); wBuffTimer = 5; teemoPlayAnimHook?.("spell2"); syncWBuffHook?.(true);
+  }
+
   function toggleE() { if (state.skE > 0) { state.eEnabled = !state.eEnabled; renderUI(); } }
 
   function castR() {
     if (state.skR <= 0) return;
-    const alive = mobs.filter((m) => m.hp > 0), rIdx = Math.max(0, Math.min(state.skR - 1, R_MULT.length - 1)), mpCost = R_MP[rIdx];
-    if (cd.r > 0 || !alive.length || state.mp < mpCost) return;
-    state.mp -= mpCost; cd.r = R_CD[rIdx] * getCdMul(); teemoPlayAnimHook?.("spell4");
-    const rDotMul = R_DOT_MULT[rIdx] * getItemStats().rDotMul;
+    const alive = mobs.filter((m) => m.hp > 0);
+    if (cd.r > 0 || !alive.length || state.mp < R_MP_COST) return;
+    state.mp -= R_MP_COST; cd.r = R_CD_BASE * getCdMul(); teemoPlayAnimHook?.("spell4");
+    const rDotMul = getRDotMult(state.skR);
     alive.slice(0, 7).forEach((m, i) => {
       const dur = 0.52 + i * 0.06; throwTeemoRHook?.(m, dur);
       const dots = [{ timer: 4.0, dmgPerSec: getAd() * rDotMul, source: "R" }];
       if (hasItem("liandrys_torment")) dots.push({ timer: 5.0, dmgPerSec: m.maxHp * 0.01, source: "LIANDRY" });
-      queueHit(dur, m, R_MULT[rIdx], "", false, dots, "R", true);
+      queueHit(dur, m, getRMult(state.skR), "", false, dots, "R", true);
     });
   }
 
@@ -633,30 +619,15 @@
     btn.classList.toggle("equipped", equipped);
 
     if (equipped) {
-      badge.textContent = "착용 중";
-      badge.className = "skin-badge equipped";
-      btn.textContent = "해제";
-      btn.disabled = false;
+      badge.textContent = "착용 중"; badge.className = "skin-badge equipped"; btn.textContent = "해제"; btn.disabled = false;
     } else if (owned) {
-      badge.textContent = "보유 중";
-      badge.className = "skin-badge";
-      btn.textContent = "착용";
-      btn.disabled = false;
+      badge.textContent = "보유 중"; badge.className = "skin-badge"; btn.textContent = "착용"; btn.disabled = false;
     } else if (!unlocked) {
-      badge.textContent = `웨이브 ${skin.unlockWave}-1 필요`;
-      badge.className = "skin-badge";
-      btn.textContent = priceText;
-      btn.disabled = true;
+      badge.textContent = `웨이브 ${skin.unlockWave}-1 필요`; badge.className = "skin-badge"; btn.textContent = priceText; btn.disabled = true;
     } else if (!skin.price || state.gold < skin.price) {
-      badge.textContent = skin.price ? "골드 부족" : "미보유";
-      badge.className = "skin-badge";
-      btn.textContent = priceText;
-      btn.disabled = true;
+      badge.textContent = skin.price ? "골드 부족" : "미보유"; badge.className = "skin-badge"; btn.textContent = priceText; btn.disabled = true;
     } else {
-      badge.textContent = "구매 가능";
-      badge.className = "skin-badge";
-      btn.textContent = priceText;
-      btn.disabled = false;
+      badge.textContent = "구매 가능"; badge.className = "skin-badge"; btn.textContent = priceText; btn.disabled = false;
     }
   }
 
@@ -673,29 +644,80 @@
     setT("ui-mp-bar-text", `${Math.floor(state.mp)} / ${maxMp}`);
     const mpFill = document.getElementById("ui-mp-fill"); if (mpFill) mpFill.style.width = `${(state.mp / maxMp) * 100}%`;
     const bossBtn = document.getElementById("btn-boss-toggle"); if (bossBtn) { bossBtn.classList.toggle("is-on", Boolean(state.bossEnabled)); bossBtn.textContent = state.bossEnabled ? "보스 ON" : "보스 OFF"; }
-    setT("mp-q", state.skQ > 0 ? Q_MP[state.skQ - 1] : 70); setT("mp-w", 40); setT("mp-e", state.skE > 0 ? E_MP_PER_SEC[state.skE - 1] : 1); setT("mp-r", state.skR > 0 ? R_MP[Math.max(0, Math.min(state.skR - 1, R_MP.length - 1))] : 75);
-    const setBtn = (id, lv, c, mp, label) => { const btn = document.getElementById(id); if (!btn) return; btn.classList.toggle("locked", lv <= 0); btn.disabled = lv <= 0 || c > 0 || state.mp < mp; btn.classList.toggle("ready", !btn.disabled); setT("cd-" + id.slice(3), lv <= 0 ? "LOCK" : (c > 0 ? `${c.toFixed(1)}s` : label)); };
-    setBtn("sk-q", state.skQ, cd.q, Q_MP[Math.max(0, state.skQ - 1)], "READY"); setBtn("sk-w", state.skW, cd.w, 40, wBuffTimer > 0 ? `${wBuffTimer.toFixed(1)}s` : "READY");
-    const eBtn = document.getElementById("sk-e"); if (eBtn) { eBtn.classList.toggle("locked", state.skE <= 0); eBtn.disabled = state.skE <= 0; const on = state.skE > 0 && state.eEnabled; eBtn.classList.toggle("toggle-on", on); setT("cd-e", state.skE <= 0 ? "LOCK" : (on ? "ON" : "OFF")); }
-    setBtn("sk-r", state.skR, cd.r, R_MP[Math.max(0, Math.min(state.skR - 1, R_MP.length - 1))], "READY");
-    const rows = [["ad", state.lvAd, costAd(), `AD ${fmt(getAd())}`], ["as", state.lvAs, costAs(), `AS ${getAs().toFixed(2)}`], ["cdmg", state.lvCritDmg, costCritDmg(), `${Math.round(getCritDmgMult() * 100)}%`], ["crit", state.lvCrit, costCrit(), `${getCritChance()}%`], ["cdr", state.lvCdr, costCdr(), `${getCdrPct()}%`], ["gold", state.lvGold, costGold(), `${Math.round(getGoldMult() * 100)}%`]];
-    for (const [id, lv, cost, sub] of rows) { setT("lv-" + id, `Lv.${lv}`); setT("val-" + id, sub); const btn = document.getElementById("upg-" + id); if (btn) { btn.textContent = cost === null ? "MAX" : `${fmt(cost)} G`; btn.disabled = cost === null || state.gold < cost; } }
-    for (const [k, lv, maxLv, base] of [["q", state.skQ, 5, 80], ["w", state.skW, 5, 80], ["e", state.skE, 5, 80], ["r", state.skR, 3, 140]]) { setT("sk-lv-" + k, `Lv.${lv}/${maxLv}`); const cost = skillUpCost(lv, maxLv, base), btn = document.getElementById("sk-up-" + k); if (btn) { btn.textContent = cost === null ? "MAX" : `${fmt(cost)} G`; btn.disabled = cost === null || state.gold < cost; } }
-    renderSkinCard("happy_elf"); renderSkinCard("recon_squad"); renderSkinCard("badger");
+
+    setT("mp-q", Q_MP_COST); setT("mp-w", W_MP_COST); setT("mp-e", E_MP_PER_SEC); setT("mp-r", R_MP_COST);
+    const setBtn = (id, lv, c, mp, label) => {
+      const btn = document.getElementById(id); if (!btn) return;
+      btn.classList.toggle("locked", lv <= 0);
+      btn.disabled = lv <= 0 || c > 0 || state.mp < mp;
+      btn.classList.toggle("ready", !btn.disabled);
+      setT("cd-" + id.slice(3), lv <= 0 ? "LOCK" : (c > 0 ? `${c.toFixed(1)}s` : label));
+    };
+    setBtn("sk-q", state.skQ, cd.q, Q_MP_COST, "READY");
+    setBtn("sk-w", state.skW, cd.w, W_MP_COST, wBuffTimer > 0 ? `${wBuffTimer.toFixed(1)}s` : "READY");
+    const eBtn = document.getElementById("sk-e");
+    if (eBtn) {
+      eBtn.classList.toggle("locked", state.skE <= 0);
+      eBtn.disabled = state.skE <= 0;
+      const on = state.skE > 0 && state.eEnabled;
+      eBtn.classList.toggle("toggle-on", on);
+      setT("cd-e", state.skE <= 0 ? "LOCK" : (on ? "ON" : "OFF"));
+    }
+    setBtn("sk-r", state.skR, cd.r, R_MP_COST, "READY");
+
+    const rows = [
+      ["ad", state.lvAd, costAd(), `AD ${fmt(getAd())}`],
+      ["as", state.lvAs, costAs(), `AS ${getAs().toFixed(2)}`],
+      ["cdmg", state.lvCritDmg, costCritDmg(), `${Math.round(getCritDmgMult() * 100)}%`],
+      ["crit", state.lvCrit, costCrit(), `${getCritChance()}%`],
+      ["cdr", state.lvCdr, costCdr(), `${getCdrPct()}%`],
+      ["gold", state.lvGold, costGold(), `${Math.round(getGoldMult() * 100)}%`]
+    ];
+    for (const [id, lv, cost, sub] of rows) {
+      setT("lv-" + id, `Lv.${lv}`); setT("val-" + id, sub);
+      const btn = document.getElementById("upg-" + id);
+      if (btn) { btn.textContent = cost === null ? "MAX" : `${fmt(cost)} G`; btn.disabled = cost === null || state.gold < cost; }
+    }
+
+    for (const [k, lv] of [["q", state.skQ], ["w", state.skW], ["e", state.skE], ["r", state.skR]]) {
+      setT("sk-lv-" + k, `Lv.${lv}`);
+      const cost = skillUpCost(lv), btn = document.getElementById("sk-up-" + k);
+      if (btn) { btn.textContent = `${fmt(cost)} G`; btn.disabled = state.gold < cost; }
+    }
+
+    for (const [id] of SKIN_ORDER) renderSkinCard(id);
     renderItemUI();
   }
 
+  function resetTeemoStateForNewSeason() {
+    Object.assign(state, {
+      season: TEEMO_SEASON, hasEntered: false, gold: 0, waveSet: 1, cs: 0, mp: BASE_MAX_MP,
+      lvAd: 1, lvAs: 1, lvCritDmg: 0, lvCrit: 0, lvCdr: 0, lvGold: 1,
+      skQ: 0, skW: 0, skE: 0, skR: 0, eEnabled: false, bossEnabled: true,
+      ownedSkins: ["default"], equippedSkin: "default", equippedItems: [],
+      lastActiveAt: 0, updatedAt: Date.now()
+    });
+    pendingOfflineReward = null;
+    lastOfflineClaimAt = Date.now();
+  }
+
   function applySavedState(saved) {
-    if (!saved) return;
+    if (!saved || Number(saved.season || 1) < TEEMO_SEASON) {
+      resetTeemoStateForNewSeason();
+      return;
+    }
     const rawOwned = Array.isArray(saved.ownedSkins) ? saved.ownedSkins : ["default"];
     const ownedSkins = Array.from(new Set(["default", ...rawOwned.filter((id) => Boolean(SKINS[id]))]));
     const equippedSkin = SKINS[saved.equippedSkin] && ownedSkins.includes(saved.equippedSkin) ? saved.equippedSkin : "default";
     const equippedItems = Array.isArray(saved.equippedItems) ? saved.equippedItems.filter((id) => Boolean(ITEMS[id])).slice(0, ITEM_SLOTS_MAX) : [];
     Object.assign(state, {
+      season: TEEMO_SEASON,
       hasEntered: Boolean(saved.hasEntered), gold: Number(saved.gold) || 0, waveSet: Math.max(1, Number(saved.waveSet) || 1), cs: Number(saved.cs) || 0,
       mp: Number(saved.mp ?? BASE_MAX_MP), lvAd: Math.max(1, Number(saved.lvAd) || 1), lvAs: Math.max(1, Number(saved.lvAs) || 1),
-      lvCritDmg: Math.max(0, Number(saved.lvCritDmg) || 0), lvCrit: Math.max(0, Number(saved.lvCrit) || 0), lvCdr: Math.max(0, Number(saved.lvCdr) || 0), lvGold: Math.max(1, Number(saved.lvGold) || 1),
-      skQ: Number(saved.skQ) || 0, skW: Number(saved.skW) || 0, skE: Number(saved.skE) || 0, skR: Number(saved.skR) || 0,
+      lvCritDmg: Math.max(0, Number(saved.lvCritDmg) || 0), lvCrit: Math.min(90, Math.max(0, Number(saved.lvCrit) || 0)),
+      lvCdr: Math.min(CDR_STAT_MAX, Math.max(0, Number(saved.lvCdr) || 0)), lvGold: Math.max(1, Number(saved.lvGold) || 1),
+      skQ: Math.max(0, Number(saved.skQ) || 0), skW: Math.max(0, Number(saved.skW) || 0),
+      skE: Math.max(0, Number(saved.skE) || 0), skR: Math.max(0, Number(saved.skR) || 0),
       eEnabled: Boolean(saved.eEnabled), bossEnabled: saved.bossEnabled === undefined ? true : Boolean(saved.bossEnabled),
       ownedSkins, equippedSkin, equippedItems, lastActiveAt: Number(saved.lastActiveAt || 0), updatedAt: hub.parseTs(saved.updatedAt) || Date.now()
     });
@@ -703,11 +725,21 @@
   }
 
   async function loadThreeAndLoader() {
-    try { const THREE = await import("three"); const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js"); const { clone: skeletonClone } = await import("three/addons/utils/SkeletonUtils.js"); return { THREE, GLTFLoader, skeletonClone }; }
-    catch (_) {
+    try {
+      const THREE = await import("three");
+      const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+      const { clone: skeletonClone } = await import("three/addons/utils/SkeletonUtils.js");
+      return { THREE, GLTFLoader, skeletonClone };
+    } catch (_) {
       const THREE = await import(`${THREE_BASE}/build/three.module.js`);
-      const patchAndLoad = async (url) => { const code = await (await fetch(url)).text(); const patched = code.replace(/from\s+['"]three['"]/g, `from "${THREE_BASE}/build/three.module.js"`).replace(/from\s+['"]three\/addons\/([^'"]+)['"]/g, `from "${THREE_BASE}/examples/jsm/$1"`); const blobUrl = URL.createObjectURL(new Blob([patched], { type: "application/javascript" })); try { return await import(blobUrl); } finally { URL.revokeObjectURL(blobUrl); } };
-      const { GLTFLoader } = await patchAndLoad(`${THREE_BASE}/examples/jsm/loaders/GLTFLoader.js`); const { clone: skeletonClone } = await patchAndLoad(`${THREE_BASE}/examples/jsm/utils/SkeletonUtils.js`);
+      const patchAndLoad = async (url) => {
+        const code = await (await fetch(url)).text();
+        const patched = code.replace(/from\s+['"]three['"]/g, `from "${THREE_BASE}/build/three.module.js"`).replace(/from\s+['"]three\/addons\/([^'"]+)['"]/g, `from "${THREE_BASE}/examples/jsm/$1"`);
+        const blobUrl = URL.createObjectURL(new Blob([patched], { type: "application/javascript" }));
+        try { return await import(blobUrl); } finally { URL.revokeObjectURL(blobUrl); }
+      };
+      const { GLTFLoader } = await patchAndLoad(`${THREE_BASE}/examples/jsm/loaders/GLTFLoader.js`);
+      const { clone: skeletonClone } = await patchAndLoad(`${THREE_BASE}/examples/jsm/utils/SkeletonUtils.js`);
       return { THREE, GLTFLoader, skeletonClone };
     }
   }
@@ -731,7 +763,7 @@
         state.mp = Math.min(getMaxMp(), state.mp + getMpRegen() * dt);
         touchLastActive();
         if (cycleStep === 3 && mobs.some((m) => m.hp > 0)) { bossTimer -= dt; if (bossTimer <= 0) { cycleStep = 0; spawnWaveGroup(); } }
-        if (state.eEnabled && state.skE > 0 && mobs.some((m) => m.hp > 0)) { const c = E_MP_PER_SEC[state.skE - 1] * dt; if (state.mp >= c) state.mp -= c; else state.eEnabled = false; }
+        if (state.eEnabled && state.skE > 0 && mobs.some((m) => m.hp > 0)) { const c = E_MP_PER_SEC * dt; if (state.mp >= c) state.mp -= c; else state.eEnabled = false; }
         for (let i = pendingHits.length - 1; i >= 0; i--) {
           const h = pendingHits[i]; if (simTime < h.at) continue; pendingHits.splice(i, 1);
           const mob = mobs.find((m) => m.id === h.mobId && m.hp > 0);
@@ -809,18 +841,8 @@
         }
 
         const segGroup = new THREE.Group();
-        const coreMat = new THREE.MeshBasicMaterial({
-          color: 0xe0f2fe,
-          transparent: true,
-          opacity: 0.98,
-          depthWrite: false
-        });
-        const glowMat = new THREE.MeshBasicMaterial({
-          color: 0x38bdf8,
-          transparent: true,
-          opacity: 0.52,
-          depthWrite: false
-        });
+        const coreMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.98, depthWrite: false });
+        const glowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.52, depthWrite: false });
 
         for (let s = 0; s < nodes.length - 1; s++) {
           const p0 = nodes[s], p1 = nodes[s + 1];
@@ -832,29 +854,16 @@
           const quat = new THREE.Quaternion().setFromUnitVectors(up, dirVec.normalize());
 
           const glowMesh = new THREE.Mesh(glowGeo, glowMat);
-          glowMesh.position.copy(mid);
-          glowMesh.quaternion.copy(quat);
-          glowMesh.scale.set(1, len, 1);
+          glowMesh.position.copy(mid); glowMesh.quaternion.copy(quat); glowMesh.scale.set(1, len, 1);
 
           const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-          coreMesh.position.copy(mid);
-          coreMesh.quaternion.copy(quat);
-          coreMesh.scale.set(1, len, 1);
+          coreMesh.position.copy(mid); coreMesh.quaternion.copy(quat); coreMesh.scale.set(1, len, 1);
 
           segGroup.add(glowMesh, coreMesh);
         }
 
         projContainer.add(segGroup);
-        activeBolts.push({
-          group: segGroup,
-          coreMat,
-          glowMat,
-          coreGeo,
-          glowGeo,
-          life: BOLT_LIFE,
-          maxLife: BOLT_LIFE,
-          flickerAcc: 0
-        });
+        activeBolts.push({ group: segGroup, coreMat, glowMat, coreGeo, glowGeo, life: BOLT_LIFE, maxLife: BOLT_LIFE, flickerAcc: 0 });
       }
     };
 
@@ -903,21 +912,14 @@
         for (let i = activeArcs.length - 1; i >= 0; i--) { const a = activeArcs[i]; a.t += dt; const k = Math.min(1, a.t / a.dur); a.mesh.position.lerpVectors(a.start, a.end, k); a.mesh.position.y += 4 * a.peak * k * (1 - k); a.mesh.rotation.z -= dt * 11; if (k >= 1) { projContainer.remove(a.mesh); activeArcs.splice(i, 1); } }
         for (let i = activeBolts.length - 1; i >= 0; i--) {
           const b = activeBolts[i];
-          b.life -= dt;
-          b.flickerAcc += dt;
+          b.life -= dt; b.flickerAcc += dt;
           const ratio = Math.max(0, b.life / b.maxLife);
           const pulse = 0.72 + 0.28 * Math.sin(b.flickerAcc * 48);
-          b.coreMat.opacity = ratio * pulse;
-          b.glowMat.opacity = ratio * 0.55 * pulse;
-          const s = 0.85 + 0.35 * pulse;
-          b.group.scale.set(s, 1, s);
-
+          b.coreMat.opacity = ratio * pulse; b.glowMat.opacity = ratio * 0.55 * pulse;
+          const s = 0.85 + 0.35 * pulse; b.group.scale.set(s, 1, s);
           if (b.life <= 0) {
             projContainer.remove(b.group);
-            b.coreGeo.dispose();
-            b.glowGeo.dispose();
-            b.coreMat.dispose();
-            b.glowMat.dispose();
+            b.coreGeo.dispose(); b.glowGeo.dispose(); b.coreMat.dispose(); b.glowMat.dispose();
             activeBolts.splice(i, 1);
           }
         }
@@ -935,15 +937,15 @@
     document.querySelectorAll(".tab-btn").forEach((btn) => btn.addEventListener("click", () => { const t = btn.dataset.tab; document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn)); document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === "pane-" + t)); }));
     document.getElementById("sk-q")?.addEventListener("click", castQ); document.getElementById("sk-w")?.addEventListener("click", castW); document.getElementById("sk-e")?.addEventListener("click", toggleE); document.getElementById("sk-r")?.addEventListener("click", castR); document.getElementById("btn-teemo-voice")?.addEventListener("click", playRandomVoice);
     document.getElementById("btn-boss-toggle")?.addEventListener("click", toggleBossChallenge);
-    document.getElementById("btn-skin-happy_elf")?.addEventListener("click", () => handleSkinButtonClick("happy_elf"));
-    document.getElementById("btn-skin-recon_squad")?.addEventListener("click", () => handleSkinButtonClick("recon_squad"));
-    document.getElementById("btn-skin-badger")?.addEventListener("click", () => handleSkinButtonClick("badger"));
+    for (const [skinId] of SKIN_ORDER) {
+      document.getElementById(`btn-skin-${skinId}`)?.addEventListener("click", () => handleSkinButtonClick(skinId));
+    }
     window.addEventListener("keydown", (e) => { const k = e.key.toLowerCase(); if (k === "q") castQ(); else if (k === "w") castW(); else if (k === "e") toggleE(); else if (k === "r") castR(); });
     const bindUpg = (id, key, fn) => document.getElementById("upg-" + id)?.addEventListener("click", () => { const c = fn(); if (c !== null && state.gold >= c) { state.gold -= c; state[key] += 1; renderUI(); schedulePersist(); } });
     bindUpg("ad", "lvAd", costAd); bindUpg("as", "lvAs", costAs); bindUpg("cdmg", "lvCritDmg", costCritDmg);
     bindUpg("crit", "lvCrit", costCrit); bindUpg("cdr", "lvCdr", costCdr); bindUpg("gold", "lvGold", costGold);
-    for (const [k, key, maxLv, base] of [["q", "skQ", 5, 80], ["w", "skW", 5, 80], ["e", "skE", 5, 80], ["r", "skR", 3, 140]]) {
-      document.getElementById("sk-up-" + k)?.addEventListener("click", () => { const c = skillUpCost(state[key], maxLv, base); if (c !== null && state.gold >= c) { state.gold -= c; state[key] += 1; renderUI(); schedulePersist(); } });
+    for (const [k, key] of [["q", "skQ"], ["w", "skW"], ["e", "skE"], ["r", "skR"]]) {
+      document.getElementById("sk-up-" + k)?.addEventListener("click", () => { const c = skillUpCost(state[key]); if (state.gold >= c) { state.gold -= c; state[key] += 1; renderUI(); schedulePersist(); } });
     }
     document.addEventListener("visibilitychange", () => { if (!state.hasEntered) return; if (document.hidden) { touchLastActive(); hub.persistActiveBundle(); syncRankingPeriodicIfChanged(false); } else { collectOfflineRewardIfDue(); renderUI(); showOfflineRewardModalIfAny(); } });
     window.addEventListener("pagehide", () => { if (!state.hasEntered) return; touchLastActive(); hub.persistActiveBundle(); syncRankingPeriodicIfChanged(false); });
@@ -951,10 +953,11 @@
 
   hub.registerGame("teemo", {
     applySavedState,
-    getSnapshot: () => ({ ...state, lastActiveAt: state.hasEntered ? (state.lastActiveAt || Date.now()) : 0, updatedAt: Date.now() }),
+    getSnapshot: () => ({ ...state, season: TEEMO_SEASON, lastActiveAt: state.hasEntered ? (state.lastActiveAt || Date.now()) : 0, updatedAt: Date.now() }),
     updateLobbyBadge(saved) {
       const badge = document.getElementById("badge-teemo"); if (!badge) return;
-      if (!saved?.hasEntered) { badge.textContent = "새 판"; badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5"; return; }
+      const isOldSeason = !saved || Number(saved.season || 1) < TEEMO_SEASON || !saved.hasEntered;
+      if (isOldSeason) { badge.textContent = "새 판 (S2)"; badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 mb-1.5"; return; }
       const w = Math.max(1, Number(saved?.waveSet) || 1);
       badge.textContent = `진행 중 (웨이브${w})`; badge.className = "inline-block text-[10px] px-2 py-0.5 rounded-full bg-lime-600/25 text-lime-300 border border-lime-500/40 font-bold mb-1.5";
     },
