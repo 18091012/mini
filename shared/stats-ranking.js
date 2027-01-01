@@ -234,6 +234,16 @@
         { id: "avg_time", label: "평균시간" }
       ],
       matchFilter: () => true
+    },
+    janken: {
+      title: "짱깸뽀",
+      filters: [{ id: "all", label: "5연승" }],
+      sorts: [
+        { id: "points", label: "포인트" },
+        { id: "five_wins", label: "5승횟수" },
+        { id: "total_wins", label: "총승수" }
+      ],
+      matchFilter: () => true
     }
   };
 
@@ -339,6 +349,19 @@
     return { waveSet: Math.max(1, waveSet), cs: Math.max(0, cs) };
   }
 
+  function parseJankenMeta(r) {
+    const won = Boolean(r.is_win);
+    let delta = won ? 30 : -1;
+    let streak = won ? 5 : Math.max(0, Math.min(4, Number(r.attempts) || 0));
+    const raw = String(r.target_word || "");
+    for (const part of raw.split("|")) {
+      const [k, v] = part.split(":");
+      if (k === "delta" && v !== undefined && !Number.isNaN(Number(v))) delta = Number(v);
+      else if (k === "streak" && v !== undefined && !Number.isNaN(Number(v))) streak = Number(v);
+    }
+    return { won, delta, streak };
+  }
+
   function getLottoBallColorClass(n) {
     if (n <= 10) return "bg-amber-400 text-zinc-950";
     if (n <= 20) return "bg-sky-500 text-white";
@@ -386,6 +409,7 @@
     if (gTypeRow === "seotda") return SEOTDA_POINTS_MAP[Number(r.placement)] ?? -1;
     if (gTypeRow === "roulette") return parseRouletteMeta(r.target_word, r.attempts, r.is_win).delta;
     if (gTypeRow === "lotto") return parseLottoMeta(r.target_word, r.is_win).delta;
+    if (gTypeRow === "janken") return parseJankenMeta(r).delta;
     return 0;
   }
 
@@ -571,7 +595,8 @@
       { id: "simon", label: "사이먼" },
       { id: "yahtzee", label: "야찌" },
       { id: "teemo", label: "티모키우기" },
-      { id: "survivor", label: "서바이버" }
+      { id: "survivor", label: "서바이버" },
+      { id: "janken", label: "짱깸뽀" }
     ];
 
     tabsWrap.className = "grid grid-cols-3 sm:grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-3 text-[10px] sm:text-xs font-extrabold";
@@ -605,11 +630,15 @@
         <p><strong>야찌:</strong> 주사위 5개를 최대 3번 굴려 12개 족보를 채우며 최고점수·평균점수·야찌횟수를 겨룹니다.</p>
         <p><strong>티모키우기:</strong> 초기화 없이 이어지는 3D 방치형 자동전투 게임으로 최대 6시간 미니언 사냥 골드와 웨이브·처치 랭킹을 지원합니다.</p>
         <p><strong>서바이버:</strong> 자동 사격과 10종 업그레이드로 생존하며 최장시간·평균시간 랭킹을 겨룹니다.</p>
+        <p><strong>짱깸뽀:</strong> 묵·찌·빠 선택 후 5연승 도전 게임으로, 5연승 시 +30pt, 패배 시 -1pt가 정산됩니다.</p>
       `;
     } else if (typeof gameModules[gameKey]?.getHelpContent === "function") {
       const helpData = gameModules[gameKey].getHelpContent();
       title.textContent = helpData.title;
       body.innerHTML = helpData.html;
+    } else if (gameKey === "janken") {
+      title.textContent = "짱깸뽀 규칙";
+      body.innerHTML = "<p>묵(빨강)·찌(초록)·빠(파랑) 버튼을 누르면 해당 조합 이미지가 회전합니다. 중간 포기 없이 5연승 시 +30pt, 패배 시 -1pt입니다.</p>";
     }
   }
 
@@ -713,6 +742,33 @@
 
     if (gType !== "lobby") {
       setSummaryGridMode(false);
+    }
+
+    if (gType === "janken") {
+      const played = records.length;
+      let points = 0, fiveWins = 0, totalWins = 0;
+      for (const r of records) {
+        const m = parseJankenMeta(r);
+        points += m.delta;
+        if (m.won) fiveWins += 1;
+        totalWins += m.streak;
+      }
+      setText("stats-modal-title", "짱깸뽀 전적 및 랭킹");
+      setText("stats-user-label", `${nickname} · 총 ${played}도전 ${fiveWins}회 5연승`);
+      setSummaryLabels("포인트", "5승횟수");
+      setText("st-wins", formatSignedPt(points));
+      setText("st-winrate", `${fiveWins}회`);
+      setText("st-metric3-lbl", "총 승수");
+      setText("st-metric3", `${totalWins}승`);
+      setText("st-metric4-lbl", "도전수");
+      setText("st-metric4", `${played}회`);
+      subCards.className = "grid grid-cols-3 gap-2 mb-3 text-xs";
+      subCards.innerHTML = `
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center"><div class="font-black text-amber-300 mb-0.5">포인트</div><div class="text-white font-bold">${formatSignedPt(points)}</div></div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center"><div class="font-black text-emerald-400 mb-0.5">5승 횟수</div><div class="text-white font-bold">${fiveWins}회</div></div>
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-2 text-center"><div class="font-black text-sky-400 mb-0.5">총 승수</div><div class="text-white font-bold">${totalWins}승</div></div>
+      `;
+      return;
     }
 
     if (gType === "survivor") {
@@ -1084,7 +1140,7 @@
       return;
     }
 
-    // lobby (15개 게임 전부)
+    // lobby (16개 게임 전부)
     const totalPlayed = records.length;
     const totalPoints = records.reduce((acc, r) => acc + getRecordPoints(r), 0);
     const winCountGames = records.filter((r) => !LUCK_GAME_TYPES.has(r.game_type || "word") && !["reaction", "survivor", "teemo"].includes(r.game_type || ""));
@@ -1119,6 +1175,9 @@
       if (m.waveSet > tmBestWave) tmBestWave = m.waveSet;
       if (m.cs > tmBestCs) tmBestCs = m.cs;
     }
+    const jkRecs = byType("janken");
+    const jkFiveWins = cntWins(jkRecs);
+    const jkPts = jkRecs.reduce((a, r) => a + getRecordPoints(r), 0);
 
     setText("stats-modal-title", "전체 게임 전적 및 랭킹");
     setText("stats-user-label", `${nickname} · 전체 ${totalPlayed}전 ${totalWins}승`);
@@ -1146,7 +1205,8 @@
       ["simon", "사이먼", "text-teal-300", "hover:border-teal-400/50", "sm"],
       ["yahtzee", "야찌", "text-amber-300", "hover:border-amber-400/50", "yz"],
       ["teemo", "티모키우기", "text-lime-300", "hover:border-lime-400/50", "tm"],
-      ["survivor", "서바이버", "text-amber-300", "hover:border-amber-400/50", "sv"]
+      ["survivor", "서바이버", "text-amber-300", "hover:border-amber-400/50", "sv"],
+      ["janken", "짱깸뽀", "text-rose-300", "hover:border-rose-400/50", "jk"]
     ];
 
     subCards.className = "grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3 text-xs";
@@ -1163,6 +1223,7 @@
       else if (kind === "yz") { topLine = `${arr.length}판`; subLine = yzBest !== null ? `최고 ${yzBest}점` : "-"; }
       else if (kind === "sv") { topLine = `최장 ${svMax}s`; subLine = `평균 ${svAvg}s`; }
       else if (kind === "tm") { topLine = `웨이브 ${tmBestWave}`; subLine = `처치 ${tmBestCs.toLocaleString()}`; }
+      else if (kind === "jk") { topLine = `5승 ${jkFiveWins}회`; subLine = formatSignedPt(jkPts); }
       return `
         <button type="button" data-jump-game="${id}" class="jump-stat-card bg-zinc-950 hover:bg-zinc-900 border border-zinc-800 ${hov} rounded-xl p-2 text-center transition">
           <div class="font-black ${col} mb-1">${lbl}</div>
@@ -1251,6 +1312,37 @@
       if (rType !== gType) return false;
       return hubState.rankFilter === "all" || typeof fn !== "function" || fn(r, hubState.rankFilter);
     });
+
+    if (gType === "janken") {
+      const uMap = new Map();
+      for (const r of filtered) {
+        const uid = r.user_id || "unknown";
+        if (!uMap.has(uid)) uMap.set(uid, { userId: uid, name: r.player_name || `플레이어 ${uid.slice(0, 5)}`, played: 0, fiveWins: 0, totalWins: 0, points: 0 });
+        const e = uMap.get(uid);
+        if (r.player_name) e.name = r.player_name;
+        const m = parseJankenMeta(r);
+        e.played += 1;
+        if (m.won) e.fiveWins += 1;
+        e.totalWins += m.streak;
+        e.points += m.delta;
+      }
+      const items = Array.from(uMap.values()).sort((a, b) => hubState.rankSort === "five_wins"
+        ? (b.fiveWins - a.fiveWins || b.points - a.points)
+        : hubState.rankSort === "total_wins"
+          ? (b.totalWins - a.totalWins || b.points - a.points)
+          : (b.points - a.points || b.fiveWins - a.fiveWins));
+      renderRankRows(
+        listEl,
+        items,
+        (p) => hubState.rankSort === "five_wins"
+          ? `<div class="font-black text-emerald-400 text-sm">${p.fiveWins}회</div>`
+          : hubState.rankSort === "total_wins"
+            ? `<div class="font-black text-sky-400 text-sm">${p.totalWins}승</div>`
+            : `<div class="font-black ${p.points >= 0 ? "text-yellow-300" : "text-rose-400"} text-sm">${formatSignedPt(p.points)}</div>`,
+        (p) => `5승 ${p.fiveWins}회 · 총 ${p.totalWins}승 (${p.played}회)`
+      );
+      return;
+    }
 
     if (gType === "survivor") {
       const uMap = new Map();
@@ -1574,7 +1666,8 @@
       { id: "baseball", label: "숫자야구" }, { id: "nonogram", label: "노노그램" }, { id: "crowns", label: "크라운즈" },
       { id: "numberlink", label: "넘버링크" }, { id: "holdem", label: "텍사스홀덤" }, { id: "seotda", label: "섯다" },
       { id: "roulette", label: "룰렛" }, { id: "lotto", label: "로또" }, { id: "reaction", label: "반응속도" },
-      { id: "simon", label: "사이먼" }, { id: "yahtzee", label: "야찌" }, { id: "teemo", label: "티모키우기" }, { id: "survivor", label: "서바이버" }
+      { id: "simon", label: "사이먼" }, { id: "yahtzee", label: "야찌" }, { id: "teemo", label: "티모키우기" }, { id: "survivor", label: "서바이버" },
+      { id: "janken", label: "짱깸뽀" }
     ];
     wrap.className = "grid grid-cols-3 sm:grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 mb-2.5 text-[10px] sm:text-xs font-extrabold";
     wrap.innerHTML = items.map((it) => {
@@ -1605,7 +1698,7 @@
     hubState.selectedStatsGame = gType;
     renderStatsGameTabs();
     hubState.rankFilter = preferredFilter || detectCurrentPlayingFilter(gType);
-    if (["holdem", "seotda", "roulette", "lotto"].includes(gType)) hubState.rankSort = "points";
+    if (["holdem", "seotda", "roulette", "lotto", "janken"].includes(gType)) hubState.rankSort = "points";
     else if (gType === "reaction") hubState.rankSort = "best_single";
     else if (["simon", "yahtzee"].includes(gType)) hubState.rankSort = "best_score";
     else if (gType === "survivor") hubState.rankSort = "max_time";
