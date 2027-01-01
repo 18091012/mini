@@ -2,6 +2,7 @@
   const internal = window.__HubInternal;
   const LOCAL_KEY = "janken_standalone_v1";
   const ASSET_BASE = "/games/assets/janken/";
+  const ASSET_EXT = ".jpg";
 
   const CHOICES = ["rock", "scissors", "paper"];
   const LABEL = { rock: "묵", scissors: "찌", paper: "빠" };
@@ -26,6 +27,7 @@
     stats: { points: 0, fiveWins: 0, wins: 0, played: 0 }
   };
 
+  const screenMap = new Map();
   let spinTimer = null;
 
   function setText(id, val) {
@@ -35,22 +37,29 @@
 
   function getAssetUrl(key) {
     const safeKey = VALID_KEYS.has(key) ? key : "idle";
-    return `${ASSET_BASE}${safeKey}.jpg`;
+    return `${ASSET_BASE}${safeKey}${ASSET_EXT}`;
   }
 
-  function preloadAssets() {
-    for (const key of VALID_KEYS) {
-      const img = new Image();
-      img.src = getAssetUrl(key);
-    }
+  function cacheScreenElements() {
+    screenMap.clear();
+    document.querySelectorAll(".cabinet-img[data-screen]").forEach((img) => {
+      const key = img.dataset.screen;
+      screenMap.set(key, img);
+      const expectedSrc = getAssetUrl(key);
+      if (img.getAttribute("src") !== expectedSrc) {
+        img.setAttribute("src", expectedSrc);
+      }
+      if (typeof img.decode === "function") {
+        img.decode().catch(() => {});
+      }
+    });
   }
 
   function setScreenKey(key) {
-    const img = document.getElementById("jk-screen-img");
-    if (!img) return;
-    const nextUrl = getAssetUrl(key);
-    if (img.getAttribute("src") !== nextUrl) {
-      img.setAttribute("src", nextUrl);
+    if (!screenMap.size) cacheScreenElements();
+    const target = screenMap.has(key) ? key : "idle";
+    for (const [k, img] of screenMap.entries()) {
+      img.classList.toggle("active", k === target);
     }
   }
 
@@ -155,19 +164,19 @@
     const cycle = CYCLE_BY_PLAYER[playerChoice];
     const finalCpu = CHOICES[Math.floor(Math.random() * CHOICES.length)];
     const finalKey = `${playerChoice}_${finalCpu}`;
-    const totalSteps = 27; // 3의 배수로 맞춰 순환 끝이 자연스럽게 이어지도록 설정
+    const totalSteps = 18;
     let step = 0;
     setText("janken-status-banner", `뾰로로롱! (내 선택: ${LABEL[playerChoice]})`);
 
     const tick = () => {
       const key = step === totalSteps - 1 ? finalKey : cycle[step % cycle.length];
-      setScreenKey(key);
+      requestAnimationFrame(() => setScreenKey(key));
       playTone(step);
       step += 1;
 
       if (step < totalSteps) {
         const remain = totalSteps - step;
-        const delay = remain > 6 ? 38 : 38 + (7 - remain) * 20;
+        const delay = remain > 5 ? 65 : 65 + (6 - remain) * 24;
         spinTimer = setTimeout(tick, delay);
       } else {
         spinTimer = null;
@@ -197,7 +206,7 @@
       }
     };
 
-    tick();
+    requestAnimationFrame(tick);
   }
 
   function startNewGameDirect() {
@@ -212,7 +221,7 @@
   }
 
   function bindStandaloneButtons() {
-    preloadAssets();
+    cacheScreenElements();
     loadStandalone();
     setScreenKey(state.lastMatch || "idle");
     renderHud();
