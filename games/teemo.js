@@ -261,7 +261,8 @@
     return m;
   };
   const getGoldWaveScale = () => 1;
-  const getGoldMult = () => 1 + (Math.max(1, Number(state.lvGold) || 1) - 1) * 0.08;
+  const getGoldMult = () => 1 + Math.max(0, state.lvGold - 1) * 0.04; // 기존 0.08 → 0.04
+  
   const getBossHpScale = (waveSet) => {
     const w = Math.max(1, Math.floor(waveSet));
     if (w === 1) return 300 / 360;
@@ -296,7 +297,10 @@
   const costCritDmg = () => 150 + 40 * state.lvCritDmg;
   const costCrit = () => (state.lvCrit >= 90 ? null : 200 + 90 * state.lvCrit);
   const costCdr = () => (state.lvCdr >= CDR_STAT_MAX ? null : 300 + 150 * state.lvCdr);
-  const costGold = () => 150 + 45 * (state.lvGold - 1);
+  const costGold = () => {
+    const x = Math.max(0, state.lvGold - 1);
+    return Math.round(150 * Math.pow(1.09, x)); // 선형 +45G → 레벨당 +9% 복리
+  };
   const skillUpCost = (lv, key = "") => key === "r" ? 900 + 320 * lv : 500 + 180 * lv;
   const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
@@ -484,7 +488,7 @@
       });
     } else {
       const key = pickRandom(BOSS_NAMES); activeBossName = key.replace(/_/g, " "); bossTimer = getBossLimit();
-      const hp = Math.round(360 * scale * getBossHpScale(state.waveSet));
+      const hp = Math.round(300 * scale * getBossHpScale(state.waveSet));
       mobs.push({
         id: `${seq}-boss`, type: "boss", isBoss: true, name: activeBossName, key,
         file: `${key}.glb`, hp, maxHp: hp,
